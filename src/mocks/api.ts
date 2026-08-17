@@ -43,6 +43,18 @@ export interface Apartment {
   note?: string;
 }
 
+export interface Vehicle {
+  id: string;
+  licensePlate: string; // "29A-123.45"
+  type: 'CAR' | 'MOTORBIKE' | 'BICYCLE';
+  brand: string;        // "Honda", "Toyota"
+  color: string;
+  ownerName: string;
+  apartment: string;
+  status: 'REGISTERED' | 'EXPIRED' | 'PENDING';
+  registerDate: string;
+}
+
 // Giả lập dữ liệu cá nhân
 let currentUserProfile: UserProfile = {
   id: 'u-101',
@@ -93,6 +105,15 @@ let apartments: Apartment[] = [
   { id: 'apt-14', number: 'C-201', block: 'C', floor: 2, area: 65,  bedrooms: 2, bathrooms: 1, status: 'OCCUPIED',    residentName: 'Phạm Quốc Hùng',   monthlyFee: 3500 },
   { id: 'apt-15', number: 'D-101', block: 'D', floor: 1, area: 55,  bedrooms: 1, bathrooms: 1, status: 'VACANT',      monthlyFee: 3000 },
   { id: 'apt-16', number: 'D-102', block: 'D', floor: 1, area: 90,  bedrooms: 3, bathrooms: 2, status: 'OCCUPIED',    residentName: 'Bùi Văn Nam',      monthlyFee: 4800 },
+];
+
+let vehicles: Vehicle[] = [
+  { id: 'veh-1', licensePlate: '29A-123.45', type: 'CAR', brand: 'Toyota', color: 'Trắng', ownerName: 'Nguyễn Thị Hoa', apartment: 'A-101', status: 'REGISTERED', registerDate: '2023-01-15' },
+  { id: 'veh-2', licensePlate: '29B1-987.65', type: 'MOTORBIKE', brand: 'Honda', color: 'Đỏ', ownerName: 'Trần Văn Bình', apartment: 'A-201', status: 'REGISTERED', registerDate: '2023-02-20' },
+  { id: 'veh-3', licensePlate: '30E-456.78', type: 'CAR', brand: 'Mazda', color: 'Xanh', ownerName: 'Lê Thị Mai', apartment: 'A-301', status: 'EXPIRED', registerDate: '2022-05-10' },
+  { id: 'veh-4', licensePlate: '29C2-111.22', type: 'MOTORBIKE', brand: 'Yamaha', color: 'Đen', ownerName: 'Võ Thị Lan', apartment: 'B-101', status: 'REGISTERED', registerDate: '2023-06-05' },
+  { id: 'veh-5', licensePlate: 'BMX-001', type: 'BICYCLE', brand: 'Giant', color: 'Vàng', ownerName: 'Đặng Minh Tuấn', apartment: 'B-201', status: 'REGISTERED', registerDate: '2023-07-12' },
+  { id: 'veh-6', licensePlate: '30F-999.99', type: 'CAR', brand: 'Mercedes', color: 'Đen', ownerName: 'Hoàng Thị Thu', apartment: 'C-101', status: 'PENDING', registerDate: '2023-10-01' },
 ];
 
 // Hàm delay để mô phỏng mạng
@@ -196,5 +217,28 @@ export const api = {
   deleteApartment: async (id: string): Promise<void> => {
     await delay(500);
     apartments = apartments.filter(a => a.id !== id);
+  },
+
+  // --- Vehicle API ---
+  getVehicles: async (): Promise<Vehicle[]> => {
+    await delay(500);
+    return [...vehicles];
+  },
+  createVehicle: async (data: Omit<Vehicle, 'id'>): Promise<Vehicle> => {
+    await delay(600);
+    const v: Vehicle = { ...data, id: `veh-${Date.now()}` };
+    vehicles = [v, ...vehicles];
+    return v;
+  },
+  updateVehicle: async (id: string, data: Partial<Omit<Vehicle, 'id'>>): Promise<Vehicle> => {
+    await delay(500);
+    const i = vehicles.findIndex(v => v.id === id);
+    if (i === -1) throw new Error('Not found');
+    vehicles[i] = { ...vehicles[i], ...data };
+    return { ...vehicles[i] };
+  },
+  deleteVehicle: async (id: string): Promise<void> => {
+    await delay(400);
+    vehicles = vehicles.filter(v => v.id !== id);
   },
 };
