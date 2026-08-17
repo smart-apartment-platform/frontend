@@ -19,6 +19,7 @@ export interface Account {
 export interface Resident {
   id: string;
   name: string;
+  block: string;
   apartment: string;
   phone: string;
   email: string;
@@ -118,14 +119,14 @@ let accounts: Account[] = [
 
 // Giả lập dữ liệu cư dân
 let residents: Resident[] = [
-  { id: 'r-1', name: 'Nguyễn Thị Hoa', apartment: 'A1-101', phone: '0901111111', email: 'hoa.nguyen@email.com', idCard: '001234567890', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2022-03-15', avatar: 'https://i.pravatar.cc/150?u=r1' },
-  { id: 'r-2', name: 'Trần Văn Bình', apartment: 'A1-202', phone: '0902222222', email: 'binh.tran@email.com', idCard: '001234567891', gender: 'MALE', status: 'ACTIVE', joinDate: '2022-06-01', avatar: 'https://i.pravatar.cc/150?u=r2' },
-  { id: 'r-3', name: 'Lê Thị Mai', apartment: 'B2-305', phone: '0903333333', email: 'mai.le@email.com', idCard: '001234567892', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2023-01-20', avatar: 'https://i.pravatar.cc/150?u=r3' },
-  { id: 'r-4', name: 'Phạm Quốc Hùng', apartment: 'B2-401', phone: '0904444444', email: 'hung.pham@email.com', idCard: '001234567893', gender: 'MALE', status: 'MOVED_OUT', joinDate: '2021-08-10', avatar: 'https://i.pravatar.cc/150?u=r4' },
-  { id: 'r-5', name: 'Võ Thị Lan', apartment: 'C3-105', phone: '0905555555', email: 'lan.vo@email.com', idCard: '001234567894', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2023-05-30', avatar: 'https://i.pravatar.cc/150?u=r5' },
-  { id: 'r-6', name: 'Đặng Minh Tuấn', apartment: 'C3-210', phone: '0906666666', email: 'tuan.dang@email.com', idCard: '001234567895', gender: 'MALE', status: 'ACTIVE', joinDate: '2023-09-01', avatar: 'https://i.pravatar.cc/150?u=r6' },
-  { id: 'r-7', name: 'Hoàng Thị Thu', apartment: 'D4-302', phone: '0907777777', email: 'thu.hoang@email.com', idCard: '001234567896', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2024-01-10', avatar: 'https://i.pravatar.cc/150?u=r7' },
-  { id: 'r-8', name: 'Bùi Văn Nam', apartment: 'D4-410', phone: '0908888888', email: 'nam.bui@email.com', idCard: '001234567897', gender: 'MALE', status: 'MOVED_OUT', joinDate: '2022-11-05', avatar: 'https://i.pravatar.cc/150?u=r8' },
+  { id: 'r-1', name: 'Nguyễn Thị Hoa', block: 'A1', apartment: 'A1-101', phone: '0901111111', email: 'hoa.nguyen@email.com', idCard: '001234567890', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2022-03-15', avatar: 'https://i.pravatar.cc/150?u=r1' },
+  { id: 'r-2', name: 'Trần Văn Bình', block: 'A1', apartment: 'A1-202', phone: '0902222222', email: 'binh.tran@email.com', idCard: '001234567891', gender: 'MALE', status: 'ACTIVE', joinDate: '2022-06-01', avatar: 'https://i.pravatar.cc/150?u=r2' },
+  { id: 'r-3', name: 'Lê Thị Mai', block: 'B2', apartment: 'B2-305', phone: '0903333333', email: 'mai.le@email.com', idCard: '001234567892', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2023-01-20', avatar: 'https://i.pravatar.cc/150?u=r3' },
+  { id: 'r-4', name: 'Phạm Quốc Hùng', block: 'B2', apartment: 'B2-401', phone: '0904444444', email: 'hung.pham@email.com', idCard: '001234567893', gender: 'MALE', status: 'MOVED_OUT', joinDate: '2021-08-10', avatar: 'https://i.pravatar.cc/150?u=r4' },
+  { id: 'r-5', name: 'Võ Thị Lan', block: 'C3', apartment: 'C3-105', phone: '0905555555', email: 'lan.vo@email.com', idCard: '001234567894', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2023-05-30', avatar: 'https://i.pravatar.cc/150?u=r5' },
+  { id: 'r-6', name: 'Đặng Minh Tuấn', block: 'C3', apartment: 'C3-210', phone: '0906666666', email: 'tuan.dang@email.com', idCard: '001234567895', gender: 'MALE', status: 'ACTIVE', joinDate: '2023-09-01', avatar: 'https://i.pravatar.cc/150?u=r6' },
+  { id: 'r-7', name: 'Hoàng Thị Thu', block: 'D4', apartment: 'D4-302', phone: '0907777777', email: 'thu.hoang@email.com', idCard: '001234567896', gender: 'FEMALE', status: 'ACTIVE', joinDate: '2024-01-10', avatar: 'https://i.pravatar.cc/150?u=r7' },
+  { id: 'r-8', name: 'Bùi Văn Nam', block: 'D4', apartment: 'D4-410', phone: '0908888888', email: 'nam.bui@email.com', idCard: '001234567897', gender: 'MALE', status: 'MOVED_OUT', joinDate: '2022-11-05', avatar: 'https://i.pravatar.cc/150?u=r8' },
 ];
 
 // Giả lập dữ liệu căn hộ
