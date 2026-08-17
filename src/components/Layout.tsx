@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt } from 'lucide-react';
+import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { api, type UserProfile } from '../mocks/api';
 
@@ -50,8 +50,10 @@ export function Layout() {
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
     { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
+    { path: '/households', icon: Users, label: 'Quản lý hộ gia đình' },
     { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
     { path: '/billing', icon: Receipt, label: 'Phí & Hóa đơn' },
+    { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
   ];
 
   return (

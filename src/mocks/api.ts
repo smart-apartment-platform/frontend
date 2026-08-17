@@ -68,6 +68,34 @@ export interface Invoice {
   note?: string;
 }
 
+export interface Camera {
+  id: string;
+  name: string;      // "Cam Sảnh Chính 01"
+  location: string;  // "Sảnh tòa A", "Hành lang tầng 2", "Hầm B1"
+  status: 'ONLINE' | 'OFFLINE' | 'MAINTENANCE';
+  ipAddress: string;
+  resolution: string;// "1080p", "4K"
+  brand: string;     // "Hikvision", "Dahua"
+}
+
+export interface HouseholdMember {
+  id: string;
+  name: string;
+  relation: string; // "Chủ hộ", "Vợ", "Con", "Bố/Mẹ"
+  dob: string;
+  phone?: string;
+  job?: string;
+}
+
+export interface Household {
+  id: string;
+  apartment: string;
+  headName: string;
+  moveInDate: string;
+  status: 'APPROVED' | 'PENDING' | 'MOVED_OUT';
+  members: HouseholdMember[];
+}
+
 // Giả lập dữ liệu cá nhân
 let currentUserProfile: UserProfile = {
   id: 'u-101',
@@ -134,6 +162,39 @@ let invoices: Invoice[] = [
   { id: 'inv-2', apartment: 'A-201', residentName: 'Trần Văn Bình', month: '10/2023', items: [{ name: 'Phí quản lý', amount: 950 }, { name: 'Phí khác', amount: 1200 }, { name: 'Phí gửi xe', amount: 120 }], total: 2270, status: 'UNPAID', dueDate: '2023-10-15' },
   { id: 'inv-3', apartment: 'B-101', residentName: 'Võ Thị Lan', month: '10/2023', items: [{ name: 'Phí quản lý', amount: 850 }, { name: 'Phí nước', amount: 200 }], total: 1050, status: 'OVERDUE', dueDate: '2023-10-05' },
   { id: 'inv-4', apartment: 'C-101', residentName: 'Hoàng Thị Thu', month: '10/2023', items: [{ name: 'Phí quản lý', amount: 1500 }, { name: 'Phí gửi xe', amount: 1200 }], total: 2700, status: 'UNPAID', dueDate: '2023-10-20', note: 'Chủ nhà đi công tác' },
+];
+
+let cameras: Camera[] = [
+  { id: 'cam-1', name: 'Cam Sảnh Chính 01', location: 'Sảnh Tòa A', status: 'ONLINE', ipAddress: '192.168.1.101', resolution: '4K', brand: 'Hikvision' },
+  { id: 'cam-2', name: 'Cam Sảnh Lễ Tân', location: 'Sảnh Tòa A', status: 'ONLINE', ipAddress: '192.168.1.102', resolution: '1080p', brand: 'Dahua' },
+  { id: 'cam-3', name: 'Cam Hành Lang T1', location: 'Tầng 1 Tòa A', status: 'OFFLINE', ipAddress: '192.168.1.103', resolution: '1080p', brand: 'Hikvision' },
+  { id: 'cam-4', name: 'Cam Hầm Gửi Xe B1', location: 'Hầm B1', status: 'ONLINE', ipAddress: '192.168.1.104', resolution: '4K', brand: 'KBVision' },
+  { id: 'cam-5', name: 'Cam Thang Máy 1', location: 'Thang Máy Tòa A', status: 'MAINTENANCE', ipAddress: '192.168.1.105', resolution: '1080p', brand: 'Hikvision' },
+  { id: 'cam-6', name: 'Cam Sân Chơi Chung', location: 'Khu Nội Khu', status: 'ONLINE', ipAddress: '192.168.1.106', resolution: '1080p', brand: 'Dahua' },
+];
+
+let households: Household[] = [
+  {
+    id: 'hh-1', apartment: 'A-101', headName: 'Nguyễn Văn A', moveInDate: '2023-01-15', status: 'APPROVED',
+    members: [
+      { id: 'm-1', name: 'Nguyễn Văn A', relation: 'Chủ hộ', dob: '1985-05-12', phone: '0901234567', job: 'Kỹ sư IT' },
+      { id: 'm-2', name: 'Trần Thị B', relation: 'Vợ', dob: '1987-08-22', phone: '0912345678', job: 'Giáo viên' },
+      { id: 'm-3', name: 'Nguyễn Bảo C', relation: 'Con', dob: '2015-03-10', job: 'Học sinh' },
+    ]
+  },
+  {
+    id: 'hh-2', apartment: 'B-201', headName: 'Lê Hoàng D', moveInDate: '2023-03-20', status: 'APPROVED',
+    members: [
+      { id: 'm-4', name: 'Lê Hoàng D', relation: 'Chủ hộ', dob: '1990-11-05', phone: '0987654321', job: 'Kinh doanh tự do' },
+      { id: 'm-5', name: 'Phạm Thị E', relation: 'Vợ', dob: '1992-01-15', phone: '0976543210', job: 'Kế toán' },
+    ]
+  },
+  {
+    id: 'hh-3', apartment: 'C-305', headName: 'Đinh Xuân F', moveInDate: '2023-11-01', status: 'PENDING',
+    members: [
+      { id: 'm-6', name: 'Đinh Xuân F', relation: 'Chủ hộ', dob: '1995-07-30', phone: '0868686868', job: 'Nhân viên văn phòng' }
+    ]
+  }
 ];
 
 // Hàm delay để mô phỏng mạng
@@ -283,6 +344,52 @@ export const api = {
   deleteInvoice: async (id: string): Promise<void> => {
     await delay(400);
     invoices = invoices.filter(x => x.id !== id);
+  },
+
+  // --- Camera API ---
+  getCameras: async (): Promise<Camera[]> => {
+    await delay(500);
+    return [...cameras];
+  },
+  createCamera: async (data: Omit<Camera, 'id'>): Promise<Camera> => {
+    await delay(600);
+    const cam: Camera = { ...data, id: `cam-${Date.now()}` };
+    cameras = [cam, ...cameras];
+    return cam;
+  },
+  updateCamera: async (id: string, data: Partial<Omit<Camera, 'id'>>): Promise<Camera> => {
+    await delay(500);
+    const i = cameras.findIndex(x => x.id === id);
+    if (i === -1) throw new Error('Not found');
+    cameras[i] = { ...cameras[i], ...data };
+    return { ...cameras[i] };
+  },
+  deleteCamera: async (id: string): Promise<void> => {
+    await delay(400);
+    cameras = cameras.filter(x => x.id !== id);
+  },
+
+  // --- Household API ---
+  getHouseholds: async (): Promise<Household[]> => {
+    await delay(500);
+    return [...households];
+  },
+  createHousehold: async (data: Omit<Household, 'id'>): Promise<Household> => {
+    await delay(600);
+    const hh: Household = { ...data, id: `hh-${Date.now()}` };
+    households = [hh, ...households];
+    return hh;
+  },
+  updateHousehold: async (id: string, data: Partial<Omit<Household, 'id'>>): Promise<Household> => {
+    await delay(500);
+    const i = households.findIndex(x => x.id === id);
+    if (i === -1) throw new Error('Not found');
+    households[i] = { ...households[i], ...data };
+    return { ...households[i] };
+  },
+  deleteHousehold: async (id: string): Promise<void> => {
+    await delay(400);
+    households = households.filter(x => x.id !== id);
   },
 };
 
