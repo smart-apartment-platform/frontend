@@ -55,6 +55,19 @@ export interface Vehicle {
   registerDate: string;
 }
 
+export interface Invoice {
+  id: string;
+  apartment: string;
+  residentName: string;
+  month: string; // "10/2023"
+  items: { name: string; amount: number }[];
+  total: number;
+  status: 'UNPAID' | 'PAID' | 'OVERDUE';
+  dueDate: string;
+  paidDate?: string;
+  note?: string;
+}
+
 // Giả lập dữ liệu cá nhân
 let currentUserProfile: UserProfile = {
   id: 'u-101',
@@ -114,6 +127,13 @@ let vehicles: Vehicle[] = [
   { id: 'veh-4', licensePlate: '29C2-111.22', type: 'MOTORBIKE', brand: 'Yamaha', color: 'Đen', ownerName: 'Võ Thị Lan', apartment: 'B-101', status: 'REGISTERED', registerDate: '2023-06-05' },
   { id: 'veh-5', licensePlate: 'BMX-001', type: 'BICYCLE', brand: 'Giant', color: 'Vàng', ownerName: 'Đặng Minh Tuấn', apartment: 'B-201', status: 'REGISTERED', registerDate: '2023-07-12' },
   { id: 'veh-6', licensePlate: '30F-999.99', type: 'CAR', brand: 'Mercedes', color: 'Đen', ownerName: 'Hoàng Thị Thu', apartment: 'C-101', status: 'PENDING', registerDate: '2023-10-01' },
+];
+
+let invoices: Invoice[] = [
+  { id: 'inv-1', apartment: 'A-101', residentName: 'Nguyễn Thị Hoa', month: '10/2023', items: [{ name: 'Phí quản lý', amount: 800 }, { name: 'Phí gửi xe', amount: 120 }, { name: 'Phí nước', amount: 150 }], total: 1070, status: 'PAID', dueDate: '2023-10-15', paidDate: '2023-10-10' },
+  { id: 'inv-2', apartment: 'A-201', residentName: 'Trần Văn Bình', month: '10/2023', items: [{ name: 'Phí quản lý', amount: 950 }, { name: 'Phí khác', amount: 1200 }, { name: 'Phí gửi xe', amount: 120 }], total: 2270, status: 'UNPAID', dueDate: '2023-10-15' },
+  { id: 'inv-3', apartment: 'B-101', residentName: 'Võ Thị Lan', month: '10/2023', items: [{ name: 'Phí quản lý', amount: 850 }, { name: 'Phí nước', amount: 200 }], total: 1050, status: 'OVERDUE', dueDate: '2023-10-05' },
+  { id: 'inv-4', apartment: 'C-101', residentName: 'Hoàng Thị Thu', month: '10/2023', items: [{ name: 'Phí quản lý', amount: 1500 }, { name: 'Phí gửi xe', amount: 1200 }], total: 2700, status: 'UNPAID', dueDate: '2023-10-20', note: 'Chủ nhà đi công tác' },
 ];
 
 // Hàm delay để mô phỏng mạng
@@ -241,4 +261,28 @@ export const api = {
     await delay(400);
     vehicles = vehicles.filter(v => v.id !== id);
   },
+
+  // --- Invoice API ---
+  getInvoices: async (): Promise<Invoice[]> => {
+    await delay(500);
+    return [...invoices];
+  },
+  createInvoice: async (data: Omit<Invoice, 'id'>): Promise<Invoice> => {
+    await delay(600);
+    const inv: Invoice = { ...data, id: `inv-${Date.now()}` };
+    invoices = [inv, ...invoices];
+    return inv;
+  },
+  updateInvoice: async (id: string, data: Partial<Omit<Invoice, 'id'>>): Promise<Invoice> => {
+    await delay(500);
+    const i = invoices.findIndex(x => x.id === id);
+    if (i === -1) throw new Error('Not found');
+    invoices[i] = { ...invoices[i], ...data };
+    return { ...invoices[i] };
+  },
+  deleteInvoice: async (id: string): Promise<void> => {
+    await delay(400);
+    invoices = invoices.filter(x => x.id !== id);
+  },
 };
+

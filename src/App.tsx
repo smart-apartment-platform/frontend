@@ -5,6 +5,7 @@ import { AccountManagementPage } from './pages/AccountManagementPage';
 import { ResidentManagementPage } from './pages/ResidentManagementPage';
 import { ApartmentManagementPage } from './pages/ApartmentManagementPage';
 import { VehicleManagementPage } from './pages/VehicleManagementPage';
+import { BillingManagementPage } from './pages/BillingManagementPage';
 
 function App() {
   return (
@@ -18,6 +19,7 @@ function App() {
         <Route path="residents" element={<ResidentManagementPage />} />
         <Route path="apartments" element={<ApartmentManagementPage />} />
         <Route path="vehicles" element={<VehicleManagementPage />} />
+        <Route path="billing" element={<BillingManagementPage />} />
       </Route>
     </Routes>
   );
