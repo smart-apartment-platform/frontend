@@ -4,9 +4,8 @@ import { residentsApi, type Resident } from '../api/residents';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
-  Search, Plus, Filter, Users, Home, UserCheck, UserX,
-  Edit, Trash2, X, Save, AlertTriangle, RefreshCw, CheckCircle2,
-  Phone, Mail, CreditCard, Calendar, ArrowRight, Camera as CameraIcon
+  Search, Plus, Users, Home, Edit, Trash2, X, Save, AlertTriangle, RefreshCw,
+  CheckCircle2, Phone, CreditCard, Calendar, Camera as CameraIcon
 } from 'lucide-react';
 
 /* ─────────── Shared / UI ─────────── */

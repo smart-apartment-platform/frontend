@@ -3,9 +3,8 @@ import { createPortal } from 'react-dom';
 import { api, type Vehicle } from '../mocks/api';
 import { useToast } from '../hooks/useToast';
 import {
-  Car, Bike, Search, Plus, Edit, Trash2, X, Save,
-  RefreshCw, AlertTriangle, CheckCircle2,
-  Calendar, User, Home, Filter, ShieldCheck, Clock, ShieldAlert
+  Car, Bike, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
+  CheckCircle2, User, Home, ShieldCheck, Clock, ShieldAlert
 } from 'lucide-react';
 
 /* ─── Config ─── */

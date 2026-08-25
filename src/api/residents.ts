@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import { tatCaTrang, type Trang } from './trang';
 
 /** Nguyên văn `ResidentResponse` của residence-service. */
 interface ResidentResponse {
@@ -72,7 +73,9 @@ function toPayload(input: Partial<ResidentInput>) {
 
 export const residentsApi = {
   list: async (): Promise<Resident[]> =>
-    (await apiFetch<ResidentResponse[]>('/residence/residents')).map(toResident),
+    tatCaTrang<ResidentResponse>((page, size) =>
+      apiFetch<Trang<ResidentResponse>>(`/residence/residents?page=${page}&size=${size}`),
+    ).then(ds => ds.map(toResident)),
 
   create: async (input: ResidentInput): Promise<Resident> =>
     toResident(

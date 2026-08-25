@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 import { api, type Camera } from '../mocks/api';
 import { useToast } from '../hooks/useToast';
 import {
-  Video, Search, Plus, Edit, Trash2, X, Save,
-  RefreshCw, AlertTriangle, CheckCircle2,
-  MapPin, Settings, Server, Activity, WifiOff, Settings2, VideoOff
+  Video, Search, Plus, Trash2, X, Save, RefreshCw, AlertTriangle,
+  CheckCircle2, MapPin, Settings, Server, Activity, WifiOff, Settings2,
+  VideoOff
 } from 'lucide-react';
 
 /* ─── Config ─── */
@@ -273,7 +273,6 @@ export function CameraManagementPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
           {filtered.map(cam => {
             const isOnline = cam.status === 'ONLINE';
-            const isOffline = cam.status === 'OFFLINE';
             return (
               <div key={cam.id} className="fade-in" style={{
                 background: '#0f172a', /* Dark slate background for CCTV feel */

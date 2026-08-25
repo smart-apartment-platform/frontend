@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import { tatCaTrang, type Trang } from './trang';
 
 /** Nguyên văn `UserResponse` của identity-service. */
 interface UserResponse {
@@ -60,7 +61,9 @@ export interface UpdateAccountInput {
 
 export const usersApi = {
   list: async (): Promise<Account[]> =>
-    (await apiFetch<UserResponse[]>('/identity/users')).map(toAccount),
+    tatCaTrang<UserResponse>((page, size) =>
+      apiFetch<Trang<UserResponse>>(`/identity/users?page=${page}&size=${size}`),
+    ).then(ds => ds.map(toAccount)),
 
   create: async (input: CreateAccountInput): Promise<Account> =>
     toAccount(

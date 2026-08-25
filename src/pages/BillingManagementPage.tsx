@@ -3,11 +3,8 @@ import { createPortal } from 'react-dom';
 import { api, type Invoice } from '../mocks/api';
 import { useToast } from '../hooks/useToast';
 import {
-  Receipt, Search, Plus, Edit, Trash2, X, Save,
-  RefreshCw, AlertTriangle, CheckCircle2,
-  Calendar, User, Home, DollarSign, Wallet,
-  CreditCard, CheckSquare, XSquare, ChevronRight,
-  TrendingUp, TrendingDown, Clock
+  Receipt, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
+  CheckCircle2, Wallet, CreditCard, CheckSquare, XSquare, Clock
 } from 'lucide-react';
 
 /* ─── Config ─── */

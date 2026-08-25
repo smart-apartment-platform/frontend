@@ -3,10 +3,8 @@ import { createPortal } from 'react-dom';
 import { api, type Household, type HouseholdMember } from '../mocks/api';
 import { useToast } from '../hooks/useToast';
 import {
-  Users, Search, Plus, Edit, Trash2, X, Save,
-  RefreshCw, AlertTriangle, CheckCircle2,
-  User, Calendar, Briefcase, Phone, Home,
-  ShieldCheck, Clock, MapPin, UserPlus
+  Users, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
+  CheckCircle2, User, Calendar, Phone, ShieldCheck, Clock, MapPin, UserPlus
 } from 'lucide-react';
 
 /* ─── Config ─── */

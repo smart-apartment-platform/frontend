@@ -4,10 +4,9 @@ import { apartmentsApi, type Apartment } from '../api/apartments';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
-  Home, Building2, Users, Wrench, Search, Plus, Edit, Trash2,
-  X, Save, RefreshCw, AlertTriangle, BedDouble, Bath,
-  SquareEqual, DollarSign, ChevronRight, CheckCircle2,
-  Filter, SlidersHorizontal
+  Home, Building2, Users, Wrench, Search, Plus, Edit, Trash2, X, Save,
+  RefreshCw, AlertTriangle, BedDouble, Bath, SquareEqual, DollarSign,
+  CheckCircle2, SlidersHorizontal
 } from 'lucide-react';
 
 /* ─── Status config ─── */
