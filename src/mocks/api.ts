@@ -1,19 +1,6 @@
 
 
 
-export interface Apartment {
-  id: string;
-  number: string;     // e.g. "A1-101"
-  block: string;      // "A" | "B" | "C" | "D"
-  floor: number;
-  area: number;       // m²
-  bedrooms: number;
-  bathrooms: number;
-  status: 'OCCUPIED' | 'VACANT' | 'MAINTENANCE';
-  residentName?: string;
-  monthlyFee: number; // VND (nghìn)
-  note?: string;
-}
 
 export interface Vehicle {
   id: string;
@@ -71,25 +58,6 @@ export interface Household {
 
 
 
-// Giả lập dữ liệu căn hộ
-let apartments: Apartment[] = [
-  { id: 'apt-1',  number: 'A-101', block: 'A', floor: 1, area: 65,  bedrooms: 2, bathrooms: 1, status: 'OCCUPIED',    residentName: 'Nguyễn Thị Hoa',   monthlyFee: 3500 },
-  { id: 'apt-2',  number: 'A-102', block: 'A', floor: 1, area: 45,  bedrooms: 1, bathrooms: 1, status: 'VACANT',      monthlyFee: 2800 },
-  { id: 'apt-3',  number: 'A-201', block: 'A', floor: 2, area: 80,  bedrooms: 3, bathrooms: 2, status: 'OCCUPIED',    residentName: 'Trần Văn Bình',    monthlyFee: 4200 },
-  { id: 'apt-4',  number: 'A-202', block: 'A', floor: 2, area: 65,  bedrooms: 2, bathrooms: 1, status: 'MAINTENANCE', monthlyFee: 3500, note: 'Đang sửa chữa hệ thống điện' },
-  { id: 'apt-5',  number: 'A-301', block: 'A', floor: 3, area: 90,  bedrooms: 3, bathrooms: 2, status: 'OCCUPIED',    residentName: 'Lê Thị Mai',       monthlyFee: 4800 },
-  { id: 'apt-6',  number: 'A-302', block: 'A', floor: 3, area: 45,  bedrooms: 1, bathrooms: 1, status: 'VACANT',      monthlyFee: 2800 },
-  { id: 'apt-7',  number: 'B-101', block: 'B', floor: 1, area: 70,  bedrooms: 2, bathrooms: 2, status: 'OCCUPIED',    residentName: 'Võ Thị Lan',       monthlyFee: 3800 },
-  { id: 'apt-8',  number: 'B-102', block: 'B', floor: 1, area: 55,  bedrooms: 2, bathrooms: 1, status: 'VACANT',      monthlyFee: 3200 },
-  { id: 'apt-9',  number: 'B-201', block: 'B', floor: 2, area: 100, bedrooms: 4, bathrooms: 2, status: 'OCCUPIED',    residentName: 'Đặng Minh Tuấn',   monthlyFee: 5500 },
-  { id: 'apt-10', number: 'B-202', block: 'B', floor: 2, area: 70,  bedrooms: 2, bathrooms: 2, status: 'MAINTENANCE', monthlyFee: 3800, note: 'Sơn lại nội thất' },
-  { id: 'apt-11', number: 'B-301', block: 'B', floor: 3, area: 65,  bedrooms: 2, bathrooms: 1, status: 'VACANT',      monthlyFee: 3500 },
-  { id: 'apt-12', number: 'C-101', block: 'C', floor: 1, area: 120, bedrooms: 4, bathrooms: 3, status: 'OCCUPIED',    residentName: 'Hoàng Thị Thu',    monthlyFee: 6500 },
-  { id: 'apt-13', number: 'C-102', block: 'C', floor: 1, area: 80,  bedrooms: 3, bathrooms: 2, status: 'VACANT',      monthlyFee: 4200 },
-  { id: 'apt-14', number: 'C-201', block: 'C', floor: 2, area: 65,  bedrooms: 2, bathrooms: 1, status: 'OCCUPIED',    residentName: 'Phạm Quốc Hùng',   monthlyFee: 3500 },
-  { id: 'apt-15', number: 'D-101', block: 'D', floor: 1, area: 55,  bedrooms: 1, bathrooms: 1, status: 'VACANT',      monthlyFee: 3000 },
-  { id: 'apt-16', number: 'D-102', block: 'D', floor: 1, area: 90,  bedrooms: 3, bathrooms: 2, status: 'OCCUPIED',    residentName: 'Bùi Văn Nam',      monthlyFee: 4800 },
-];
 
 let vehicles: Vehicle[] = [
   { id: 'veh-1', licensePlate: '29A-123.45', type: 'CAR', brand: 'Toyota', color: 'Trắng', ownerName: 'Nguyễn Thị Hoa', apartment: 'A-101', status: 'REGISTERED', registerDate: '2023-01-15' },
@@ -144,29 +112,6 @@ let households: Household[] = [
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const api = {
-  // --- Apartment API ---
-  getApartments: async (): Promise<Apartment[]> => {
-    await delay(500);
-    return [...apartments];
-  },
-  createApartment: async (data: Omit<Apartment, 'id'>): Promise<Apartment> => {
-    await delay(700);
-    const apt: Apartment = { ...data, id: `apt-${Date.now()}` };
-    apartments = [apt, ...apartments];
-    return apt;
-  },
-  updateApartment: async (id: string, data: Partial<Omit<Apartment, 'id'>>): Promise<Apartment> => {
-    await delay(600);
-    const i = apartments.findIndex(a => a.id === id);
-    if (i === -1) throw new Error('Not found');
-    apartments[i] = { ...apartments[i], ...data };
-    return { ...apartments[i] };
-  },
-  deleteApartment: async (id: string): Promise<void> => {
-    await delay(500);
-    apartments = apartments.filter(a => a.id !== id);
-  },
-
   // --- Vehicle API ---
   getVehicles: async (): Promise<Vehicle[]> => {
     await delay(500);

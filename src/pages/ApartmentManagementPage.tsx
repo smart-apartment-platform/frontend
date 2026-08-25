@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Apartment } from '../mocks/api';
+import { apartmentsApi, type Apartment } from '../api/apartments';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Home, Building2, Users, Wrench, Search, Plus, Edit, Trash2,
@@ -183,6 +184,24 @@ function SidePanel({ apt, onEdit, onDelete, onClose }: { apt: Apartment; onEdit:
 }
 
 /* ─── Form Modal ─── */
+/** Lấy câu giải thích của backend (RFC 7807), kèm chi tiết từng trường nếu có. */
+function doiLoi(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'Không kết nối được máy chủ.';
+  const theoTruong = (err as ApiError & { errors?: Record<string, string> }).errors;
+  if (theoTruong) return Object.entries(theoTruong).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  return err.detail;
+}
+
+function BangLoi({ loi }: { loi: string }) {
+  if (!loi) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.8rem' }}>
+      <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{loi}</span>
+    </div>
+  );
+}
+
 function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose: () => void; onSave: (a: Apartment) => void }) {
   const isEdit = !!apt;
   const [form, setForm] = useState({
@@ -193,21 +212,23 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
     bedrooms: apt?.bedrooms ?? 2,
     bathrooms: apt?.bathrooms ?? 1,
     status: apt?.status ?? 'VACANT' as Apartment['status'],
-    residentName: apt?.residentName ?? '',
     monthlyFee: apt?.monthlyFee ?? 3500,
     note: apt?.note ?? '',
   });
   const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
   const set = (k: string, v: string | number) => setForm(f => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setLoi('');
     try {
       const data = { ...form, floor: Number(form.floor), area: Number(form.area), bedrooms: Number(form.bedrooms), bathrooms: Number(form.bathrooms), monthlyFee: Number(form.monthlyFee) };
-      const result = isEdit ? await api.updateApartment(apt!.id, data) : await api.createApartment(data);
-      onSave(result);
+      onSave(isEdit ? await apartmentsApi.update(apt!.id, data) : await apartmentsApi.create(data));
       onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));   // trùng mã căn, sai định dạng mã, thiếu quyền ghi...
     } finally { setSaving(false); }
   };
 
@@ -216,14 +237,16 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
       <form onSubmit={handleSubmit}>
         <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
           {[
-            { k: 'number', l: 'Số căn hộ', p: 'VD: A-101', r: true },
-            { k: 'block', l: 'Tòa nhà', p: '', r: true, select: ['A','B','C','D'] },
+            { k: 'number', l: 'Mã căn hộ', p: 'VD: A1-101', r: true },
+            { k: 'block', l: 'Tòa nhà', p: '', r: true, select: ['A1','B2','C3','D4'] },
             { k: 'floor', l: 'Tầng', p: '', r: true, num: true },
             { k: 'area', l: 'Diện tích (m²)', p: '', r: true, num: true },
             { k: 'bedrooms', l: 'Phòng ngủ', p: '', r: true, num: true },
             { k: 'bathrooms', l: 'Nhà vệ sinh', p: '', r: true, num: true },
             { k: 'monthlyFee', l: 'Phí tháng (nghìn VND)', p: '', r: true, num: true },
-            { k: 'residentName', l: 'Tên cư dân (nếu có)', p: 'Nguyễn Văn A' },
+            // Đã bỏ ô "Tên cư dân": danh sách người ở nay do backend SUY RA từ bảng cư dân
+            // (khớp mã căn hộ), không gõ tay nữa — nhờ vậy không còn cảnh thẻ căn hộ hiện
+            // tên một người đã chuyển đi hoặc đã bị xóa khỏi danh bạ.
           ].map(f => (
             <div key={f.k} className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">{f.l} {f.r && <span style={{ color: 'var(--danger-color)' }}>*</span>}</label>
@@ -232,7 +255,14 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
                   {f.select.map(v => <option key={v}>{v}</option>)}
                 </select>
               ) : (
-                <input className="form-input" type={f.num ? 'number' : 'text'} placeholder={f.p} value={(form as any)[f.k]} onChange={e => set(f.k, f.num ? Number(e.target.value) : e.target.value)} required={!!f.r} min={f.num ? 1 : undefined} />
+                <input className="form-input" type={f.num ? 'number' : 'text'} placeholder={f.p}
+                  value={(form as any)[f.k]}
+                  onChange={e => set(f.k, f.num ? Number(e.target.value) : e.target.value)}
+                  required={!!f.r} min={f.num ? 1 : undefined}
+                  /* Sửa căn hộ thì không đổi được mã: cư dân, hóa đơn và phương tiện đều
+                     tham chiếu tới nó. */
+                  disabled={isEdit && f.k === 'number'}
+                  style={isEdit && f.k === 'number' ? { opacity: 0.5 } : undefined} />
               )}
             </div>
           ))}
@@ -252,6 +282,8 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
           </div>
         </div>
 
+        {loi && <div style={{ padding: '0 1.5rem 1rem' }}><BangLoi loi={loi} /></div>}
+
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -266,7 +298,19 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
 /* ─── Delete Confirm ─── */
 function DeleteModal({ apt, onClose, onConfirm }: { apt: Apartment; onClose: () => void; onConfirm: () => void }) {
   const [deleting, setDeleting] = useState(false);
-  const handle = async () => { setDeleting(true); await api.deleteApartment(apt.id); onConfirm(); onClose(); };
+  const [loi, setLoi] = useState('');
+  const handle = async () => {
+    setDeleting(true);
+    setLoi('');
+    try {
+      await apartmentsApi.remove(apt.id);
+      onConfirm();
+      onClose();
+    } catch (err) {
+      // Backend chặn xóa căn đang có người cư trú.
+      setLoi(doiLoi(err));
+    } finally { setDeleting(false); }
+  };
   return (
     <Modal title="Xác nhận xóa căn hộ" onClose={onClose} width={420}>
       <div style={{ padding: '1.5rem' }}>
@@ -279,6 +323,7 @@ function DeleteModal({ apt, onClose, onConfirm }: { apt: Apartment; onClose: () 
             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Hành động này không thể hoàn tác.</p>
           </div>
         </div>
+        {loi && <div style={{ marginBottom: '1.25rem' }}><BangLoi loi={loi} /></div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
           <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
@@ -302,11 +347,18 @@ export function ApartmentManagementPage() {
   const { toast, showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
 
+  const [loiTrang, setLoiTrang] = useState('');
+
   const load = useCallback(async () => {
     setLoading(true);
-    const data = await api.getApartments();
-    setApts(data);
-    setLoading(false);
+    setLoiTrang('');
+    try {
+      setApts(await apartmentsApi.list());
+    } catch (err) {
+      setLoiTrang(doiLoi(err));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -341,6 +393,14 @@ export function ApartmentManagementPage() {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+
+      {loiTrang && (
+        <div className="fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem' }}>
+          <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>{loiTrang}</span>
+          <button className="btn-icon" onClick={() => setLoiTrang('')} aria-label="Đóng"><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
       {/* Toast */}
       {toast && (
