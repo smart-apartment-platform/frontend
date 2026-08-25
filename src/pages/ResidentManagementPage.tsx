@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Resident } from '../mocks/api';
+import { residentsApi, type Resident } from '../api/residents';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Search, Plus, Filter, Users, Home, UserCheck, UserX,
@@ -52,6 +53,25 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 /* ─────────── Form Modal ─────────── */
+/** Lấy câu giải thích của backend (RFC 7807) thay vì "có lỗi xảy ra". */
+function doiLoi(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'Không kết nối được máy chủ.';
+  // Lỗi ràng buộc dữ liệu trả kèm chi tiết từng trường — hiện ra để người dùng biết sửa ở đâu.
+  const theoTruong = (err as ApiError & { errors?: Record<string, string> }).errors;
+  if (theoTruong) return Object.entries(theoTruong).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  return err.detail;
+}
+
+function BangLoi({ loi }: { loi: string }) {
+  if (!loi) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.8rem' }}>
+      <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{loi}</span>
+    </div>
+  );
+}
+
 function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident; onClose: () => void; onSave: (r: Resident) => void; }) {
   const isEdit = !!resident;
   const [form, setForm] = useState({
@@ -63,15 +83,21 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
     avatar: resident?.avatar ?? '',
   });
   const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setLoi('');
     try {
-      if (isEdit) { onSave(await api.updateResident(resident!.id, form)); }
-      else { onSave(await api.createResident(form)); }
+      onSave(isEdit
+        ? await residentsApi.update(resident!.id, form)
+        : await residentsApi.create(form));
       onClose();
+    } catch (err) {
+      // Trùng CCCD, sai định dạng số điện thoại, thiếu quyền ghi… đều rơi vào đây.
+      setLoi(doiLoi(err));
     } finally { setSaving(false); }
   };
 
@@ -139,6 +165,7 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
             </select>
           </div>
         </div>
+        {loi && <div style={{ padding: '0 1.5rem 1rem' }}><BangLoi loi={loi} /></div>}
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', background: 'var(--surface-color)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -153,7 +180,18 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
 /* ─────────── Delete Confirm ─────────── */
 function DeleteConfirmModal({ resident, onClose, onConfirm }: { resident: Resident; onClose: () => void; onConfirm: () => void }) {
   const [deleting, setDeleting] = useState(false);
-  const handle = async () => { setDeleting(true); await api.deleteResident(resident.id); onConfirm(); onClose(); };
+  const [loi, setLoi] = useState('');
+  const handle = async () => {
+    setDeleting(true);
+    setLoi('');
+    try {
+      await residentsApi.remove(resident.id);
+      onConfirm();
+      onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));
+    } finally { setDeleting(false); }
+  };
   return (
     <Modal title="Xóa hồ sơ" onClose={onClose} width={400}>
       <div style={{ padding: '1.5rem', textAlign: 'center' }}>
@@ -162,6 +200,7 @@ function DeleteConfirmModal({ resident, onClose, onConfirm }: { resident: Reside
         </div>
         <h4 style={{ fontSize: '1.125rem', fontWeight: 700, marginBottom: '0.5rem' }}>Bạn có chắc chắn?</h4>
         <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>Hồ sơ của <b>{resident.name}</b> sẽ bị xóa vĩnh viễn khỏi hệ thống.</p>
+        {loi && <div style={{ marginBottom: '1.25rem', textAlign: 'left' }}><BangLoi loi={loi} /></div>}
         <div style={{ display: 'flex', gap: '0.75rem' }}>
           <button className="btn btn-secondary" style={{ flex: 1 }} onClick={onClose}>Hủy</button>
           <button className="btn" style={{ flex: 1, background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
@@ -188,11 +227,19 @@ export function ResidentManagementPage() {
   const [selected, setSelected] = useState<Resident | null>(null);
   const { toast, showToast } = useToast();
 
+  const [loiTrang, setLoiTrang] = useState('');
+
+
   const load = useCallback(async () => {
     setLoading(true);
-    const data = await api.getResidents();
-    setResidents(data);
-    setLoading(false);
+    setLoiTrang('');
+    try {
+      setResidents(await residentsApi.list());
+    } catch (err) {
+      setLoiTrang(doiLoi(err));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -222,6 +269,13 @@ export function ResidentManagementPage() {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: 'calc(100vh - 4rem)' }}>
+      {loiTrang && (
+        <div className="fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem' }}>
+          <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>{loiTrang}</span>
+          <button className="btn-icon" onClick={() => setLoiTrang('')} aria-label="Đóng"><X className="w-4 h-4" /></button>
+        </div>
+      )}
       {toast && (
         <div className="fade-in" style={{ position: 'fixed', bottom: '2rem', right: '2rem', background: 'var(--surface-solid)', border: '1px solid var(--success-color)', color: 'var(--success-color)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
           <CheckCircle2 className="w-4 h-4" /> {toast}
@@ -238,6 +292,8 @@ export function ResidentManagementPage() {
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.5rem 0', letterSpacing: '-0.02em' }}>Danh bạ Cư dân</h1>
           <p style={{ color: 'var(--text-muted)', margin: 0 }}>Hệ thống thẻ hồ sơ cư dân chi tiết.</p>
         </div>
+        {/* Không cần kiểm tra vai trò ở đây: RequireRole chỉ cho ADMIN và MANAGER vào
+            trang này, mà cả hai đều có quyền ghi (xem auth/permissions.ts). */}
         <button className="btn btn-primary" style={{ padding: '0.625rem 1.25rem', fontSize: '0.875rem', borderRadius: '999px' }} onClick={() => setModal('create')}>
           <Plus className="w-4 h-4" /> Tạo hồ sơ mới
         </button>
