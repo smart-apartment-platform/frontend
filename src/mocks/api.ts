@@ -1,12 +1,3 @@
-export interface UserProfile {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  apartment: string;
-  avatar: string;
-  role: string;
-}
 
 
 export interface Resident {
@@ -90,16 +81,6 @@ export interface Household {
   members: HouseholdMember[];
 }
 
-// Giả lập dữ liệu cá nhân
-let currentUserProfile: UserProfile = {
-  id: 'u-101',
-  name: 'Nguyễn Văn A',
-  email: 'nguyenvana@example.com',
-  phone: '0901234567',
-  apartment: 'A1-1205',
-  avatar: 'https://i.pravatar.cc/150?u=a042581f4e29026704d',
-  role: 'MANAGER'
-};
 
 
 // Giả lập dữ liệu cư dân
@@ -187,18 +168,6 @@ let households: Household[] = [
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const api = {
-  // --- Profile API ---
-  getProfile: async (): Promise<UserProfile> => {
-    await delay(600);
-    return { ...currentUserProfile };
-  },
-  
-  updateProfile: async (data: Partial<UserProfile>): Promise<UserProfile> => {
-    await delay(800);
-    currentUserProfile = { ...currentUserProfile, ...data };
-    return { ...currentUserProfile };
-  },
-
   // --- Resident API ---
   getResidents: async (): Promise<Resident[]> => {
     await delay(600);

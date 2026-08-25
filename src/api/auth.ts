@@ -11,14 +11,23 @@ export interface TokenResponse {
 /**
  * Khớp với `MeResponse` của identity-service.
  *
- * Backend hiện CHỈ trả ba trường này — chưa có họ tên, email, số điện thoại, căn hộ,
- * ảnh đại diện. Vì vậy giao diện tạm hiển thị `username` thay cho họ tên và vẽ chữ cái
- * đầu thay cho ảnh. Bổ sung ở bước làm `PATCH /auth/me`.
+ * Không có số điện thoại / căn hộ / ảnh đại diện: những thứ đó thuộc về **bản ghi cư dân**
+ * bên residence-service, không thuộc tài khoản đăng nhập. identity-service chỉ giữ danh tính.
  */
 export interface Me {
   userId: string;
   username: string;
+  fullName: string;
+  email: string | null;
   roles: string[];
+}
+
+/** Người dùng tự sửa hồ sơ của chính mình. Không có vai trò — đổi vai trò là việc của ADMIN. */
+export interface UpdateMeInput {
+  fullName?: string;
+  email?: string;
+  currentPassword?: string;
+  newPassword?: string;
 }
 
 export const authApi = {
@@ -30,6 +39,9 @@ export const authApi = {
     }),
 
   me: () => apiFetch<Me>('/identity/auth/me'),
+
+  updateMe: (input: UpdateMeInput) =>
+    apiFetch<Me>('/identity/auth/me', { method: 'PATCH', body: input }),
 
   /**
    * Xóa refresh token khỏi Redis và đưa `jti` của access token vào blacklist — access

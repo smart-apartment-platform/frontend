@@ -52,13 +52,18 @@ export function LoginPage() {
           Đăng nhập để vào hệ thống quản trị chung cư
         </p>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} autoComplete="off">
           <div className="form-group">
             <label className="form-label" htmlFor="username">Tên đăng nhập</label>
             <input
               id="username"
+              name="srp-tendangnhap"
               className="form-input"
-              autoComplete="username"
+              placeholder="VD: admin"
+              /* Tắt tự động điền. Máy dev thường đã lưu mật khẩu localhost của dự án
+                 khác, Chrome điền đè vào đây và người dùng phải xóa đi mới gõ được.
+                 Tên trường cũng đặt lạ để Chrome không đoán ra đây là ô tài khoản. */
+              autoComplete="off"
               autoFocus
               value={form.username}
               onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
@@ -70,9 +75,12 @@ export function LoginPage() {
             <label className="form-label" htmlFor="password">Mật khẩu</label>
             <input
               id="password"
+              name="srp-matkhau"
               type="password"
               className="form-input"
-              autoComplete="current-password"
+              placeholder="Nhập mật khẩu"
+              /* new-password chan Chrome dien mat khau da luu manh hon autoComplete="off" */
+              autoComplete="new-password"
               value={form.password}
               onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
               required
