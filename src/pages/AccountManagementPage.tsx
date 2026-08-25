@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type Account } from '../mocks/api';
+import { useToast } from '../hooks/useToast';
 import {
   Search, Plus, Lock, Unlock, Filter, Users, ShieldAlert,
   CheckCircle2, Clock, ChevronLeft, ChevronRight, UserCircle2,
@@ -287,7 +288,7 @@ function DeleteModal({ account, onClose, onConfirm }: { account: Account; onClos
 
 /* ─────────────────────── Create Modal ─────────────────────── */
 function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (acc: Account) => void }) {
-  const [form, setForm] = useState({ username: '', role: 'RESIDENT' as Account['role'], status: 'ACTIVE' as Account['status'] });
+  const [form, setForm] = useState({ username: '', password: '', role: 'RESIDENT' as Account['role'], status: 'ACTIVE' as Account['status'] });
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -318,7 +319,14 @@ function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (ac
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Mật khẩu <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-            <input className="form-input" type="password" placeholder="Ít nhất 8 ký tự" required />
+            <input
+              className="form-input"
+              type="password"
+              placeholder="Ít nhất 8 ký tự"
+              value={form.password}
+              onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+              required
+            />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Vai trò</label>
@@ -362,12 +370,7 @@ export function AccountManagementPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
-  const [toast, setToast] = useState('');
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
-  };
+  const { toast, showToast } = useToast();
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -431,6 +434,11 @@ export function AccountManagementPage() {
         <DeleteModal account={modal.account} onClose={() => setModal(null)}
           onConfirm={() => {
             setAccounts(prev => prev.filter(a => a.id !== modal.account.id));
+            setSelectedIds(prev => {
+              const next = new Set(prev);
+              next.delete(modal.account.id);
+              return next;
+            });
             showToast('Đã xóa tài khoản thành công.');
           }} />
       )}
@@ -527,7 +535,7 @@ export function AccountManagementPage() {
             <thead>
               <tr style={{ background: 'var(--input-bg)' }}>
                 <th style={{ width: 40, padding: '0.625rem 1rem', textAlign: 'left', borderBottom: '1px solid var(--surface-border)' }}>
-                  <input type="checkbox" className="custom-checkbox" checked={filteredAccounts.length > 0 && selectedIds.size === filteredAccounts.length} onChange={handleSelectAll} />
+                  <input type="checkbox" className="custom-checkbox" checked={filteredAccounts.length > 0 && filteredAccounts.every(a => selectedIds.has(a.id))} onChange={handleSelectAll} />
                 </th>
                 {['Tài khoản', 'Vai trò', 'Ngày tạo', 'Trạng thái', 'Thao tác'].map((h, i) => (
                   <th key={h} style={{ padding: '0.625rem 1rem', textAlign: i === 4 ? 'right' : 'left', borderBottom: '1px solid var(--surface-border)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>

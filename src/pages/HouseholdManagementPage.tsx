@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type Household, type HouseholdMember } from '../mocks/api';
+import { useToast } from '../hooks/useToast';
 import {
   Users, Search, Plus, Edit, Trash2, X, Save,
   RefreshCw, AlertTriangle, CheckCircle2,
@@ -211,10 +212,8 @@ export function HouseholdManagementPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
   const [selected, setSelected] = useState<Household | null>(null);
-  const [toast, setToast] = useState('');
+  const { toast, showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
-
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const load = useCallback(async () => {
     setLoading(true);

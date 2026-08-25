@@ -220,10 +220,14 @@ export const api = {
     return [...accounts];
   },
 
-  createAccount: async (data: Omit<Account, 'id' | 'createdAt'>): Promise<Account> => {
+  // Mật khẩu nằm trong payload nhưng KHÔNG được lưu lại: mock chỉ giữ đúng chữ ký của
+  // API thật để form không thể tạo tài khoản thiếu credential như trước.
+  createAccount: async (data: Omit<Account, 'id' | 'createdAt'> & { password: string }): Promise<Account> => {
     await delay(800);
     const newAccount: Account = {
-      ...data,
+      username: data.username,
+      role: data.role,
+      status: data.status,
       id: `acc-${Date.now()}`,
       createdAt: new Date().toISOString().split('T')[0]
     };

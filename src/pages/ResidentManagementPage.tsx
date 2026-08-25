@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type Resident } from '../mocks/api';
+import { useToast } from '../hooks/useToast';
 import {
   Search, Plus, Filter, Users, Home, UserCheck, UserX,
   Edit, Trash2, X, Save, AlertTriangle, RefreshCw, CheckCircle2,
@@ -185,7 +186,7 @@ export function ResidentManagementPage() {
   // Modals
   const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
   const [selected, setSelected] = useState<Resident | null>(null);
-  const [toast, setToast] = useState('');
+  const { toast, showToast } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -195,8 +196,6 @@ export function ResidentManagementPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const handleSave = (r: Resident) => {
     setResidents(prev => {

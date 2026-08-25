@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type Invoice } from '../mocks/api';
+import { useToast } from '../hooks/useToast';
 import {
   Receipt, Search, Plus, Edit, Trash2, X, Save,
   RefreshCw, AlertTriangle, CheckCircle2,
@@ -27,7 +28,7 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
   return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="fade-in" style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', boxShadow: '0 32px 64px rgba(0,0,0,0.35)', width: '100%', maxWidth: width, maxHeight: '90vh', overflowY: 'auto', overflow: 'hidden' }}>
+      <div className="fade-in" style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', boxShadow: '0 32px 64px rgba(0,0,0,0.35)', width: '100%', maxWidth: width, maxHeight: '90vh', overflowY: 'auto' }}>
         {title && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.125rem 1.5rem', borderBottom: '1px solid var(--surface-border)' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>{title}</h3>
@@ -42,6 +43,16 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
 }
 
 /* ─── Form Modal ─── */
+/**
+ * Tháng hiện tại dạng "08/2026" — khớp với label "Tháng (MM/YYYY)", placeholder và dữ
+ * liệu mẫu. Không dùng toLocaleDateString('vi-VN') vì nó trả "tháng 08, 2026", khiến
+ * chỗ hiển thị "Tháng {inv.month}" đọc thành "Tháng tháng 08, 2026".
+ */
+const currentMonth = () => {
+  const d = new Date();
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+};
+
 function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: () => void; onSave: (i: Invoice) => void }) {
   const isEdit = !!inv;
   const getFee = (name: string) => inv?.items.find(i => i.name === name)?.amount ?? 0;
@@ -49,7 +60,7 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
   const [form, setForm] = useState({
     apartment: inv?.apartment ?? '',
     residentName: inv?.residentName ?? '',
-    month: inv?.month ?? new Date().toLocaleDateString('vi-VN', { month: '2-digit', year: 'numeric' }),
+    month: inv?.month ?? currentMonth(),
     status: inv?.status ?? 'UNPAID' as Invoice['status'],
     dueDate: inv?.dueDate ?? new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
     paidDate: inv?.paidDate ?? '',
@@ -194,18 +205,19 @@ export function BillingManagementPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
   const [selected, setSelected] = useState<Invoice | null>(null);
-  const [toast, setToast] = useState('');
+  const { toast, showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
-
+  // Dùng dạng hàm của setSelected để `load` không phụ thuộc `selected`. Nếu để
+  // [selected] thì mỗi lần bấm chọn hóa đơn sẽ tạo `load` mới, kéo theo useEffect chạy
+  // lại và fetch lại toàn bộ danh sách (nháy skeleton, và fetch 2 lần lúc mount).
   const load = useCallback(async () => {
     setLoading(true);
     const data = await api.getInvoices();
     setInvoices(data);
-    if (!selected && data.length > 0) setSelected(data[0]);
+    setSelected(prev => prev ?? data[0] ?? null);
     setLoading(false);
-  }, [selected]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
