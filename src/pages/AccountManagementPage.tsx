@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Account } from '../mocks/api';
+import { usersApi, type Account } from '../api/users';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Search, Plus, Lock, Unlock, Filter, Users, ShieldAlert,
-  CheckCircle2, Clock, ChevronLeft, ChevronRight, UserCircle2,
-  ArrowUpRight, Eye, Edit, Trash2, Download, RefreshCw, X, Save, AlertTriangle
+  CheckCircle2, UserCircle2,
+  Eye, Edit, Trash2, Download, RefreshCw, X, Save, AlertTriangle
 } from 'lucide-react';
 
 /* ─────────────────────── helpers ─────────────────────── */
@@ -67,15 +68,26 @@ function Modal({ title, onClose, children, width = 480 }: { title: string; onClo
   );
 }
 
+/** Lấy câu giải thích của backend (RFC 7807) để hiện đúng lý do thay vì "có lỗi xảy ra". */
+function doiLoi(err: unknown): string {
+  if (err instanceof ApiError) return err.detail;
+  return 'Không kết nối được máy chủ.';
+}
+
+/** Khung báo lỗi dùng chung trong các modal. */
+function BangLoi({ loi }: { loi: string }) {
+  if (!loi) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.8rem' }}>
+      <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{loi}</span>
+    </div>
+  );
+}
+
 /* ─────────────────────── Detail Modal ─────────────────────── */
 function DetailModal({ account, onClose, onEdit }: { account: Account; onClose: () => void; onEdit: () => void }) {
   const c = ROLE_COLORS[account.role];
-
-  const activity = [
-    { label: 'Đăng nhập thành công', sub: 'Chrome · 192.168.1.10', time: '16:20 hôm nay', ok: true },
-    { label: 'Cập nhật hồ sơ', sub: 'Firefox · 192.168.1.10', time: '14:05 hôm nay', ok: true },
-    { label: 'Đăng nhập thất bại', sub: 'Safari · 113.190.23.4', time: 'Hôm qua 22:11', ok: false },
-  ];
 
   return (
     <Modal title="" onClose={onClose} width={520}>
@@ -122,31 +134,17 @@ function DetailModal({ account, onClose, onEdit }: { account: Account; onClose: 
           {[
             { icon: '🆔', label: 'ID tài khoản', value: account.id, mono: true },
             { icon: '👤', label: 'Tên đăng nhập', value: account.username },
+            { icon: '📝', label: 'Họ và tên', value: account.fullName },
+            { icon: '📧', label: 'Email', value: account.email || '—' },
             { icon: '🔑', label: 'Vai trò', value: account.role },
             { icon: '📅', label: 'Ngày tạo', value: account.createdAt },
             { icon: '📍', label: 'Trạng thái', value: account.status === 'ACTIVE' ? 'Đang hoạt động' : 'Bị khóa' },
-            { icon: '🕐', label: 'Đăng nhập cuối', value: '17/08/2026 16:20' },
+            // Đã bỏ "Đăng nhập cuối": giá trị cũ là ngày giờ viết cứng. identity-service
+            // chưa ghi lại lần đăng nhập nào nên không có nguồn dữ liệu.
           ].map(f => (
             <div key={f.label} style={{ background: 'var(--surface-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', border: '1px solid var(--surface-border)', transition: 'border-color 0.2s' }}>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>{f.icon} {f.label}</div>
               <div style={{ fontWeight: 600, fontSize: '0.85rem', fontFamily: f.mono ? 'monospace' : undefined, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.value}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Activity mini-log */}
-        <div style={{ borderRadius: 'var(--radius-md)', border: '1px solid var(--surface-border)', overflow: 'hidden', marginBottom: '1.25rem' }}>
-          <div style={{ padding: '0.625rem 1rem', background: 'var(--input-bg)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', borderBottom: '1px solid var(--surface-border)' }}>
-            📋 Hoạt động gần đây
-          </div>
-          {activity.map((a, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.625rem 1rem', borderBottom: i < activity.length - 1 ? '1px solid var(--surface-border)' : 'none', background: i % 2 === 0 ? 'transparent' : 'var(--surface-color)' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: a.ok ? 'var(--success-color)' : 'var(--danger-color)', boxShadow: `0 0 6px ${a.ok ? 'var(--success-color)' : 'var(--danger-color)'}` }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.label}</div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{a.sub}</div>
-              </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{a.time}</div>
             </div>
           ))}
         </div>
@@ -165,16 +163,23 @@ function DetailModal({ account, onClose, onEdit }: { account: Account; onClose: 
 
 /* ─────────────────────── Edit Modal ─────────────────────── */
 function EditModal({ account, onClose, onSave }: { account: Account; onClose: () => void; onSave: (updated: Account) => void }) {
-  const [form, setForm] = useState({ username: account.username, role: account.role, status: account.status });
+  const [form, setForm] = useState({
+    fullName: account.fullName, email: account.email, role: account.role, status: account.status,
+  });
   const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setLoi('');
     try {
-      const updated = await api.updateAccount(account.id, form);
-      onSave(updated);
+      onSave(await usersApi.update(account.id, form));
       onClose();
+    } catch (err) {
+      // Backend chặn những thao tác tự khóa mình ra ngoài hệ thống (hạ vai trò của
+      // quản trị viên cuối cùng chẳng hạn) — phải cho người dùng thấy lý do.
+      setLoi(doiLoi(err));
     } finally {
       setSaving(false);
     }
@@ -190,11 +195,27 @@ function EditModal({ account, onClose, onSave }: { account: Account; onClose: ()
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Tên đăng nhập</label>
+            {/* Không cho đổi: mọi dịch vụ khác tham chiếu tài khoản qua id, nhưng tên
+                đăng nhập là thứ người dùng ghi nhớ — đổi ngầm gây nhầm lẫn. */}
+            <input className="form-input" value={account.username} disabled style={{ opacity: 0.5 }} />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Họ và tên <span style={{ color: 'var(--danger-color)' }}>*</span></label>
             <input
               className="form-input"
-              value={form.username}
-              onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
+              value={form.fullName}
+              onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))}
               required
+            />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Email</label>
+            <input
+              className="form-input"
+              type="email"
+              placeholder="vidu@srp.local"
+              value={form.email}
+              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
             />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
@@ -221,6 +242,7 @@ function EditModal({ account, onClose, onSave }: { account: Account; onClose: ()
               <option value="LOCKED">Bị khóa</option>
             </select>
           </div>
+          <BangLoi loi={loi} />
         </div>
 
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
@@ -237,13 +259,17 @@ function EditModal({ account, onClose, onSave }: { account: Account; onClose: ()
 /* ─────────────────────── Delete Confirm Modal ─────────────────────── */
 function DeleteModal({ account, onClose, onConfirm }: { account: Account; onClose: () => void; onConfirm: () => void }) {
   const [deleting, setDeleting] = useState(false);
+  const [loi, setLoi] = useState('');
 
   const handleDelete = async () => {
     setDeleting(true);
+    setLoi('');
     try {
-      await api.deleteAccount(account.id);
+      await usersApi.remove(account.id);
       onConfirm();
       onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));
     } finally {
       setDeleting(false);
     }
@@ -270,6 +296,8 @@ function DeleteModal({ account, onClose, onConfirm }: { account: Account; onClos
           ID: <b style={{ fontFamily: 'monospace' }}>{account.id}</b> · Vai trò: <b>{account.role}</b>
         </div>
 
+        {loi && <div style={{ marginBottom: '1.25rem' }}><BangLoi loi={loi} /></div>}
+
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
           <button
@@ -288,16 +316,21 @@ function DeleteModal({ account, onClose, onConfirm }: { account: Account; onClos
 
 /* ─────────────────────── Create Modal ─────────────────────── */
 function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (acc: Account) => void }) {
-  const [form, setForm] = useState({ username: '', password: '', role: 'RESIDENT' as Account['role'], status: 'ACTIVE' as Account['status'] });
+  const [form, setForm] = useState({
+    username: '', password: '', fullName: '', email: '', role: 'RESIDENT' as Account['role'],
+  });
   const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setLoi('');
     try {
-      const created = await api.createAccount(form);
-      onCreate(created);
+      onCreate(await usersApi.create(form));
       onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));   // trùng username, sai định dạng email, mật khẩu ngắn...
     } finally {
       setSaving(false);
     }
@@ -325,7 +358,28 @@ function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (ac
               placeholder="Ít nhất 8 ký tự"
               value={form.password}
               onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+              minLength={8}
               required
+            />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Họ và tên <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+            <input
+              className="form-input"
+              placeholder="VD: Nguyễn Văn A"
+              value={form.fullName}
+              onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))}
+              required
+            />
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Email</label>
+            <input
+              className="form-input"
+              type="email"
+              placeholder="vidu@srp.local"
+              value={form.email}
+              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
             />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
@@ -341,6 +395,7 @@ function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (ac
               <option value="SECURITY">SECURITY – Bảo vệ</option>
             </select>
           </div>
+          <BangLoi loi={loi} />
         </div>
 
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
@@ -372,11 +427,18 @@ export function AccountManagementPage() {
   const [modal, setModal] = useState<ModalState>(null);
   const { toast, showToast } = useToast();
 
+  const [loiTrang, setLoiTrang] = useState('');
+
   const loadAccounts = useCallback(async () => {
     setLoading(true);
-    const data = await api.getAccounts();
-    setAccounts(data);
-    setLoading(false);
+    setLoiTrang('');
+    try {
+      setAccounts(await usersApi.list());
+    } catch (err) {
+      setLoiTrang(doiLoi(err));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { loadAccounts(); }, [loadAccounts]);
@@ -388,9 +450,39 @@ export function AccountManagementPage() {
   };
 
   const handleToggleStatus = async (id: string) => {
-    await api.toggleAccountStatus(id);
-    setAccounts(prev => prev.map(a => a.id === id ? { ...a, status: a.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' } : a));
-    showToast('Đã cập nhật trạng thái tài khoản.');
+    const truoc = accounts.find(a => a.id === id);
+    if (!truoc) return;
+    const sau = truoc.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
+
+    // Đổi giao diện trước cho mượt, nhưng PHẢI hoàn tác nếu máy chủ từ chối — backend
+    // chặn việc tự khóa mình hoặc khóa quản trị viên cuối cùng, không hoàn tác thì màn
+    // hình hiển thị một trạng thái không hề tồn tại trong database.
+    setAccounts(prev => prev.map(a => a.id === id ? { ...a, status: sau } : a));
+    try {
+      await usersApi.update(id, { status: sau });
+      showToast(sau === 'LOCKED' ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.');
+    } catch (err) {
+      setAccounts(prev => prev.map(a => a.id === id ? truoc : a));
+      setLoiTrang(doiLoi(err));
+    }
+  };
+
+  /** Xuất đúng những dòng đang hiển thị sau tìm kiếm/lọc, không phải toàn bộ bảng. */
+  const xuatCsv = () => {
+    const oCsv = (v: string) => `"${v.replace(/"/g, '""')}"`;  // bọc để dấu phẩy trong tên không tách cột
+    const dong = [
+      ['Tên đăng nhập', 'Họ và tên', 'Email', 'Vai trò', 'Trạng thái', 'Ngày tạo'],
+      ...filteredAccounts.map(a => [a.username, a.fullName, a.email, a.role, a.status, a.createdAt]),
+    ];
+    // \uFEFF (BOM) để Excel hiểu đúng UTF-8, thiếu nó thì tiếng Việt hiển thị sai.
+    const blob = new Blob(['\uFEFF' + dong.map(r => r.map(oCsv).join(',')).join('\n')],
+      { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tai-khoan-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -398,15 +490,21 @@ export function AccountManagementPage() {
   };
 
   const handleSelectOne = (id: string) => {
-    const next = new Set(selectedIds);
-    next.has(id) ? next.delete(id) : next.add(id);
-    setSelectedIds(next);
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   };
 
-  const filteredAccounts = accounts.filter(a =>
-    a.username.toLowerCase().includes(searchTerm.toLowerCase()) &&
-    (roleFilter ? a.role === roleFilter : true)
-  );
+  const filteredAccounts = accounts.filter(a => {
+    const tu = searchTerm.trim().toLowerCase();
+    const khop = !tu
+      || a.username.toLowerCase().includes(tu)
+      || a.fullName.toLowerCase().includes(tu)
+      || a.email.toLowerCase().includes(tu);
+    return khop && (roleFilter ? a.role === roleFilter : true);
+  });
 
   const totalActive = accounts.filter(a => a.status === 'ACTIVE').length;
   const totalLocked = accounts.filter(a => a.status === 'LOCKED').length;
@@ -418,6 +516,15 @@ export function AccountManagementPage() {
       {toast && (
         <div className="fade-in" style={{ position: 'fixed', bottom: '2rem', right: '2rem', background: 'var(--surface-solid)', border: '1px solid var(--success-color)', color: 'var(--success-color)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
           <CheckCircle2 className="w-4 h-4" /> {toast}
+        </div>
+      )}
+
+      {/* Lỗi ở cấp trang: tải danh sách hỏng, hoặc máy chủ từ chối khóa/mở khóa */}
+      {loiTrang && (
+        <div className="fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem' }}>
+          <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>{loiTrang}</span>
+          <button className="btn-icon" onClick={() => setLoiTrang('')} aria-label="Đóng"><X className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -460,7 +567,8 @@ export function AccountManagementPage() {
           <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={handleRefresh}>
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới
           </button>
-          <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }}>
+          <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }}
+            onClick={xuatCsv} disabled={filteredAccounts.length === 0}>
             <Download className="w-4 h-4" /> Xuất dữ liệu
           </button>
           <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} onClick={() => setModal({ type: 'create' })}>
@@ -470,12 +578,14 @@ export function AccountManagementPage() {
       </div>
 
       {/* Stat Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
+      {/* Ba thẻ, đều đếm từ dữ liệu thật. Đã bỏ thẻ "Trực tuyến (24h)" và hai mức tăng
+          trưởng +12% / +4%: chúng là số viết cứng, không có nguồn nào tính ra được —
+          muốn có lại thì cần bảng nhật ký phiên đăng nhập ở identity-service. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
         {[
-          { label: 'Tổng tài khoản', value: accounts.length, icon: <Users className="w-4 h-4"/>, color: 'var(--primary-color)', trend: '+12%' },
-          { label: 'Hoạt động', value: totalActive, icon: <CheckCircle2 className="w-4 h-4"/>, color: 'var(--success-color)', trend: '+4%' },
+          { label: 'Tổng tài khoản', value: accounts.length, icon: <Users className="w-4 h-4"/>, color: 'var(--primary-color)' },
+          { label: 'Hoạt động', value: totalActive, icon: <CheckCircle2 className="w-4 h-4"/>, color: 'var(--success-color)' },
           { label: 'Bị khóa', value: totalLocked, icon: <ShieldAlert className="w-4 h-4"/>, color: 'var(--danger-color)' },
-          { label: 'Trực tuyến (24h)', value: 12, icon: <Clock className="w-4 h-4"/>, color: 'var(--warning-color)' },
         ].map(s => (
           <div key={s.label} style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', transition: 'box-shadow 0.2s, border-color 0.2s' }}
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = 'var(--shadow-md)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--surface-border-hover)'; }}
@@ -487,7 +597,6 @@ export function AccountManagementPage() {
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.5rem' }}>
               <span style={{ fontSize: '1.875rem', fontWeight: 700, lineHeight: 1, color: s.color }}>{s.value}</span>
-              {s.trend && <span style={{ fontSize: '0.75rem', color: 'var(--success-color)', display: 'flex', alignItems: 'center', gap: '2px', paddingBottom: '2px', fontWeight: 600 }}><ArrowUpRight className="w-3 h-3" />{s.trend}</span>}
             </div>
           </div>
         ))}
@@ -583,7 +692,9 @@ export function AccountManagementPage() {
                           </div>
                           <div>
                             <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{acc.username}</div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{acc.id}</div>
+                            {/* Trước đây là mã giả "acc-1"; id thật là UUID 36 ký tự, dài và
+                                vô nghĩa với người dùng — hiển thị họ tên hữu ích hơn. */}
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{acc.fullName}</div>
                           </div>
                         </div>
                       </td>
@@ -628,11 +739,9 @@ export function AccountManagementPage() {
           <span style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>
             Hiển thị <b style={{ color: 'var(--text-secondary)' }}>{filteredAccounts.length}</b> / <b style={{ color: 'var(--text-secondary)' }}>{accounts.length}</b> tài khoản
           </span>
-          <div style={{ display: 'flex', gap: '0.375rem', alignItems: 'center' }}>
-            <button className="btn-icon" disabled style={{ opacity: 0.4 }}><ChevronLeft className="w-4 h-4" /></button>
-            <button className="btn btn-secondary" style={{ padding: '0.3rem 0.7rem', fontSize: '0.775rem', fontWeight: 700, color: 'var(--primary-color)', borderColor: 'var(--primary-color)' }}>1</button>
-            <button className="btn-icon" disabled style={{ opacity: 0.4 }}><ChevronRight className="w-4 h-4" /></button>
-          </div>
+          {/* Đã bỏ thanh phân trang: hai mũi tên vốn bị disabled và số trang cứng là 1,
+              nhìn như có phân trang nhưng không hề có. GET /users hiện trả về toàn bộ
+              danh sách — khi số tài khoản lớn thì phân trang phải làm ở backend trước. */}
         </div>
       </div>
     </div>
