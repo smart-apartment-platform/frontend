@@ -1,5 +1,10 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { RequireAuth } from './auth/RequireAuth';
+import { RequireRole } from './auth/RequireRole';
+import { useAuth } from './auth/useAuth';
+import { landingPath } from './auth/permissions';
+import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AccountManagementPage } from './pages/AccountManagementPage';
 import { ResidentManagementPage } from './pages/ResidentManagementPage';
@@ -9,22 +14,34 @@ import { BillingManagementPage } from './pages/BillingManagementPage';
 import { CameraManagementPage } from './pages/CameraManagementPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 
+/** Trang gốc tùy vai trò: ADMIN vào /accounts, cư dân vào /billing... */
+function HomeRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={landingPath(user?.roles ?? [])} replace />;
+}
+
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Layout />}>
-        {/* Redirect root to accounts default since profile is moved to dropdown */}
-        <Route index element={<Navigate to="/accounts" replace />} />
-        
+      <Route path="/login" element={<LoginPage />} />
+
+      <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
+        <Route index element={<HomeRedirect />} />
+
+        {/* Mọi vai trò đã đăng nhập */}
         <Route path="profile" element={<ProfilePage />} />
-        <Route path="accounts" element={<AccountManagementPage />} />
-        <Route path="residents" element={<ResidentManagementPage />} />
-        <Route path="apartments" element={<ApartmentManagementPage />} />
-        <Route path="vehicles" element={<VehicleManagementPage />} />
-        <Route path="billing" element={<BillingManagementPage />} />
-        <Route path="cameras" element={<CameraManagementPage />} />
-        <Route path="households" element={<HouseholdManagementPage />} />
+
+        {/* Các mục nghiệp vụ: chặn thêm theo vai trò, phản chiếu luật của gateway */}
+        <Route path="accounts" element={<RequireRole><AccountManagementPage /></RequireRole>} />
+        <Route path="residents" element={<RequireRole><ResidentManagementPage /></RequireRole>} />
+        <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
+        <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
+        <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
+        <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
+        <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
       </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

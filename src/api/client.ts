@@ -1,0 +1,116 @@
+import { tokens } from './tokens';
+
+const BASE = '/api/v1';
+
+/** Lỗi backend trả về theo RFC 7807 (`application/problem+json`). */
+export class ApiError extends Error {
+  // Khai báo trường tường minh: tsconfig bật `erasableSyntaxOnly` nên không dùng được
+  // parameter property (`constructor(readonly status: number)`).
+  readonly status: number;
+  readonly detail: string;
+  readonly title?: string;
+
+  constructor(status: number, detail: string, title?: string) {
+    super(detail);
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+    this.title = title;
+  }
+}
+
+/** Gọi khi phiên hết hiệu lực hẳn — AuthProvider đăng ký để dọn state và về màn hình đăng nhập. */
+let onSessionLost: () => void = () => {};
+export function setOnSessionLost(fn: () => void) {
+  onSessionLost = fn;
+}
+
+async function readError(res: Response): Promise<ApiError> {
+  try {
+    const body = await res.json();
+    return new ApiError(res.status, body.detail ?? body.message ?? res.statusText, body.title);
+  } catch {
+    return new ApiError(res.status, res.statusText);
+  }
+}
+
+/**
+ * Refresh token của hệ thống XOAY VÒNG: gọi `/auth/refresh` một lần là token cũ bị xóa
+ * khỏi Redis ngay. Nếu hai request cùng gặp 401 rồi cùng gọi refresh thì request thứ hai
+ * chắc chắn thất bại và đá người dùng ra ngoài oan.
+ *
+ * Vì vậy mọi lần refresh dùng chung MỘT promise đang bay: request đến sau chờ kết quả của
+ * lần đầu thay vì tự gọi thêm.
+ */
+let refreshing: Promise<boolean> | null = null;
+
+function refreshOnce(): Promise<boolean> {
+  if (refreshing) return refreshing;
+
+  refreshing = (async () => {
+    const refreshToken = tokens.refresh();
+    if (!refreshToken) return false;
+    try {
+      const res = await fetch(`${BASE}/identity/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      tokens.save(data.accessToken, data.refreshToken);
+      return true;
+    } catch {
+      return false; // mất mạng — coi như chưa gia hạn được, không xóa token
+    } finally {
+      refreshing = null;
+    }
+  })();
+
+  return refreshing;
+}
+
+type Options = {
+  method?: string;
+  body?: unknown;
+  /** Bỏ qua header Authorization — dùng cho login/register. */
+  anonymous?: boolean;
+};
+
+/**
+ * Gọi API qua proxy `/api` của Vite (production là nginx), nên luôn cùng origin và
+ * không cần CORS. Tự gắn bearer token, tự gia hạn đúng một lần khi gặp 401.
+ */
+export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> {
+  const { method = 'GET', body, anonymous = false } = opts;
+
+  const send = () => {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const token = tokens.access();
+    if (!anonymous && token) headers.Authorization = `Bearer ${token}`;
+    return fetch(`${BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  };
+
+  let res = await send();
+
+  // 401 có thể là token hết hạn (gia hạn được) hoặc đã bị thu hồi khi đăng xuất
+  // (không gia hạn được). Thử đúng một lần rồi mới kết luận.
+  if (res.status === 401 && !anonymous && tokens.refresh()) {
+    if (await refreshOnce()) {
+      res = await send();
+    } else {
+      tokens.clear();
+      onSessionLost();
+      throw await readError(res);
+    }
+  }
+
+  if (!res.ok) throw await readError(res);
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}

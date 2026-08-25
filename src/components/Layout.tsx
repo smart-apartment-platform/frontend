@@ -1,19 +1,18 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
-import { api, type UserProfile } from '../mocks/api';
+import { useAuth } from '../auth/useAuth';
+import { canSee } from '../auth/permissions';
 
 export function Layout() {
   const location = useLocation();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const { user, logout } = useAuth();
   const [isDark, setIsDark] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api.getProfile().then(setProfile);
-    
     const savedTheme = localStorage.getItem('theme');
     if (savedTheme === 'light') {
       setIsDark(false);
@@ -54,7 +53,13 @@ export function Layout() {
     { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
     { path: '/billing', icon: Receipt, label: 'Phí & Hóa đơn' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
-  ];
+  ].filter(item => canSee(item.path, user?.roles ?? []));
+
+  // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
+  // nên hiển thị tên đăng nhập và vẽ chữ cái đầu thay cho ảnh.
+  const tenHienThi = user?.username ?? '';
+  const vaiTro = user?.roles.join(', ') ?? '';
+  const chuCaiDau = tenHienThi.slice(0, 1).toUpperCase();
 
   return (
     <div className="app-container">
@@ -122,40 +127,33 @@ export function Layout() {
                 onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
               >
                 <div className="hide-on-mobile" style={{ textAlign: 'right' }}>
-                  {profile ? (
-                    <>
-                      <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>{profile.name}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{profile.role}</div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="skeleton skeleton-text" style={{ width: '80px', marginBottom: '4px' }}></div>
-                      <div className="skeleton skeleton-text" style={{ width: '50px', height: '10px' }}></div>
-                    </>
-                  )}
+                  <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>{tenHienThi}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{vaiTro}</div>
                 </div>
-                {profile ? (
-                  <div className="flex items-center gap-2">
-                    <img src={profile.avatar} alt="Avatar" className="avatar" />
-                    <ChevronDown className="w-4 h-4 hide-on-mobile" style={{ color: 'var(--text-muted)', transition: 'transform 0.2s', transform: isDropdownOpen ? 'rotate(180deg)' : 'rotate(0)' }} />
+                <div className="flex items-center gap-2">
+                  <div className="avatar" style={{ display: 'grid', placeItems: 'center', background: 'var(--primary-color)', color: '#fff', fontWeight: 700, fontSize: '0.875rem' }}>
+                    {chuCaiDau}
                   </div>
-                ) : (
-                  <div className="skeleton skeleton-avatar"></div>
-                )}
+                  <ChevronDown className="w-4 h-4 hide-on-mobile" style={{ color: 'var(--text-muted)', transition: 'transform 0.2s', transform: isDropdownOpen ? 'rotate(180deg)' : 'rotate(0)' }} />
+                </div>
               </div>
 
               {/* Dropdown Menu */}
               {isDropdownOpen && (
                 <div className="dropdown-menu fade-in">
                   <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--surface-border)', display: 'flex', flexDirection: 'column' }} className="mobile-only">
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{profile?.name}</span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{profile?.role}</span>
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{tenHienThi}</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{vaiTro}</span>
                   </div>
                   <Link to="/profile" className="dropdown-item">
                     <UserIcon className="w-4 h-4" /> Hồ sơ của tôi
                   </Link>
                   <div style={{ height: '1px', background: 'var(--surface-border)', margin: '4px 0' }}></div>
-                  <button className="dropdown-item text-danger w-full text-left" style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                  <button
+                    className="dropdown-item text-danger w-full text-left"
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+                    onClick={() => { void logout(); }}
+                  >
                     <LogOut className="w-4 h-4" /> Đăng xuất
                   </button>
                 </div>
