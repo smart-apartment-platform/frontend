@@ -203,9 +203,13 @@ function BangLoi({ loi }: { loi: string }) {
 
 function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose: () => void; onSave: (a: Apartment) => void }) {
   const isEdit = !!apt;
+  const initialRoomCode = isEdit && apt.number.startsWith(apt.block + '-') 
+    ? apt.number.substring(apt.block.length + 1) 
+    : (isEdit ? apt.number : '');
+    
   const [form, setForm] = useState({
-    number: apt?.number ?? '',
-    block: apt?.block ?? 'A',
+    roomCode: initialRoomCode,
+    block: apt?.block ?? 'A1',
     floor: apt?.floor ?? 1,
     area: apt?.area ?? 65,
     bedrooms: apt?.bedrooms ?? 2,
@@ -223,7 +227,8 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
     setSaving(true);
     setLoi('');
     try {
-      const data = { ...form, floor: Number(form.floor), area: Number(form.area), bedrooms: Number(form.bedrooms), bathrooms: Number(form.bathrooms), monthlyFee: Number(form.monthlyFee) };
+      const number = `${form.block}-${form.roomCode}`;
+      const data = { ...form, number, floor: Number(form.floor), area: Number(form.area), bedrooms: Number(form.bedrooms), bathrooms: Number(form.bathrooms), monthlyFee: Number(form.monthlyFee) };
       onSave(isEdit ? await apartmentsApi.update(apt!.id, data) : await apartmentsApi.create(data));
       onClose();
     } catch (err) {
@@ -235,33 +240,40 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
     <Modal title={isEdit ? `Chỉnh sửa căn hộ ${apt?.number}` : 'Thêm căn hộ mới'} onClose={onClose} width={560}>
       <form onSubmit={handleSubmit}>
         <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Mã căn hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', opacity: isEdit ? 0.5 : 1 }}>
+              <div style={{ padding: '0.45rem 0.75rem', background: 'var(--surface-color)', fontWeight: 600, borderRight: '1px solid var(--surface-border)', color: 'var(--text-secondary)' }}>
+                {form.block}-
+              </div>
+              <input className="form-input" type="text" placeholder="VD: 101"
+                value={form.roomCode}
+                onChange={e => set('roomCode', e.target.value)}
+                required
+                disabled={isEdit}
+                style={{ border: 'none', borderRadius: 0 }} />
+            </div>
+          </div>
+          
           {[
-            { k: 'number', l: 'Mã căn hộ', p: 'VD: A1-101', r: true },
             { k: 'block', l: 'Tòa nhà', p: '', r: true, select: ['A1','B2','C3','D4'] },
             { k: 'floor', l: 'Tầng', p: '', r: true, num: true },
             { k: 'area', l: 'Diện tích (m²)', p: '', r: true, num: true },
             { k: 'bedrooms', l: 'Phòng ngủ', p: '', r: true, num: true },
             { k: 'bathrooms', l: 'Nhà vệ sinh', p: '', r: true, num: true },
             { k: 'monthlyFee', l: 'Phí tháng (nghìn VND)', p: '', r: true, num: true },
-            // Đã bỏ ô "Tên cư dân": danh sách người ở nay do backend SUY RA từ bảng cư dân
-            // (khớp mã căn hộ), không gõ tay nữa — nhờ vậy không còn cảnh thẻ căn hộ hiện
-            // tên một người đã chuyển đi hoặc đã bị xóa khỏi danh bạ.
           ].map(f => (
             <div key={f.k} className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">{f.l} {f.r && <span style={{ color: 'var(--danger-color)' }}>*</span>}</label>
               {f.select ? (
-                <select className="form-input" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required>
+                <select className="form-input" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required disabled={isEdit && f.k === 'block'} style={isEdit && f.k === 'block' ? { opacity: 0.5 } : undefined}>
                   {f.select.map(v => <option key={v}>{v}</option>)}
                 </select>
               ) : (
                 <input className="form-input" type={f.num ? 'number' : 'text'} placeholder={f.p}
                   value={(form as any)[f.k]}
                   onChange={e => set(f.k, f.num ? Number(e.target.value) : e.target.value)}
-                  required={!!f.r} min={f.num ? 1 : undefined}
-                  /* Sửa căn hộ thì không đổi được mã: cư dân, hóa đơn và phương tiện đều
-                     tham chiếu tới nó. */
-                  disabled={isEdit && f.k === 'number'}
-                  style={isEdit && f.k === 'number' ? { opacity: 0.5 } : undefined} />
+                  required={!!f.r} min={f.num ? 1 : undefined} />
               )}
             </div>
           ))}
