@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type Household, type HouseholdMember } from '../mocks/api';
+import { apartmentsApi, type Apartment } from '../api/apartments';
 import { useToast } from '../hooks/useToast';
 import {
   Users, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
@@ -51,6 +52,11 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
     status: hh?.status ?? 'PENDING' as Household['status'],
   });
   
+  const [apartments, setApartments] = useState<Apartment[]>([]);
+  useEffect(() => {
+    apartmentsApi.list().then(setApartments).catch(console.error);
+  }, []);
+  
   const [members, setMembers] = useState<HouseholdMember[]>(hh?.members ?? []);
   const [saving, setSaving] = useState(false);
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
@@ -87,7 +93,12 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Số căn hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-                <input className="form-input" type="text" placeholder="VD: A-101" value={form.apartment} onChange={e => set('apartment', e.target.value)} required />
+                <select className="form-input" value={form.apartment} onChange={e => set('apartment', e.target.value)} required>
+                  <option value="" disabled>-- Chọn căn hộ --</option>
+                  {apartments.map(a => (
+                    <option key={a.id} value={a.number}>{a.number}</option>
+                  ))}
+                </select>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Chủ hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
