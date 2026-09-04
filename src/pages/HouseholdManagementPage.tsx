@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Household, type HouseholdMember } from '../mocks/api';
+import { householdsApi as api, type Household, type HouseholdMember } from '../api/households';
 import { apartmentsApi, type Apartment } from '../api/apartments';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Users, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
@@ -42,12 +43,26 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
   );
 }
 
+function doiLoi(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'Đã có lỗi xảy ra. Vui lòng thử lại sau.';
+  return err.detail || 'Lỗi hệ thống';
+}
+
+function BangLoi({ loi }: { loi: string }) {
+  if (!loi) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.8rem', margin: '0 1.5rem 1rem' }}>
+      <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{loi}</span>
+    </div>
+  );
+}
+
 /* ─── Form Modal ─── */
 function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: () => void; onSave: (h: Household) => void }) {
   const isEdit = !!hh;
   const [form, setForm] = useState({
     apartment: hh?.apartment ?? '',
-    headName: hh?.headName ?? '',
     moveInDate: hh?.moveInDate ?? new Date().toISOString().split('T')[0],
     status: hh?.status ?? 'PENDING' as Household['status'],
   });
@@ -59,6 +74,7 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
   
   const [members, setMembers] = useState<HouseholdMember[]>(hh?.members ?? []);
   const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const updateMember = (id: string, field: keyof HouseholdMember, val: string) => {
@@ -74,11 +90,22 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setLoi('');
+    
+    const chuHoCount = members.filter(m => m.relation === 'Chủ hộ').length;
+    if (chuHoCount !== 1) {
+      setLoi('Vui lòng chọn đúng 1 thành viên làm Chủ hộ.');
+      setSaving(false);
+      return;
+    }
+    
     try {
       const data: any = { ...form, members };
       const result = isEdit ? await api.updateHousehold(hh!.id, data) : await api.createHousehold(data);
       onSave(result);
       onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));
     } finally { setSaving(false); }
   };
 
@@ -99,10 +126,6 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
                     <option key={a.id} value={a.number}>{a.number}</option>
                   ))}
                 </select>
-              </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Chủ hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-                <input className="form-input" type="text" placeholder="Tên chủ hộ" value={form.headName} onChange={e => set('headName', e.target.value)} required />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Ngày chuyển vào</label>
@@ -175,6 +198,9 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
             </div>
           </div>
         </div>
+        
+        {loi && <BangLoi loi={loi} />}
+        
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', background: 'var(--surface-color)' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -359,7 +385,7 @@ export function HouseholdManagementPage() {
                         {hh.apartment}
                       </div>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '1rem' }}>{hh.headName}</div>
+                        <div style={{ fontWeight: 700, fontSize: '1rem' }}>{hh.headName || 'Chưa cập nhật'}</div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Chủ hộ</div>
                       </div>
                     </div>
