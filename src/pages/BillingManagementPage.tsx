@@ -1,18 +1,65 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Invoice } from '../mocks/api';
+import { invoicesApi, type Invoice } from '../api/invoices';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
-  Receipt, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
-  CheckCircle2, Wallet, CreditCard, CheckSquare, XSquare, Clock
+  Receipt, Search, Plus, Edit, Ban, X, Save, RefreshCw, AlertTriangle,
+  CheckCircle2, Wallet, CreditCard, CheckSquare, XSquare, Clock, Smartphone, Banknote
 } from 'lucide-react';
 
 /* ─── Config ─── */
+/**
+ * Backend chỉ lưu status UNPAID/PAID/CANCELLED (xem `InvoiceService`/`PaymentService`) —
+ * không có OVERDUE. "Quá hạn" ở đây là trạng thái SUY RA cho giao diện, xem `displayStatus`.
+ */
 const STATUS_CFG = {
   PAID: { label: 'Đã thanh toán', color: '#10b981', bg: 'rgba(16,185,129,0.1)', icon: CheckSquare },
   UNPAID: { label: 'Chưa thanh toán', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', icon: Clock },
   OVERDUE: { label: 'Quá hạn', color: '#f43f5e', bg: 'rgba(244,63,94,0.1)', icon: XSquare },
+  CANCELLED: { label: 'Đã hủy', color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', icon: Ban },
 } as const;
+
+type DisplayStatus = keyof typeof STATUS_CFG;
+
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+/** Suy ra "Quá hạn" cho hóa đơn còn UNPAID mà đã quá hạn thanh toán; các trạng thái
+ *  khác giữ nguyên như backend trả về. */
+function displayStatus(inv: Invoice): DisplayStatus {
+  if (inv.status === 'UNPAID' && inv.dueDate < todayISO()) return 'OVERDUE';
+  return (inv.status in STATUS_CFG ? inv.status : 'UNPAID') as DisplayStatus;
+}
+
+/** "2026-08" -> "08/2026". */
+function formatPeriod(period: string): string {
+  const [y, m] = period.split('-');
+  return `${m}/${y}`;
+}
+
+/** "08/2026" -> "2026-08" — ngược lại với `formatPeriod`, dùng khi gửi lên backend. */
+function monthToPeriod(mmYyyy: string): string {
+  const [m, y] = mmYyyy.split('/');
+  return `${y}-${m}`;
+}
+
+/** Lấy câu giải thích của backend (RFC 7807), kèm chi tiết từng trường nếu có. */
+function doiLoi(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'Không kết nối được máy chủ.';
+  const theoTruong = (err as ApiError & { errors?: Record<string, string> }).errors;
+  if (theoTruong) return Object.entries(theoTruong).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  return err.detail;
+}
+
+function BangLoi({ loi }: { loi: string }) {
+  if (!loi) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.8rem' }}>
+      <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{loi}</span>
+    </div>
+  );
+}
 
 /* ─── Modal portal ─── */
 function Modal({ title, onClose, children, width = 520 }: { title?: string; onClose: () => void; children: React.ReactNode; width?: number }) {
@@ -43,7 +90,7 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
 /**
  * Tháng hiện tại dạng "08/2026" — khớp với label "Tháng (MM/YYYY)", placeholder và dữ
  * liệu mẫu. Không dùng toLocaleDateString('vi-VN') vì nó trả "tháng 08, 2026", khiến
- * chỗ hiển thị "Tháng {inv.month}" đọc thành "Tháng tháng 08, 2026".
+ * chỗ hiển thị "Tháng {formatPeriod(inv.period)}" đọc thành "Tháng tháng 08, 2026".
  */
 const currentMonth = () => {
   const d = new Date();
@@ -52,15 +99,15 @@ const currentMonth = () => {
 
 function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: () => void; onSave: (i: Invoice) => void }) {
   const isEdit = !!inv;
+  // Backend chỉ cho sửa dueDate/items khi hóa đơn còn UNPAID (chặn 409 nếu không) —
+  // tạo mới thì luôn sửa được đầy đủ.
+  const canEditFull = !isEdit || inv!.status === 'UNPAID';
   const getFee = (name: string) => inv?.items.find(i => i.name === name)?.amount ?? 0;
-  
+
   const [form, setForm] = useState({
     apartment: inv?.apartment ?? '',
-    residentName: inv?.residentName ?? '',
-    month: inv?.month ?? currentMonth(),
-    status: inv?.status ?? 'UNPAID' as Invoice['status'],
+    month: inv ? formatPeriod(inv.period) : currentMonth(),
     dueDate: inv?.dueDate ?? new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
-    paidDate: inv?.paidDate ?? '',
     note: inv?.note ?? '',
     feeMgmt: getFee('Phí quản lý'),
     feeWater: getFee('Phí nước'),
@@ -68,11 +115,13 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
     feeOther: getFee('Phí khác'),
   });
   const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
   const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setLoi('');
     try {
       const items = [
         { name: 'Phí quản lý', amount: Number(form.feeMgmt) || 0 },
@@ -80,19 +129,17 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
         { name: 'Phí gửi xe', amount: Number(form.feeParking) || 0 },
         { name: 'Phí khác', amount: Number(form.feeOther) || 0 },
       ].filter(i => i.amount > 0);
-      
-      const total = items.reduce((acc, cur) => acc + cur.amount, 0);
 
-      const data: any = { 
-        apartment: form.apartment, residentName: form.residentName, month: form.month,
-        status: form.status, dueDate: form.dueDate, paidDate: form.status === 'PAID' ? form.paidDate : undefined,
-        note: form.note,
-        items, total 
-      };
-      
-      const result = isEdit ? await api.updateInvoice(inv!.id, data) : await api.createInvoice(data);
+      const result = isEdit
+        ? await invoicesApi.update(inv!.id, canEditFull
+            ? { dueDate: form.dueDate, note: form.note, items }
+            : { note: form.note })
+        : await invoicesApi.create(form.apartment, monthToPeriod(form.month), form.dueDate, items, form.note);
+
       onSave(result);
       onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));   // căn hộ không tồn tại, trùng kỳ, hóa đơn không còn UNPAID...
     } finally { setSaving(false); }
   };
 
@@ -100,41 +147,27 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
     <Modal title={isEdit ? 'Chỉnh sửa hóa đơn' : 'Tạo hóa đơn mới'} onClose={onClose} width={640}>
       <form onSubmit={handleSubmit}>
         <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          
+
           {/* Thông tin chung */}
           <div style={{ gridColumn: '1 / -1', fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--surface-border)', paddingBottom: '0.5rem' }}>
             Thông tin chung
           </div>
-          
+
           {[
-            { k: 'apartment', l: 'Căn hộ', p: 'A-101', r: true },
-            { k: 'residentName', l: 'Tên cư dân', p: 'Nguyễn Văn A', r: true },
-            { k: 'month', l: 'Tháng (MM/YYYY)', p: '10/2023', r: true },
-            { k: 'dueDate', l: 'Hạn thanh toán', type: 'date', r: true },
+            { k: 'apartment', l: 'Căn hộ', p: 'A-101', r: true, disabled: isEdit },
+            { k: 'month', l: 'Tháng (MM/YYYY)', p: '10/2023', r: true, disabled: isEdit },
+            { k: 'dueDate', l: 'Hạn thanh toán', type: 'date', r: true, disabled: !canEditFull },
           ].map(f => (
             <div key={f.k} className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">{f.l} {f.r && <span style={{ color: 'var(--danger-color)' }}>*</span>}</label>
-              <input className="form-input" type={f.type || 'text'} placeholder={f.p} value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required={!!f.r} />
+              <input className="form-input" type={f.type || 'text'} placeholder={f.p} value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)}
+                required={!!f.r} disabled={f.disabled} style={f.disabled ? { opacity: 0.5 } : undefined} />
             </div>
           ))}
 
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Trạng thái <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-            <select className="form-input" value={form.status} onChange={e => set('status', e.target.value)} required>
-              <option value="UNPAID">Chưa thanh toán</option>
-              <option value="PAID">Đã thanh toán</option>
-              <option value="OVERDUE">Quá hạn</option>
-            </select>
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Ngày thanh toán (nếu có)</label>
-            <input className="form-input" type="date" value={form.paidDate} onChange={e => set('paidDate', e.target.value)} disabled={form.status !== 'PAID'} />
-          </div>
-
           {/* Chi tiết khoản phí */}
           <div style={{ gridColumn: '1 / -1', fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--surface-border)', paddingBottom: '0.5rem', marginTop: '0.5rem' }}>
-            Chi tiết các khoản phí (nghìn VNĐ)
+            Chi tiết các khoản phí (nghìn VNĐ){!canEditFull && ' — chỉ sửa được khi hóa đơn còn "Chưa thanh toán"'}
           </div>
 
           {[
@@ -145,7 +178,8 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
           ].map(f => (
             <div key={f.k} className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">{f.l}</label>
-              <input className="form-input" type="number" min="0" placeholder="0" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} />
+              <input className="form-input" type="number" min="0" placeholder="0" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)}
+                disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
             </div>
           ))}
 
@@ -156,6 +190,9 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
           </div>
 
         </div>
+
+        {loi && <div style={{ padding: '0 1.5rem 1rem' }}><BangLoi loi={loi} /></div>}
+
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -167,26 +204,40 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
   );
 }
 
-/* ─── Delete Confirm ─── */
-function DeleteModal({ inv, onClose, onConfirm }: { inv: Invoice; onClose: () => void; onConfirm: () => void }) {
-  const [deleting, setDeleting] = useState(false);
-  const handle = async () => { setDeleting(true); await api.deleteInvoice(inv.id); onConfirm(); onClose(); };
+/* ─── Cancel Confirm ─── */
+/** Backend không có endpoint xóa hóa đơn — "hủy" (PATCH status=CANCELLED) là hành động
+ *  thay thế duy nhất. */
+function CancelModal({ inv, onClose, onConfirm }: { inv: Invoice; onClose: () => void; onConfirm: (i: Invoice) => void }) {
+  const [canceling, setCanceling] = useState(false);
+  const [loi, setLoi] = useState('');
+  const handle = async () => {
+    setCanceling(true);
+    setLoi('');
+    try {
+      const updated = await invoicesApi.cancel(inv.id);
+      onConfirm(updated);
+      onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));
+    } finally { setCanceling(false); }
+  };
   return (
-    <Modal title="Xác nhận xóa hóa đơn" onClose={onClose} width={420}>
+    <Modal title="Xác nhận hủy hóa đơn" onClose={onClose} width={420}>
       <div style={{ padding: '1.5rem' }}>
         <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem' }}>
           <div style={{ width: 44, height: 44, borderRadius: 'var(--radius-md)', background: 'var(--danger-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger-color)', flexShrink: 0 }}>
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <p style={{ fontWeight: 500, marginBottom: '0.375rem' }}>Xóa hóa đơn căn hộ <b style={{ color: 'var(--danger-color)' }}>"{inv.apartment}"</b>?</p>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Tháng: {inv.month}. Hành động này không thể hoàn tác.</p>
+            <p style={{ fontWeight: 500, marginBottom: '0.375rem' }}>Hủy hóa đơn căn hộ <b style={{ color: 'var(--danger-color)' }}>"{inv.apartment}"</b>?</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Kỳ {formatPeriod(inv.period)}. Hành động này không thể hoàn tác.</p>
           </div>
         </div>
+        {loi && <div style={{ marginBottom: '1.25rem' }}><BangLoi loi={loi} /></div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
-          <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
-            {deleting ? <><RefreshCw className="w-4 h-4 spin" /> Đang xóa...</> : <><Trash2 className="w-4 h-4" /> Xác nhận xóa</>}
+          <button className="btn btn-secondary" onClick={onClose}>Đóng</button>
+          <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={canceling}>
+            {canceling ? <><RefreshCw className="w-4 h-4 spin" /> Đang hủy...</> : <><Ban className="w-4 h-4" /> Xác nhận hủy</>}
           </button>
         </div>
       </div>
@@ -200,20 +251,31 @@ export function BillingManagementPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
+  const [modal, setModal] = useState<'create' | 'edit' | 'cancel' | null>(null);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const { toast, showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
+  const [loiTrang, setLoiTrang] = useState('');
+  const [acting, setActing] = useState<'momo' | 'manual' | null>(null);
+  const [actionErr, setActionErr] = useState('');
 
   // Dùng dạng hàm của setSelected để `load` không phụ thuộc `selected`. Nếu để
   // [selected] thì mỗi lần bấm chọn hóa đơn sẽ tạo `load` mới, kéo theo useEffect chạy
   // lại và fetch lại toàn bộ danh sách (nháy skeleton, và fetch 2 lần lúc mount).
+  // Sau khi tải lại, đồng bộ `selected` theo id để phản ánh trạng thái mới nhất (vd
+  // sau khi ghi nhận thanh toán) thay vì giữ bản cũ.
   const load = useCallback(async () => {
     setLoading(true);
-    const data = await api.getInvoices();
-    setInvoices(data);
-    setSelected(prev => prev ?? data[0] ?? null);
-    setLoading(false);
+    setLoiTrang('');
+    try {
+      const data = await invoicesApi.list();
+      setInvoices(data);
+      setSelected(prev => (prev ? data.find(x => x.id === prev.id) ?? null : data[0] ?? null));
+    } catch (err) {
+      setLoiTrang(doiLoi(err));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -221,27 +283,61 @@ export function BillingManagementPage() {
   const handleRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
   const filtered = invoices.filter(i =>
-    (i.apartment.toLowerCase().includes(search.toLowerCase()) || i.residentName.toLowerCase().includes(search.toLowerCase()) || i.id.toLowerCase().includes(search.toLowerCase())) &&
-    (statusFilter ? i.status === statusFilter : true)
+    (i.apartment.toLowerCase().includes(search.toLowerCase()) || i.code.toLowerCase().includes(search.toLowerCase())) &&
+    (statusFilter ? displayStatus(i) === statusFilter : true)
   );
 
-  const handleSave = (i: Invoice) => {
+  /** Cập nhật một hóa đơn tại chỗ (từ create/edit/cancel) mà không cần tải lại cả danh sách. */
+  const applyUpdated = (i: Invoice) => {
     setInvoices(prev => {
       const idx = prev.findIndex(x => x.id === i.id);
       return idx >= 0 ? prev.map(x => x.id === i.id ? i : x) : [i, ...prev];
     });
-    if (selected?.id === i.id || !selected) setSelected(i);
+    setSelected(prev => (prev?.id === i.id || !prev) ? i : prev);
+  };
+
+  const handleSave = (i: Invoice) => {
+    applyUpdated(i);
     showToast(modal === 'edit' ? 'Đã cập nhật hóa đơn.' : 'Đã tạo hóa đơn mới.');
   };
 
-  const handleDelete = () => {
-    setInvoices(prev => prev.filter(x => x.id !== selected?.id));
-    setSelected(null);
-    showToast('Đã xóa hóa đơn.');
+  const handleCancelled = (i: Invoice) => {
+    applyUpdated(i);
+    showToast('Đã hủy hóa đơn.');
+  };
+
+  // Cả hai đều chỉ hợp lệ khi hóa đơn chưa PAID/CANCELLED — khớp điều kiện backend
+  // chặn ở PaymentService.startMoMo.
+  const coTheThanhToan = (i: Invoice) => i.status !== 'PAID' && i.status !== 'CANCELLED';
+
+  const payMoMo = async () => {
+    if (!selected) return;
+    setActing('momo'); setActionErr('');
+    try {
+      const { payUrl } = await invoicesApi.payMoMo(selected.id);
+      window.location.href = payUrl;
+    } catch (err) {
+      setActionErr(doiLoi(err));
+      setActing(null);
+    }
+  };
+
+  const recordManual = async () => {
+    if (!selected) return;
+    setActing('manual'); setActionErr('');
+    try {
+      await invoicesApi.recordManual(selected.id, selected.total);
+      showToast('Đã ghi nhận thanh toán.');
+      await load();
+    } catch (err) {
+      setActionErr(doiLoi(err));
+    } finally {
+      setActing(null);
+    }
   };
 
   const totalRevenue = invoices.filter(i => i.status === 'PAID').reduce((sum, i) => sum + i.total, 0);
-  const totalPending = invoices.filter(i => i.status !== 'PAID').reduce((sum, i) => sum + i.total, 0);
+  const totalPending = invoices.filter(i => i.status === 'UNPAID').reduce((sum, i) => sum + i.total, 0);
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', height: 'calc(100vh - 4rem)', minHeight: 600 }}>
@@ -253,7 +349,7 @@ export function BillingManagementPage() {
 
       {modal === 'create' && <InvoiceFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <InvoiceFormModal inv={selected} onClose={() => setModal(null)} onSave={handleSave} />}
-      {modal === 'delete' && selected && <DeleteModal inv={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
+      {modal === 'cancel' && selected && <CancelModal inv={selected} onClose={() => setModal(null)} onConfirm={handleCancelled} />}
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', flexShrink: 0 }}>
@@ -270,6 +366,14 @@ export function BillingManagementPage() {
           </button>
         </div>
       </div>
+
+      {loiTrang && (
+        <div className="fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem', flexShrink: 0 }}>
+          <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>{loiTrang}</span>
+          <button className="btn-icon" onClick={() => setLoiTrang('')} aria-label="Đóng"><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', flexShrink: 0 }}>
@@ -304,7 +408,7 @@ export function BillingManagementPage() {
 
       {/* Split View */}
       <div style={{ display: 'flex', gap: '1.25rem', flex: 1, minHeight: 0 }}>
-        
+
         {/* Left: Invoice List */}
         <div style={{ width: 400, flexShrink: 0, background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {/* List Header/Filters */}
@@ -314,9 +418,9 @@ export function BillingManagementPage() {
               <input type="text" className="form-input" placeholder="Tìm căn hộ, mã HĐ..." value={search} onChange={e => setSearch(e.target.value)}
                 style={{ paddingLeft: '2.25rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.825rem' }} />
             </div>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              {[{ v: '', l: 'Tất cả' }, { v: 'PAID', l: 'Đã thu' }, { v: 'UNPAID', l: 'Chưa thu' }, { v: 'OVERDUE', l: 'Quá hạn' }].map(s => (
-                <button key={s.v} onClick={() => setStatusFilter(s.v)} style={{ flex: 1, padding: '0.375rem 0', borderRadius: 'var(--radius-sm)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', border: `1px solid ${statusFilter === s.v ? 'var(--primary-color)' : 'var(--surface-border)'}`, background: statusFilter === s.v ? 'var(--primary-light)' : 'transparent', color: statusFilter === s.v ? 'var(--primary-color)' : 'var(--text-secondary)', transition: 'all 0.15s' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {[{ v: '', l: 'Tất cả' }, { v: 'PAID', l: 'Đã thu' }, { v: 'UNPAID', l: 'Chưa thu' }, { v: 'OVERDUE', l: 'Quá hạn' }, { v: 'CANCELLED', l: 'Đã hủy' }].map(s => (
+                <button key={s.v} onClick={() => setStatusFilter(s.v)} style={{ flex: '1 1 auto', padding: '0.375rem 0', borderRadius: 'var(--radius-sm)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', border: `1px solid ${statusFilter === s.v ? 'var(--primary-color)' : 'var(--surface-border)'}`, background: statusFilter === s.v ? 'var(--primary-light)' : 'transparent', color: statusFilter === s.v ? 'var(--primary-color)' : 'var(--text-secondary)', transition: 'all 0.15s' }}>
                   {s.l}
                 </button>
               ))}
@@ -336,7 +440,7 @@ export function BillingManagementPage() {
             ) : (
               filtered.map(inv => {
                 const isSelected = selected?.id === inv.id;
-                const stat = STATUS_CFG[inv.status];
+                const stat = STATUS_CFG[displayStatus(inv)];
                 return (
                   <div key={inv.id} onClick={() => setSelected(inv)} style={{
                     padding: '1rem', borderBottom: '1px solid var(--surface-border)', cursor: 'pointer',
@@ -353,8 +457,8 @@ export function BillingManagementPage() {
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                       <div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Tháng {inv.month} · {inv.residentName}</div>
-                        <div style={{ fontSize: '0.7rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>{inv.id}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Tháng {formatPeriod(inv.period)}</div>
+                        <div style={{ fontSize: '0.7rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>{inv.code}</div>
                       </div>
                       <span style={{ fontSize: '0.7rem', fontWeight: 700, color: stat.color, background: stat.bg, padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
                         {stat.label}
@@ -372,33 +476,46 @@ export function BillingManagementPage() {
           {selected ? (
             <div className="fade-in" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
               {/* Receipt Header Actions */}
-              <div style={{ padding: '1rem 1.5rem', borderBottom: '1px dashed var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', background: 'var(--surface-color)' }}>
-                <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={() => setModal('edit')}><Edit className="w-3.5 h-3.5" /> Sửa hóa đơn</button>
-                <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', color: 'var(--danger-color)', borderColor: 'var(--danger-light)', background: 'var(--danger-light)' }} onClick={() => setModal('delete')}><Trash2 className="w-3.5 h-3.5" /> Xóa</button>
+              <div style={{ padding: '1rem 1.5rem', borderBottom: '1px dashed var(--surface-border)', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '0.5rem', background: 'var(--surface-color)' }}>
+                {selected.status === 'UNPAID' && (
+                  <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={() => setModal('edit')}><Edit className="w-3.5 h-3.5" /> Sửa hóa đơn</button>
+                )}
+                {coTheThanhToan(selected) && (
+                  <>
+                    <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={recordManual} disabled={acting !== null}>
+                      {acting === 'manual' ? <RefreshCw className="w-3.5 h-3.5 spin" /> : <Banknote className="w-3.5 h-3.5" />} Ghi nhận đã thu
+                    </button>
+                    <button className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={payMoMo} disabled={acting !== null}>
+                      {acting === 'momo' ? <RefreshCw className="w-3.5 h-3.5 spin" /> : <Smartphone className="w-3.5 h-3.5" />} Thanh toán MoMo
+                    </button>
+                    <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', color: 'var(--danger-color)', borderColor: 'var(--danger-light)', background: 'var(--danger-light)' }} onClick={() => setModal('cancel')}><Ban className="w-3.5 h-3.5" /> Hủy hóa đơn</button>
+                  </>
+                )}
               </div>
+
+              {actionErr && <div style={{ padding: '0.75rem 1.5rem 0' }}><BangLoi loi={actionErr} /></div>}
 
               {/* Receipt Content - Styled like a real paper receipt */}
               <div style={{ flex: 1, overflowY: 'auto', padding: '2rem', display: 'flex', justifyContent: 'center' }}>
                 <div style={{ width: '100%', maxWidth: 480, boxSizing: 'border-box', background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', boxShadow: '0 8px 32px rgba(0,0,0,0.05)', borderRadius: '8px', padding: '2rem', position: 'relative' }}>
-                  
+
                   {/* Decorative zig-zag bottom could be done with CSS, but keep simple here */}
                   <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
                     <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--primary-color)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
                       <Receipt className="w-6 h-6" />
                     </div>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '2px', margin: '0 0 0.5rem 0' }}>Hóa đơn dịch vụ</h2>
-                    <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Tháng {selected.month}</div>
+                    <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Tháng {formatPeriod(selected.period)}</div>
                   </div>
 
                   <div style={{ borderTop: '1px dashed var(--surface-border)', borderBottom: '1px dashed var(--surface-border)', padding: '1.5rem 0', marginBottom: '1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                     <div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Khách hàng</div>
-                      <div style={{ fontWeight: 700 }}>{selected.residentName}</div>
-                      <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Căn hộ: {selected.apartment}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Căn hộ</div>
+                      <div style={{ fontWeight: 700 }}>{selected.apartment}</div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Mã hóa đơn</div>
-                      <div style={{ fontWeight: 700, fontFamily: 'monospace', wordBreak: 'break-all' }}>{selected.id}</div>
+                      <div style={{ fontWeight: 700, fontFamily: 'monospace', wordBreak: 'break-all' }}>{selected.code}</div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.5rem', marginBottom: '0.2rem' }}>Hạn thanh toán</div>
                       <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--danger-color)' }}>{selected.dueDate}</div>
                     </div>
@@ -428,9 +545,9 @@ export function BillingManagementPage() {
                     </div>
                   )}
 
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: STATUS_CFG[selected.status].bg, color: STATUS_CFG[selected.status].color, borderRadius: '8px', border: `1px solid ${STATUS_CFG[selected.status].color}44`, gap: '0.5rem', marginBottom: selected.note ? 0 : '0.5rem' }}>
-                    {(() => { const Icon = STATUS_CFG[selected.status].icon; return <Icon className="w-5 h-5" />; })()}
-                    <span style={{ fontWeight: 700, fontSize: '1rem' }}>{STATUS_CFG[selected.status].label}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: STATUS_CFG[displayStatus(selected)].bg, color: STATUS_CFG[displayStatus(selected)].color, borderRadius: '8px', border: `1px solid ${STATUS_CFG[displayStatus(selected)].color}44`, gap: '0.5rem', marginBottom: selected.note ? 0 : '0.5rem' }}>
+                    {(() => { const Icon = STATUS_CFG[displayStatus(selected)].icon; return <Icon className="w-5 h-5" />; })()}
+                    <span style={{ fontWeight: 700, fontSize: '1rem' }}>{STATUS_CFG[displayStatus(selected)].label}</span>
                     {selected.paidDate && <span style={{ fontSize: '0.875rem', opacity: 0.8, marginLeft: '0.5rem' }}>({selected.paidDate})</span>}
                   </div>
                 </div>

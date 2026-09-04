@@ -13,6 +13,7 @@ import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { BillingManagementPage } from './pages/BillingManagementPage';
 import { CameraManagementPage } from './pages/CameraManagementPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
+import BillingReturnPage from './pages/BillingReturnPage';
 
 /** Trang gốc tùy vai trò: ADMIN vào /accounts, cư dân vào /billing... */
 function HomeRedirect() {
@@ -37,6 +38,8 @@ function App() {
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
+        {/* Ngoài RequireRole: chỉ cần đăng nhập là xác nhận được giao dịch MoMo. */}
+        <Route path="billing/return" element={<BillingReturnPage />} />
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
       </Route>
