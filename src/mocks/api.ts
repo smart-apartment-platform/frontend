@@ -1,6 +1,5 @@
-
-
-
+import { apiFetch } from '../api/client';
+import { tatCaTrang, type Trang } from '../api/trang';
 
 export interface Vehicle {
   id: string;
@@ -140,25 +139,24 @@ export const api = {
 
   // --- Household API ---
   getHouseholds: async (): Promise<Household[]> => {
-    await delay(500);
-    return [...households];
+    return tatCaTrang<Household>((page, size) => 
+      apiFetch<Trang<Household>>(`/residence/households?page=${page}&size=${size}`)
+    );
   },
   createHousehold: async (data: Omit<Household, 'id'>): Promise<Household> => {
-    await delay(600);
-    const hh: Household = { ...data, id: `hh-${Date.now()}` };
-    households = [hh, ...households];
-    return hh;
+    return apiFetch<Household>('/residence/households', {
+      method: 'POST',
+      body: data
+    });
   },
   updateHousehold: async (id: string, data: Partial<Omit<Household, 'id'>>): Promise<Household> => {
-    await delay(500);
-    const i = households.findIndex(x => x.id === id);
-    if (i === -1) throw new Error('Not found');
-    households[i] = { ...households[i], ...data };
-    return { ...households[i] };
+    return apiFetch<Household>(`/residence/households/${id}`, {
+      method: 'PATCH',
+      body: data
+    });
   },
   deleteHousehold: async (id: string): Promise<void> => {
-    await delay(400);
-    households = households.filter(x => x.id !== id);
+    return apiFetch<void>(`/residence/households/${id}`, { method: 'DELETE' });
   },
 };
 
