@@ -16,7 +16,7 @@ const STATUS_CFG = {
   MAINTENANCE: { label: 'Đang bảo trì',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.3)',  dot: '#f59e0b', icon: Wrench },
 } as const;
 
-const BLOCK_COLORS: Record<string, string> = { A: '#6366f1', B: '#ec4899', C: '#10b981', D: '#f59e0b' };
+const BLOCK_COLORS: Record<string, string> = { A1: '#6366f1', B2: '#ec4899', C3: '#10b981', D4: '#f59e0b' };
 
 /* ─── Modal portal ─── */
 function Modal({ title, onClose, children, width = 520 }: { title?: string; onClose: () => void; children: React.ReactNode; width?: number }) {
@@ -487,7 +487,7 @@ export function ApartmentManagementPage() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
           <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-          {['', 'A', 'B', 'C', 'D'].map(b => (
+          {['', 'A1', 'B2', 'C3', 'D4'].map(b => (
             <button key={b} onClick={() => setBlockFilter(b)} style={{ padding: '0.375rem 0.75rem', borderRadius: 'var(--radius-full)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', border: `1px solid ${blockFilter === b ? (BLOCK_COLORS[b] ?? 'var(--primary-color)') : 'var(--surface-border)'}`, background: blockFilter === b ? `${BLOCK_COLORS[b] ?? 'var(--primary-color)'}18` : 'var(--surface-solid)', color: blockFilter === b ? (BLOCK_COLORS[b] ?? 'var(--primary-color)') : 'var(--text-secondary)', transition: 'all 0.15s' }}>
               {b || 'Tất cả tòa'}
             </button>
