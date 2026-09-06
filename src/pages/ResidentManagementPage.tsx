@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { residentsApi, type Resident } from '../api/residents';
+import { filesApi } from '../api/files';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
@@ -82,6 +83,7 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
     avatar: resident?.avatar ?? '',
   });
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [loi, setLoi] = useState('');
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
@@ -119,19 +121,29 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
                   type="file" 
                   accept="image/*" 
                   style={{ display: 'none' }}
-                  onChange={e => {
+                  onChange={async e => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      // Dùng Blob URL tạm thời vì backend chưa tích hợp S3 thật
-                      set('avatar', URL.createObjectURL(file));
+                      setUploading(true);
+                      setLoi('');
+                      try {
+                        const url = await filesApi.upload(file);
+                        set('avatar', url);
+                      } catch (err) {
+                        setLoi(doiLoi(err));
+                      } finally {
+                        setUploading(false);
+                      }
                     }
                   }}
+                  disabled={uploading}
                 />
               </label>
+              {uploading && <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.7)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><RefreshCw className="w-5 h-5 spin text-primary" /></div>}
             </div>
             <div style={{ flex: 1 }}>
               <label className="form-label">Link ảnh đại diện (URL) / Hoặc bấm vào icon ảnh để tải lên</label>
-              <input className="form-input" type="text" placeholder="https://..." value={form.avatar} onChange={e => set('avatar', e.target.value)} />
+              <input className="form-input" type="text" placeholder="https://..." value={form.avatar} onChange={e => set('avatar', e.target.value)} disabled={uploading} />
             </div>
           </div>
 
