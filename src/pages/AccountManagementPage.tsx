@@ -334,10 +334,21 @@ function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (ac
     setSaving(true);
     setLoi('');
     try {
-      const payload = { ...form };
-      if (payload.role === 'RESIDENT') {
-        payload.apartmentCode = `${payload.block}-${payload.roomNumber}`;
-      }
+      const apartmentCode = form.role === 'RESIDENT' ? `${form.block}-${form.roomNumber}` : undefined;
+      const payload = {
+        username: form.username,
+        password: form.password,
+        fullName: form.fullName,
+        email: form.email,
+        role: form.role,
+        ...(form.role === 'RESIDENT' && {
+          idCard: form.idCard,
+          block: form.block,
+          apartmentCode,
+          gender: form.gender || 'MALE',
+        }),
+      };
+      console.log('[CreateModal] payload to send:', payload);
       onCreate(await usersApi.create(payload));
       onClose();
     } catch (err) {
