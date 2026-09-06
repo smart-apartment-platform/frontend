@@ -50,6 +50,10 @@ export interface CreateAccountInput {
   fullName: string;
   email: string;
   role: Role;
+  idCard?: string;
+  apartmentCode?: string;
+  block?: string;
+  gender?: string;
 }
 
 export interface UpdateAccountInput {
@@ -76,6 +80,10 @@ export const usersApi = {
           // Backend đánh @Email nên chuỗi rỗng sẽ trượt validate — bỏ hẳn trường đi.
           email: input.email.trim() || undefined,
           roles: [input.role],
+          ...(input.idCard && { idCard: input.idCard }),
+          ...(input.apartmentCode && { apartmentCode: input.apartmentCode }),
+          ...(input.block && { block: input.block }),
+          ...(input.gender && { gender: input.gender }),
         },
       }),
     ),

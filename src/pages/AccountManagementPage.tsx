@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { usersApi, type Account } from '../api/users';
+import { apartmentsApi, type Apartment } from '../api/apartments';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
@@ -90,7 +91,7 @@ function DetailModal({ account, onClose, onEdit }: { account: Account; onClose: 
   const c = ROLE_COLORS[account.role];
 
   return (
-    <Modal title="" onClose={onClose} width={520}>
+    <Modal title="" onClose={onClose} width={720}>
       {/* Cover header with gradient — avatar is fully inside */}
       <div style={{ position: 'relative', background: `linear-gradient(135deg, ${c.color}ee 0%, ${c.color}88 100%)`, padding: '1.5rem 1.5rem 1.25rem', overflow: 'hidden' }}>
         {/* decorative circles */}
@@ -186,7 +187,7 @@ function EditModal({ account, onClose, onSave }: { account: Account; onClose: ()
   };
 
   return (
-    <Modal title="Chỉnh sửa tài khoản" onClose={onClose}>
+    <Modal title="Chỉnh sửa tài khoản" onClose={onClose} width={600}>
       <form onSubmit={handleSubmit}>
         <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.125rem' }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
@@ -318,16 +319,26 @@ function DeleteModal({ account, onClose, onConfirm }: { account: Account; onClos
 function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (acc: Account) => void }) {
   const [form, setForm] = useState({
     username: '', password: '', fullName: '', email: '', role: 'RESIDENT' as Account['role'],
+    idCard: '', block: '', roomNumber: '', gender: 'MALE', apartmentCode: ''
   });
   const [saving, setSaving] = useState(false);
   const [loi, setLoi] = useState('');
+  const [apartments, setApartments] = useState<Apartment[]>([]);
+
+  useEffect(() => {
+    apartmentsApi.list().then(setApartments).catch(console.error);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setLoi('');
     try {
-      onCreate(await usersApi.create(form));
+      const payload = { ...form };
+      if (payload.role === 'RESIDENT') {
+        payload.apartmentCode = `${payload.block}-${payload.roomNumber}`;
+      }
+      onCreate(await usersApi.create(payload));
       onClose();
     } catch (err) {
       setLoi(doiLoi(err));   // trùng username, sai định dạng email, mật khẩu ngắn...
@@ -337,7 +348,7 @@ function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (ac
   };
 
   return (
-    <Modal title="Tạo tài khoản mới" onClose={onClose}>
+    <Modal title="Tạo tài khoản mới" onClose={onClose} width={640}>
       <form onSubmit={handleSubmit}>
         <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.125rem' }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
@@ -395,6 +406,80 @@ function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (ac
               <option value="SECURITY">SECURITY – Bảo vệ</option>
             </select>
           </div>
+          
+          {form.role === 'RESIDENT' && (
+            <div style={{ padding: '1rem', background: 'var(--surface-color)', borderRadius: 'var(--radius-md)', border: '1px solid var(--surface-border)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Thông tin Cư dân (Bắt buộc)</div>
+              
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Số CCCD <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+                <input
+                  className="form-input"
+                  placeholder="Nhập 12 số CCCD"
+                  value={form.idCard || ''}
+                  onChange={e => setForm(f => ({ ...f, idCard: e.target.value }))}
+                  required
+                />
+              </div>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Block <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+                  <select
+                    className="form-input"
+                    value={form.block || ''}
+                    onChange={e => setForm(f => ({ ...f, block: e.target.value, roomNumber: '' }))}
+                    required
+                  >
+                    <option value="" disabled>Chọn block</option>
+                    {Array.from(new Set(apartments.map(a => a.block))).sort().map(b => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Số phòng <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+                  <div style={{ display: 'flex', alignItems: 'center' }}>
+                    {form.block && (
+                      <div style={{ background: 'var(--input-bg)', border: '1px solid var(--surface-border)', borderRight: 'none', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md) 0 0 var(--radius-md)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.875rem' }}>
+                        {form.block}-
+                      </div>
+                    )}
+                    <select
+                      className="form-input"
+                      style={{ borderRadius: form.block ? '0 var(--radius-md) var(--radius-md) 0' : 'var(--radius-md)' }}
+                      value={form.roomNumber || ''}
+                      onChange={e => setForm(f => ({ ...f, roomNumber: e.target.value }))}
+                      required
+                    >
+                      <option value="" disabled>Chọn phòng</option>
+                      {apartments
+                          .filter(a => a.block === form.block)
+                          .map(a => {
+                              const room = a.number.split('-')[1] || a.number;
+                              return <option key={a.id} value={room}>{room}</option>;
+                          })
+                      }
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Giới tính <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+                <select
+                  className="form-input"
+                  value={form.gender || 'MALE'}
+                  onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}
+                  required
+                >
+                  <option value="MALE">Nam</option>
+                  <option value="FEMALE">Nữ</option>
+                </select>
+              </div>
+            </div>
+          )}
+          
           <BangLoi loi={loi} />
         </div>
 
