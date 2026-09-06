@@ -107,16 +107,30 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
           
           <div className="form-group" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '1.25rem', marginBottom: '0.5rem' }}>
             <div style={{ position: 'relative' }}>
-              {form.avatar ? (
-                <img src={form.avatar} alt="avatar" style={{ width: 80, height: 80, borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--surface-border)' }} />
-              ) : (
-                <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--surface-color)', border: '2px dashed var(--surface-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-                  <CameraIcon className="w-8 h-8" />
-                </div>
-              )}
+              <label style={{ cursor: 'pointer', display: 'block' }}>
+                {form.avatar ? (
+                  <img src={form.avatar} alt="avatar" style={{ width: 80, height: 80, borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--surface-border)' }} />
+                ) : (
+                  <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--surface-color)', border: '2px dashed var(--surface-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+                    <CameraIcon className="w-8 h-8" />
+                  </div>
+                )}
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  style={{ display: 'none' }}
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      // Dùng Blob URL tạm thời vì backend chưa tích hợp S3 thật
+                      set('avatar', URL.createObjectURL(file));
+                    }
+                  }}
+                />
+              </label>
             </div>
             <div style={{ flex: 1 }}>
-              <label className="form-label">Link ảnh đại diện (URL)</label>
+              <label className="form-label">Link ảnh đại diện (URL) / Hoặc bấm vào icon ảnh để tải lên</label>
               <input className="form-input" type="text" placeholder="https://..." value={form.avatar} onChange={e => set('avatar', e.target.value)} />
             </div>
           </div>
