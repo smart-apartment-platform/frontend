@@ -10,6 +10,20 @@ import {
   CheckCircle2, User, Calendar, Phone, Home, UserPlus, IdCard, Mail
 } from 'lucide-react';
 
+const BLOCK_COLORS: Record<string, string> = {
+  A1: '#6366f1',
+  B2: '#ec4899',
+  C3: '#10b981',
+  D4: '#f59e0b'
+};
+
+const BLOCK_GRADIENTS: Record<string, string> = {
+  A1: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+  B2: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
+  C3: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+  D4: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
+};
+
 /* ─── Modal shell ─── */
 function Modal({
   title, onClose, children, width = 560,
@@ -366,6 +380,8 @@ function HouseholdCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const apt = group.apartment;
+  const blockColor = BLOCK_COLORS[group.block] || 'var(--primary-color)';
+  const blockGradient = BLOCK_GRADIENTS[group.block] || 'linear-gradient(135deg, var(--primary-color) 0%, #2563eb 100%)';
 
   return (
     <div
@@ -373,7 +389,7 @@ function HouseholdCard({
       style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', transition: 'all 0.2s', overflow: 'hidden' }}
     >
       {/* Card Header */}
-      <div style={{ padding: '1.125rem 1.5rem', background: 'linear-gradient(135deg, var(--primary-color) 0%, #2563eb 100%)', color: 'white' }}>
+      <div style={{ padding: '1.125rem 1.5rem', background: blockGradient, color: 'white' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <div style={{ background: 'rgba(255,255,255,0.15)', borderRadius: 'var(--radius-md)', padding: '0.5rem 0.875rem', fontWeight: 800, fontSize: '1.125rem' }}>
@@ -385,8 +401,8 @@ function HouseholdCard({
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ background: 'rgba(255,255,255,0.2)', padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 700 }}>
-              {group.memberCount} thành viên
+            <span style={{ background: 'rgba(255,255,255,0.2)', padding: '0.25rem 0.75rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+              <Users className="w-3.5 h-3.5" /> {group.memberCount} thành viên
             </span>
           </div>
         </div>
@@ -420,22 +436,26 @@ function HouseholdCard({
             {group.residents.map((r, idx) => (
               <div
                 key={r.id}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.625rem 0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-color)', border: '1px solid var(--surface-border)' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.625rem 0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-color)', border: '1px solid var(--surface-border)', transition: 'border-color 0.2s' }}
+                onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--surface-border-hover)'}
+                onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--surface-border)'}
               >
-                <div style={{ width: 34, height: 34, borderRadius: '50%', background: idx === 0 ? 'var(--primary-light)' : 'var(--surface-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: idx === 0 ? 'var(--primary-color)' : 'var(--text-muted)', flexShrink: 0, fontWeight: 800, fontSize: '0.75rem' }}>
+                <div style={{ width: 36, height: 36, borderRadius: '50%', background: idx === 0 ? `${blockColor}22` : 'var(--surface-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: idx === 0 ? blockColor : 'var(--text-muted)', flexShrink: 0, fontWeight: 800, fontSize: '0.75rem' }}>
                   {idx === 0 ? '★' : <User className="w-4 h-4" />}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, fontSize: '0.875rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span>{r.gender === 'MALE' ? 'Nam' : 'Nữ'}</span>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                      <User className="w-2.5 h-2.5" /> {r.gender === 'MALE' ? 'Nam' : 'Nữ'}
+                    </span>
                     {r.phone && <span>• {r.phone}</span>}
                     {r.idCard && <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>• <IdCard className="w-2.5 h-2.5" /> {r.idCard}</span>}
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
                   {idx === 0 && (
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--primary-color)', background: 'var(--primary-light)', padding: '0.2rem 0.55rem', borderRadius: '9999px' }}>Chủ</span>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: blockColor, background: `${blockColor}22`, padding: '0.2rem 0.55rem', borderRadius: '9999px' }}>Chủ hộ</span>
                   )}
                   <button
                     className="btn-icon"
