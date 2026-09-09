@@ -307,7 +307,7 @@ export function BillingManagementPage() {
   };
 
   // Cả hai đều chỉ hợp lệ khi hóa đơn chưa PAID/CANCELLED — khớp điều kiện backend
-  // chặn ở PaymentService.startMoMo.
+  // chặn ở MoMoCheckoutService.startMoMo (nhịp 0, qua PaymentService.timDonDangCho).
   const coTheThanhToan = (i: Invoice) => i.status !== 'PAID' && i.status !== 'CANCELLED';
 
   const payMoMo = async () => {
