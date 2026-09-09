@@ -1,31 +1,43 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { invoicesApi, type Invoice } from '../api/invoices';
+import { invoicesApi, type Invoice, type InvoiceItemInput } from '../api/invoices';
+import { TEN_LOAI_PHI } from '../api/phiCuaToi';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Receipt, Search, Plus, Edit, Ban, X, Save, RefreshCw, AlertTriangle,
-  CheckCircle2, Wallet, CreditCard, CheckSquare, XSquare, Clock, Smartphone, Banknote
+  CheckCircle2, Wallet, CreditCard, CheckSquare, XSquare, Clock, Smartphone, Banknote,
+  Loader2, Trash2
 } from 'lucide-react';
 
 /* ─── Config ─── */
 /**
- * Backend chỉ lưu status UNPAID/PAID/CANCELLED (xem `InvoiceService`/`PaymentService`) —
- * không có OVERDUE. "Quá hạn" ở đây là trạng thái SUY RA cho giao diện, xem `displayStatus`.
+ * NĂM trạng thái, đúng bằng những gì backend lưu: UNPAID, PROCESSING, PAID, OVERDUE,
+ * CANCELLED. Comment cũ ở đây ghi "backend chỉ lưu UNPAID/PAID/CANCELLED — không có OVERDUE";
+ * cả hai vế đều sai từ khi Task 5 thêm `QuaHanJob` (ghi OVERDUE thật vào cột status) và Task 6
+ * thêm PROCESSING (`PaymentService.datChoDon`).
+ *
+ * Thiếu PROCESSING trong bảng này thì một hóa đơn đang thanh toán dở hiện thành "Chưa thanh
+ * toán" — và màn hình mời ghi nhận tiền mặt / trả MoMo lên trên nó (cái sau nay là 409).
  */
 const STATUS_CFG = {
   PAID: { label: 'Đã thanh toán', color: '#10b981', bg: 'rgba(16,185,129,0.1)', icon: CheckSquare },
   UNPAID: { label: 'Chưa thanh toán', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', icon: Clock },
+  PROCESSING: { label: 'Đang xử lý', color: '#6366f1', bg: 'rgba(99,102,241,0.1)', icon: Loader2 },
   OVERDUE: { label: 'Quá hạn', color: '#f43f5e', bg: 'rgba(244,63,94,0.1)', icon: XSquare },
   CANCELLED: { label: 'Đã hủy', color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', icon: Ban },
 } as const;
 
 type DisplayStatus = keyof typeof STATUS_CFG;
 
+/** Hóa đơn còn nợ: dùng chung cho ô "Chưa thu" của bảng điều khiển. PROCESSING và OVERDUE
+ *  cũng là tiền chưa về — đếm mỗi UNPAID là báo thiếu đúng những hóa đơn đang có vấn đề. */
+const CON_NO: DisplayStatus[] = ['UNPAID', 'PROCESSING', 'OVERDUE'];
+
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-/** Suy ra "Quá hạn" cho hóa đơn còn UNPAID mà đã quá hạn thanh toán; các trạng thái
- *  khác giữ nguyên như backend trả về. */
+/** Suy ra "Quá hạn" cho hóa đơn còn UNPAID mà đã quá hạn thanh toán — `QuaHanJob` chạy theo
+ *  lịch nên có một khoảng backend chưa kịp ghi OVERDUE. Các trạng thái khác giữ nguyên. */
 function displayStatus(inv: Invoice): DisplayStatus {
   if (inv.status === 'UNPAID' && inv.dueDate < todayISO()) return 'OVERDUE';
   return (inv.status in STATUS_CFG ? inv.status : 'UNPAID') as DisplayStatus;
@@ -97,38 +109,55 @@ const currentMonth = () => {
   return `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 };
 
+/** Sáu loại phí của `billing.fee_type` (V4__fee_type.sql). Mã là thứ backend nhận. */
+const MA_LOAI_PHI = Object.keys(TEN_LOAI_PHI);
+
 function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: () => void; onSave: (i: Invoice) => void }) {
   const isEdit = !!inv;
   // Backend chỉ cho sửa dueDate/items khi hóa đơn còn UNPAID (chặn 409 nếu không) —
   // tạo mới thì luôn sửa được đầy đủ.
   const canEditFull = !isEdit || inv!.status === 'UNPAID';
-  const getFee = (name: string) => inv?.items.find(i => i.name === name)?.amount ?? 0;
 
   const [form, setForm] = useState({
     apartment: inv?.apartment ?? '',
     month: inv ? formatPeriod(inv.period) : currentMonth(),
     dueDate: inv?.dueDate ?? new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
     note: inv?.note ?? '',
-    feeMgmt: getFee('Phí quản lý'),
-    feeWater: getFee('Phí nước'),
-    feeParking: getFee('Phí gửi xe'),
-    feeOther: getFee('Phí khác'),
   });
+  /**
+   * Từng dòng khoản phí mang theo `feeTypeCode` — bắt buộc ở backend, và trước đây giao diện
+   * KHÔNG gửi nên mọi lần "Tạo hóa đơn" và mọi lần sửa dòng mục đều trả 400. Danh sách động
+   * thay cho bốn ô cố định cũ: hóa đơn có thể có nhiều dòng cùng loại (hai chỗ gửi xe), và
+   * hai loại phí ELECTRIC/SERVICE trước đây không có cách nào nhập.
+   */
+  const [dongPhi, setDongPhi] = useState<InvoiceItemInput[]>(
+    inv?.items.length
+      ? inv.items.map(i => ({ feeTypeCode: i.feeTypeCode, amount: i.amount }))
+      : [{ feeTypeCode: 'MANAGEMENT', amount: 0 }],
+  );
   const [saving, setSaving] = useState(false);
   const [loi, setLoi] = useState('');
   const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const suaDong = (idx: number, thayDoi: Partial<InvoiceItemInput>) =>
+    setDongPhi(ds => ds.map((d, i) => (i === idx ? { ...d, ...thayDoi } : d)));
+  const themDong = () => setDongPhi(ds => [...ds, { feeTypeCode: 'OTHER', amount: 0 }]);
+  const xoaDong = (idx: number) => setDongPhi(ds => ds.filter((_, i) => i !== idx));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setLoi('');
     try {
-      const items = [
-        { name: 'Phí quản lý', amount: Number(form.feeMgmt) || 0 },
-        { name: 'Phí nước', amount: Number(form.feeWater) || 0 },
-        { name: 'Phí gửi xe', amount: Number(form.feeParking) || 0 },
-        { name: 'Phí khác', amount: Number(form.feeOther) || 0 },
-      ].filter(i => i.amount > 0);
+      // Backend đánh @NotEmpty trên items: gửi danh sách rỗng là 400 với thông điệp khó hiểu,
+      // nên chặn ngay ở đây bằng câu nói được việc hơn.
+      const items = dongPhi
+        .map(d => ({ feeTypeCode: d.feeTypeCode, amount: Number(d.amount) || 0 }))
+        .filter(d => d.amount > 0);
+      if (items.length === 0) {
+        setLoi('Hóa đơn phải có ít nhất một khoản phí lớn hơn 0.');
+        setSaving(false);
+        return;
+      }
 
       const result = isEdit
         ? await invoicesApi.update(inv!.id, canEditFull
@@ -170,18 +199,35 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
             Chi tiết các khoản phí (nghìn VNĐ){!canEditFull && ' — chỉ sửa được khi hóa đơn còn "Chưa thanh toán"'}
           </div>
 
-          {[
-            { k: 'feeMgmt', l: 'Phí quản lý' },
-            { k: 'feeWater', l: 'Phí nước' },
-            { k: 'feeParking', l: 'Phí gửi xe' },
-            { k: 'feeOther', l: 'Phí khác' },
-          ].map(f => (
-            <div key={f.k} className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">{f.l}</label>
-              <input className="form-input" type="number" min="0" placeholder="0" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)}
-                disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
-            </div>
-          ))}
+          <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+            {dongPhi.map((d, idx) => (
+              <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 160px 36px', gap: '0.625rem', alignItems: 'end' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  {idx === 0 && <label className="form-label">Loại phí <span style={{ color: 'var(--danger-color)' }}>*</span></label>}
+                  <select className="form-input" value={d.feeTypeCode} required disabled={!canEditFull}
+                    onChange={e => suaDong(idx, { feeTypeCode: e.target.value })}
+                    style={!canEditFull ? { opacity: 0.5 } : undefined}>
+                    {MA_LOAI_PHI.map(ma => <option key={ma} value={ma}>{TEN_LOAI_PHI[ma]}</option>)}
+                  </select>
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  {idx === 0 && <label className="form-label">Số tiền</label>}
+                  <input className="form-input" type="number" min="0" placeholder="0" value={d.amount}
+                    onChange={e => suaDong(idx, { amount: Number(e.target.value) })}
+                    disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
+                </div>
+                <button type="button" className="btn-icon" aria-label="Xóa khoản phí"
+                  onClick={() => xoaDong(idx)} disabled={!canEditFull || dongPhi.length === 1}
+                  style={{ height: 38, opacity: !canEditFull || dongPhi.length === 1 ? 0.4 : 1 }}>
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+            <button type="button" className="btn btn-secondary" onClick={themDong} disabled={!canEditFull}
+              style={{ alignSelf: 'flex-start', padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
+              <Plus className="w-3.5 h-3.5" /> Thêm khoản phí
+            </button>
+          </div>
 
           {/* Ghi chú */}
           <div className="form-group" style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
@@ -306,9 +352,24 @@ export function BillingManagementPage() {
     showToast('Đã hủy hóa đơn.');
   };
 
-  // Cả hai đều chỉ hợp lệ khi hóa đơn chưa PAID/CANCELLED — khớp điều kiện backend
-  // chặn ở MoMoCheckoutService.startMoMo (nhịp 0, qua PaymentService.timDonDangCho).
-  const coTheThanhToan = (i: Invoice) => i.status !== 'PAID' && i.status !== 'CANCELLED';
+  /**
+   * PROCESSING nghĩa là ĐANG có một đơn MoMo còn sống cho hóa đơn này. Mời "Thanh toán MoMo"
+   * lên trên nó nay là 409 (`PaymentService.datChoDon` nhường lại đơn cũ thay vì mở đơn thứ
+   * hai), còn "Ghi nhận đã thu" thì chạy được nhưng vô hiệu hóa đơn MoMo mà cư dân đang mở
+   * dở — chỉ nên làm khi đã biết chắc, không phải bằng một nút bày sẵn.
+   *
+   * PAID/CANCELLED thì backend chặn hẳn (`PaymentService.khongConThuDuoc`).
+   */
+  const coTheThanhToan = (i: Invoice) =>
+    i.status !== 'PAID' && i.status !== 'CANCELLED' && i.status !== 'PROCESSING';
+
+  /**
+   * Hủy thì KHÁC: backend cho hủy cả hóa đơn đang PROCESSING (`InvoiceService.update` chỉ chặn
+   * PAID/CANCELLED), và chính đó là việc cần làm khi một đơn MoMo treo — lệnh hủy vô hiệu luôn
+   * đơn đang chờ trong cùng transaction. Gộp nút này vào `coTheThanhToan` là lấy mất đường
+   * thoát duy nhất của một hóa đơn kẹt ở PROCESSING.
+   */
+  const coTheHuy = (i: Invoice) => i.status !== 'PAID' && i.status !== 'CANCELLED';
 
   const payMoMo = async () => {
     if (!selected) return;
@@ -337,7 +398,9 @@ export function BillingManagementPage() {
   };
 
   const totalRevenue = invoices.filter(i => i.status === 'PAID').reduce((sum, i) => sum + i.total, 0);
-  const totalPending = invoices.filter(i => i.status === 'UNPAID').reduce((sum, i) => sum + i.total, 0);
+  const totalPending = invoices
+    .filter(i => CON_NO.includes(displayStatus(i)))
+    .reduce((sum, i) => sum + i.total, 0);
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', height: 'calc(100vh - 4rem)', minHeight: 600 }}>
@@ -391,7 +454,7 @@ export function BillingManagementPage() {
             <CreditCard className="w-6 h-6" />
           </div>
           <div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>Chưa thu (UNPAID)</div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>Chưa thu</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#f59e0b' }}>{totalPending.toLocaleString()}k</div>
           </div>
         </div>
@@ -419,7 +482,7 @@ export function BillingManagementPage() {
                 style={{ paddingLeft: '2.25rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.825rem' }} />
             </div>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {[{ v: '', l: 'Tất cả' }, { v: 'PAID', l: 'Đã thu' }, { v: 'UNPAID', l: 'Chưa thu' }, { v: 'OVERDUE', l: 'Quá hạn' }, { v: 'CANCELLED', l: 'Đã hủy' }].map(s => (
+              {[{ v: '', l: 'Tất cả' }, { v: 'PAID', l: 'Đã thu' }, { v: 'UNPAID', l: 'Chưa thu' }, { v: 'PROCESSING', l: 'Đang xử lý' }, { v: 'OVERDUE', l: 'Quá hạn' }, { v: 'CANCELLED', l: 'Đã hủy' }].map(s => (
                 <button key={s.v} onClick={() => setStatusFilter(s.v)} style={{ flex: '1 1 auto', padding: '0.375rem 0', borderRadius: 'var(--radius-sm)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', border: `1px solid ${statusFilter === s.v ? 'var(--primary-color)' : 'var(--surface-border)'}`, background: statusFilter === s.v ? 'var(--primary-light)' : 'transparent', color: statusFilter === s.v ? 'var(--primary-color)' : 'var(--text-secondary)', transition: 'all 0.15s' }}>
                   {s.l}
                 </button>
@@ -480,6 +543,11 @@ export function BillingManagementPage() {
                 {selected.status === 'UNPAID' && (
                   <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={() => setModal('edit')}><Edit className="w-3.5 h-3.5" /> Sửa hóa đơn</button>
                 )}
+                {selected.status === 'PROCESSING' && (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginRight: 'auto', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    <Loader2 className="w-3.5 h-3.5 spin" /> Đang có một đơn MoMo còn hiệu lực cho hóa đơn này.
+                  </span>
+                )}
                 {coTheThanhToan(selected) && (
                   <>
                     <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={recordManual} disabled={acting !== null}>
@@ -488,8 +556,10 @@ export function BillingManagementPage() {
                     <button className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={payMoMo} disabled={acting !== null}>
                       {acting === 'momo' ? <RefreshCw className="w-3.5 h-3.5 spin" /> : <Smartphone className="w-3.5 h-3.5" />} Thanh toán MoMo
                     </button>
-                    <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', color: 'var(--danger-color)', borderColor: 'var(--danger-light)', background: 'var(--danger-light)' }} onClick={() => setModal('cancel')}><Ban className="w-3.5 h-3.5" /> Hủy hóa đơn</button>
                   </>
+                )}
+                {coTheHuy(selected) && (
+                  <button className="btn btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', color: 'var(--danger-color)', borderColor: 'var(--danger-light)', background: 'var(--danger-light)' }} onClick={() => setModal('cancel')}><Ban className="w-3.5 h-3.5" /> Hủy hóa đơn</button>
                 )}
               </div>
 
