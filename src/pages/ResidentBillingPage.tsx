@@ -87,7 +87,7 @@ export default function ResidentBillingPage() {
     if (tab !== 'giaoDich' || chuaCoHoSo) return;
     setDangTaiGiaoDich(true);
     phiCuaToiApi.lichSu()
-      .then(t => setGiaoDich(t.items))
+      .then(t => { setGiaoDich(t.items); setLoi(null); })
       .catch((e: unknown) => {
         if (e instanceof ApiError && e.status === 403) { setChuaCoHoSo(true); return; }
         setLoi(e instanceof ApiError ? e.detail : 'Không tải được lịch sử giao dịch.');
@@ -118,7 +118,7 @@ export default function ResidentBillingPage() {
           // Cùng khóa nhưng nội dung khác — khóa cũ (nếu còn sót từ phiên trước) không còn
           // dùng lại được nữa. An toàn để cấp khóa mới vì chưa có gì được ghi với khóa mới.
           xoaKhoaIdempotency(hd.id);
-          setLoi('Phiên thanh toán trước của hóa đơn này không còn hợp lệ, đã tạo phiên mới — vui lòng bấm lại.');
+          setLoi('Phiên thanh toán trước của hóa đơn này không còn hợp lệ, vui lòng bấm lại để tạo phiên mới.');
         } else {
           // Các lỗi khác (404 hóa đơn không thuộc về mình, 403 mất hồ sơ cư dân giữa
           // chừng, 400 thiếu header do lỗi lạ...) đều xảy ra TRƯỚC khi khóa được backend
