@@ -11,7 +11,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/apartments': ['ADMIN', 'MANAGER'],
   '/households': ['ADMIN', 'MANAGER'],
   '/vehicles': ['ADMIN', 'MANAGER'],
-  '/billing': ['ADMIN', 'MANAGER', 'RESIDENT'],
+  '/billing': ['ADMIN', 'MANAGER'],
+  '/phi-cua-toi': ['RESIDENT'],
   '/cameras': ['ADMIN', 'MANAGER', 'SECURITY'],
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập
 };
@@ -22,8 +23,13 @@ export function canSee(path: string, roles: string[]): boolean {
   return allowed.some(r => roles.includes(r));
 }
 
-/** Trang đầu tiên vai trò này vào được — dùng khi điều hướng sau đăng nhập. */
+/**
+ * Trang đầu tiên vai trò này vào được — dùng khi điều hướng sau đăng nhập.
+ *
+ * `/phi-cua-toi` đứng TRƯỚC `/billing`: ADMIN/MANAGER đã dừng lại ở `/accounts` hoặc
+ * `/residents` từ trước đó trong danh sách, nên chỉ RESIDENT thật sự chạm tới mục này.
+ */
 export function landingPath(roles: string[]): string {
-  const order = ['/accounts', '/residents', '/billing', '/cameras'];
+  const order = ['/accounts', '/residents', '/phi-cua-toi', '/billing', '/cameras'];
   return order.find(p => canSee(p, roles)) ?? '/profile';
 }

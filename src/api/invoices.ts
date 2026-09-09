@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, ApiError } from './client';
 import { tatCaTrang, type Trang } from './trang';
 
 interface InvoiceItemResponse { id: string; name: string; amount: number }
@@ -43,6 +43,20 @@ function toInvoice(r: InvoiceResponse): Invoice {
   };
 }
 
+/**
+ * Idempotency-Key ổn định theo HÓA ĐƠN cho "ghi nhận đã thu" — sinh mới mỗi lần bấm sẽ
+ * xóa sạch tác dụng chống double-click của khóa này (xem cùng lý do trong `phiCuaToi.ts`).
+ */
+function idemKeyGhiNhanThuTien(invoiceId: string): string {
+  const k = `srp.idem.manual.${invoiceId}`;
+  let v = sessionStorage.getItem(k);
+  if (!v) {
+    v = crypto.randomUUID();
+    sessionStorage.setItem(k, v);
+  }
+  return v;
+}
+
 export const invoicesApi = {
   list: async (): Promise<Invoice[]> =>
     tatCaTrang<InvoiceResponse>((page, size) =>
@@ -83,8 +97,32 @@ export const invoicesApi = {
   generate: (period: string): Promise<{ daTao: number; boQua: number }> =>
     apiFetch(`/billing/invoices/generate?period=${period}`, { method: 'POST' }),
 
-  recordManual: (invoiceId: string, amount: number): Promise<PaymentResponse> =>
-    apiFetch(`/billing/invoices/${invoiceId}/payments`, { method: 'POST', body: { amount: amount * 1000 } }),
+  /**
+   * `PaymentController#record` nay bắt buộc `Idempotency-Key` (thiếu là 400) và trả 201
+   * thay vì 200 — không có gì trong `apiFetch` so khớp mã trạng thái nên chỉ cần thêm
+   * header. Khóa giữ theo hóa đơn ở sessionStorage, tiền tố khác với luồng MoMo của cư dân
+   * (`srp.idem.<id>`) dù cùng invoiceId, để hai thao tác ghi tiền khác nhau không tranh
+   * nhau một khóa.
+   */
+  recordManual: async (invoiceId: string, amount: number): Promise<PaymentResponse> => {
+    const key = idemKeyGhiNhanThuTien(invoiceId);
+    try {
+      const res = await apiFetch<PaymentResponse>(`/billing/invoices/${invoiceId}/payments`, {
+        method: 'POST',
+        body: { amount: amount * 1000 },
+        headers: { 'Idempotency-Key': key },
+      });
+      sessionStorage.removeItem(`srp.idem.manual.${invoiceId}`);
+      return res;
+    } catch (e) {
+      // 409 = yêu cầu trước CÙNG khóa này chưa xong (double-click) — giữ khóa để lần bấm
+      // lại hội tụ về đúng một lần ghi nhận, không phát sinh khóa mới rồi ghi trùng tiền.
+      if (!(e instanceof ApiError) || e.status !== 409) {
+        sessionStorage.removeItem(`srp.idem.manual.${invoiceId}`);
+      }
+      throw e;
+    }
+  },
 
   payMoMo: (invoiceId: string): Promise<{ payUrl: string }> =>
     apiFetch(`/billing/invoices/${invoiceId}/pay/momo`, { method: 'POST' }),
