@@ -58,28 +58,75 @@ export const TEN_LOAI_PHI: Record<string, string> = {
 };
 
 /**
+ * HẠN của khóa Idempotency-Key, và nó PHẢI ngắn hơn `PaymentService.HAN_DON` (25 phút) —
+ * tuổi thọ của chính cái `payUrl` mà backend cache lại dưới khóa này.
+ *
+ * Đây là chỗ cư dân từng bị nhốt: backend cache `PayResponse` trong `billing.idempotency_key`
+ * VĨNH VIỄN (job dọn khóa quá 24 giờ mà spec §5 hứa chưa bao giờ được viết — chỉ có mỗi index
+ * `idx_idempotency_created` của nó). Cư dân bỏ dở màn MoMo rồi bấm lại trong cùng tab sau khi
+ * đơn hết hạn sẽ short-circuit ở `IdempotencyService` và nhận lại đúng cái `payUrl` đã chết,
+ * kèm mã 200 — đường hết hạn của Lớp 2 (`startMoMo` nhịp 0b) vĩnh viễn không với tới được.
+ *
+ * Sửa ở PHÍA NÀY chứ không phải TTL backend, vì thứ chết là `payUrl` chứ không phải bản ghi
+ * khóa: chỉ client đang giữ khóa mới bị nhốt, và một TTL 24 giờ ở backend vẫn để nguyên cửa
+ * sổ 25 phút → 24 giờ. Khóa hết hạn ở đây thì lần bấm sau là một khóa MỚI, backend chạy lại
+ * `startMoMo`, và nhịp 0 của nó tự lo phần đúng đắn: đơn cũ còn sống thì trả lại payUrl cũ,
+ * chết rồi thì đối chiếu với MoMo rồi mở đơn mới. Không có đường nào sinh ra đơn thứ hai.
+ *
+ * KHÔNG áp cùng cách này cho `srp.idem.manual.*` của luồng admin (`api/invoices.ts`): khóa đó
+ * cache một lần GHI TIỀN đã hoàn tất, không phải một URL có hạn. Để nó hết hạn là mở đường
+ * ghi nhận thu tiền lần hai.
+ */
+const HAN_KHOA_MS = 20 * 60 * 1000;
+
+interface KhoaDaLuu { v: string; ts: number }
+
+/**
  * Idempotency-Key phải ổn định theo HÓA ĐƠN, không sinh mới mỗi lần bấm nút "Thanh toán
  * MoMo". Sinh mới mỗi lần bấm là một khóa lạ với backend — backend coi là một yêu cầu MỚI
  * — và cả lớp phòng thủ Idempotency-Key (spec §5 lớp 3) thành vô nghĩa: bấm nhầm hai lần
  * (hoặc double-click, hoặc F5 rồi bấm lại) sẽ tạo hai đơn MoMo cho cùng một hóa đơn.
  *
- * Giữ trong `sessionStorage` tới khi thanh toán xong — `BillingReturnPage` dọn sau khi
- * MoMo trả kết quả về `/billing/return`. `ResidentBillingPage` cũng dọn sớm hơn khi biết
- * chắc backend CHƯA commit gì (lỗi khác 409 — xem xử lý ở đó), để lần bấm lại không kẹt
- * vĩnh viễn ở một khóa đã "chết".
+ * Ổn định TRONG HẠN (xem `HAN_KHOA_MS`), không phải mãi mãi. `BillingReturnPage` dọn khóa
+ * khi MoMo đã trả kết quả về; `ResidentBillingPage` dọn sớm hơn khi biết chắc backend CHƯA
+ * commit gì (lỗi khác 409 — xem xử lý ở đó).
  */
 function khoaIdempotency(invoiceId: string): string {
   const k = `srp.idem.${invoiceId}`;
-  let v = sessionStorage.getItem(k);
-  if (!v) {
-    v = crypto.randomUUID();
-    sessionStorage.setItem(k, v);
+  const daLuu = sessionStorage.getItem(k);
+  if (daLuu) {
+    try {
+      const { v, ts } = JSON.parse(daLuu) as KhoaDaLuu;
+      if (typeof v === 'string' && Date.now() - ts < HAN_KHOA_MS) return v;
+    } catch {
+      // Khóa của phiên trước lưu ở định dạng chuỗi trần: coi như hết hạn, cấp khóa mới.
+    }
   }
+  const v = crypto.randomUUID();
+  sessionStorage.setItem(k, JSON.stringify({ v, ts: Date.now() } satisfies KhoaDaLuu));
   return v;
 }
 
 export function xoaKhoaIdempotency(invoiceId: string) {
   sessionStorage.removeItem(`srp.idem.${invoiceId}`);
+}
+
+/**
+ * Hóa đơn vừa được đẩy sang MoMo. `/billing/return` chỉ nhận được `orderId` và
+ * `PaymentResponse` của `confirm()` không mang `invoiceId`, nên không có cách nào khác để
+ * biết PHẢI dọn khóa nào — trước đây trang đó dọn `srp.idem.*` của MỌI hóa đơn, phá cả khóa
+ * đang dùng dở của một hóa đơn khác trong cùng tab.
+ *
+ * Tên KHÔNG mang tiền tố `srp.idem.` để không lọt vào bất kỳ vòng dọn nào theo tiền tố đó.
+ */
+const KHOA_DANG_TRA = 'srp.hoaDonDangTra';
+
+export function hoaDonVuaTra(): string | null {
+  return sessionStorage.getItem(KHOA_DANG_TRA);
+}
+
+export function quenHoaDonDangTra() {
+  sessionStorage.removeItem(KHOA_DANG_TRA);
 }
 
 export const phiCuaToiApi = {
@@ -96,11 +143,15 @@ export const phiCuaToiApi = {
   chiTiet: (id: string) => apiFetch<HoaDon>(`/billing/invoices/toi/${id}`),
 
   /** Idempotency-Key bắt buộc ở tầng backend — thiếu là 400. */
-  traMoMo: (id: string) =>
-    apiFetch<{ payUrl: string }>(`/billing/invoices/toi/${id}/pay/momo`, {
+  traMoMo: async (id: string) => {
+    const res = await apiFetch<{ payUrl: string }>(`/billing/invoices/toi/${id}/pay/momo`, {
       method: 'POST',
       headers: { 'Idempotency-Key': khoaIdempotency(id) },
-    }),
+    });
+    // Ghi nhớ ngay trước khi trình duyệt rời trang: `/billing/return` cần biết dọn khóa NÀO.
+    sessionStorage.setItem(KHOA_DANG_TRA, id);
+    return res;
+  },
 
   lichSu: (page = 0, size = 50) =>
     apiFetch<Trang<GiaoDich>>(`/billing/payments/toi?page=${page}&size=${size}`),
