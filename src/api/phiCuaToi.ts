@@ -58,20 +58,25 @@ export const TEN_LOAI_PHI: Record<string, string> = {
 };
 
 /**
- * HẠN của khóa Idempotency-Key, và nó PHẢI ngắn hơn `PaymentService.HAN_DON` (25 phút) —
- * tuổi thọ của chính cái `payUrl` mà backend cache lại dưới khóa này.
+ * HẠN của khóa Idempotency-Key. Tuổi thọ THẬT của cái `payUrl` mà backend cache lại dưới khóa
+ * này là `MoMoGateway.HAN_DON_GUI_MOMO` (20 phút) — giá trị `orderExpireTime` ta gửi cho MoMo —
+ * KHÔNG PHẢI `PaymentService.HAN_DON` (25 phút, xem javadoc ở `PaymentService.java:26-40`: 25
+ * phút cố ý dài hơn để `conHan()` còn trả true một lúc sau khi MoMo đã đóng đơn).
  *
- * Đây là chỗ cư dân từng bị nhốt: backend cache `PayResponse` trong `billing.idempotency_key`
- * VĨNH VIỄN (job dọn khóa quá 24 giờ mà spec §5 hứa chưa bao giờ được viết — chỉ có mỗi index
- * `idx_idempotency_created` của nó). Cư dân bỏ dở màn MoMo rồi bấm lại trong cùng tab sau khi
- * đơn hết hạn sẽ short-circuit ở `IdempotencyService` và nhận lại đúng cái `payUrl` đã chết,
- * kèm mã 200 — đường hết hạn của Lớp 2 (`startMoMo` nhịp 0b) vĩnh viễn không với tới được.
+ * Nên `HAN_KHOA_MS` = 20 phút đang BẰNG vòng đời payUrl chứ không nằm an toàn dưới nó, và đó là
+ * chỗ cư dân vẫn có thể bị nhốt tạm thời: backend cache `PayResponse` trong
+ * `billing.idempotency_key` VĨNH VIỄN (job dọn khóa quá 24 giờ mà spec §5 hứa chưa bao giờ được
+ * viết — chỉ có mỗi index `idx_idempotency_created` của nó). Cư dân bấm lại trong khoảng 20–25
+ * phút kể từ lần bấm đầu sẽ nhận đúng khóa MỚI ở phía này (đúng) — nhưng `startMoMo` nhịp 0 ở
+ * backend đọc `conHan()` (dùng HAN_DON = 25 phút) vẫn thấy true nên trả lại đúng cái `payUrl` đã
+ * chết, rồi backend cache nó dưới khóa mới thêm 20 phút nữa. Cửa sổ kẹt cộng dồn khoảng 40 phút
+ * kể từ lần bấm đầu tiên — có giới hạn, KHÔNG mất tiền (không có đường nào sinh đơn MoMo thứ
+ * hai), nhưng cư dân bấm lại trong cửa sổ đó vẫn thấy lỗi ở MoMo.
  *
- * Sửa ở PHÍA NÀY chứ không phải TTL backend, vì thứ chết là `payUrl` chứ không phải bản ghi
- * khóa: chỉ client đang giữ khóa mới bị nhốt, và một TTL 24 giờ ở backend vẫn để nguyên cửa
- * sổ 25 phút → 24 giờ. Khóa hết hạn ở đây thì lần bấm sau là một khóa MỚI, backend chạy lại
- * `startMoMo`, và nhịp 0 của nó tự lo phần đúng đắn: đơn cũ còn sống thì trả lại payUrl cũ,
- * chết rồi thì đối chiếu với MoMo rồi mở đơn mới. Không có đường nào sinh ra đơn thứ hai.
+ * Rút ngắn `HAN_KHOA_MS` ở đây chỉ THU HẸP chứ không XÓA được khe này, vì gốc vấn đề nằm ở
+ * backend chọn nhầm hằng số khi quyết định tái dùng đơn. Cách sửa triệt để thuộc phía backend:
+ * hoặc viết job dọn khóa idempotency mà spec §5 đã hứa, hoặc cho quyết định tái dùng đơn ở
+ * `startMoMo` nhịp 0 dùng `HAN_DON_GUI_MOMO` thay vì `HAN_DON`. Không đổi ở đây.
  *
  * KHÔNG áp cùng cách này cho `srp.idem.manual.*` của luồng admin (`api/invoices.ts`): khóa đó
  * cache một lần GHI TIỀN đã hoàn tất, không phải một URL có hạn. Để nó hết hạn là mở đường
