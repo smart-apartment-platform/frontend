@@ -1,7 +1,10 @@
 import { apiFetch, ApiError } from './client';
 import { tatCaTrang, type Trang } from './trang';
+// Danh mục loại phí dùng CHUNG với màn cư dân: backend chỉ có một bảng `fee_type`
+// (V4__fee_type.sql), nên một bản sao thứ hai ở đây sẽ trôi khỏi bản gốc lúc nào không hay.
+import { TEN_LOAI_PHI } from './phiCuaToi';
 
-interface InvoiceItemResponse { id: string; name: string; amount: number }
+interface InvoiceItemResponse { id: string; name: string; amount: number; feeTypeCode: string }
 interface PaymentResponse { id: string; amount: number; method: string; status: string; paidAt: string | null }
 interface InvoiceResponse {
   id: string; code: string; apartmentCode: string; period: string; status: string;
@@ -24,11 +27,26 @@ export interface Invoice {
   id: string; code: string; apartment: string; period: string; status: string;
   dueDate: string; total: number;                    // nghìn đồng
   note?: string;
-  items: { name: string; amount: number }[];         // nghìn đồng
+  items: { name: string; amount: number; feeTypeCode: string }[];   // nghìn đồng
   paidDate?: string;
 }
 
-export type InvoiceItemInput = { name: string; amount: number }; // nghìn đồng
+/**
+ * Dòng khoản phí khi tạo/sửa. `feeTypeCode` là BẮT BUỘC ở backend (`ItemRequest` đánh
+ * `@NotBlank`, `CreateInvoiceRequest` cascade bằng `@Valid`), và nó phải là một mã còn
+ * `active` trong `billing.fee_type` — thiếu hoặc sai là 400 cho cả lần tạo lẫn lần sửa dòng
+ * mục. Tên khoản suy ra từ chính loại phí (`TEN_LOAI_PHI`) nên hai thứ không thể lệch nhau.
+ */
+export type InvoiceItemInput = { feeTypeCode: string; amount: number }; // nghìn đồng
+
+/** Đổi một dòng của giao diện thành `ItemRequest` của backend. */
+function toItemRequest(i: InvoiceItemInput) {
+  return {
+    name: TEN_LOAI_PHI[i.feeTypeCode] ?? i.feeTypeCode,
+    amount: i.amount * 1000,
+    feeTypeCode: i.feeTypeCode,
+  };
+}
 
 function toInvoice(r: InvoiceResponse): Invoice {
   const ganNhat = r.payments
@@ -38,7 +56,7 @@ function toInvoice(r: InvoiceResponse): Invoice {
     id: r.id, code: r.code, apartment: r.apartmentCode, period: r.period, status: r.status,
     dueDate: r.dueDate, total: Math.round(r.totalAmount / 1000),
     note: r.note ?? undefined,
-    items: r.items.map(i => ({ name: i.name, amount: Math.round(i.amount / 1000) })),
+    items: r.items.map(i => ({ name: i.name, amount: Math.round(i.amount / 1000), feeTypeCode: i.feeTypeCode })),
     paidDate: ganNhat?.paidAt,
   };
 }
@@ -69,7 +87,7 @@ export const invoicesApi = {
       method: 'POST',
       body: {
         apartmentCode: apartment, period, dueDate,
-        items: items.map(i => ({ name: i.name, amount: i.amount * 1000 })),
+        items: items.map(toItemRequest),
         note: note?.trim() || undefined,
       },
     })),
@@ -82,7 +100,7 @@ export const invoicesApi = {
       body: {
         ...(input.dueDate !== undefined && { dueDate: input.dueDate }),
         ...(input.note !== undefined && { note: input.note.trim() || undefined }),
-        ...(input.items !== undefined && { items: input.items.map(i => ({ name: i.name, amount: i.amount * 1000 })) }),
+        ...(input.items !== undefined && { items: input.items.map(toItemRequest) }),
       },
     })),
 
