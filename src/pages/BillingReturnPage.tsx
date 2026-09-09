@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { invoicesApi } from '../api/invoices';
+import { hoaDonVuaTra, quenHoaDonDangTra, xoaKhoaIdempotency } from '../api/phiCuaToi';
 import { useAuth } from '../auth/useAuth';
 
 /**
@@ -26,16 +27,15 @@ export default function BillingReturnPage() {
     invoicesApi.confirm(orderId)
       .then(p => {
         setMsg(p.status === 'SUCCEEDED' ? 'Thanh toán thành công.' : 'Thanh toán chưa hoàn tất.');
-        // PaymentResponse của confirm() không có invoiceId để xóa đúng một khóa, nên dọn
-        // hết mọi khóa Idempotency-Key còn sót của luồng CƯ DÂN (`srp.idem.<id>`) — thanh
-        // toán đã có kết quả cuối cùng, không còn gì để giữ khóa lại chờ nữa. KHÔNG được
-        // đụng tới `srp.idem.manual.*` của luồng admin "ghi nhận đã thu" (api/invoices.ts):
-        // tiền tố đó cũng khớp `startsWith('srp.idem.')`, và nếu cả hai luồng cùng chạy
-        // trong một phiên trình duyệt, xóa nhầm sẽ phá khóa admin đang dùng dở cho một
-        // hóa đơn KHÁC.
-        Object.keys(sessionStorage)
-          .filter(k => k.startsWith('srp.idem.') && !k.startsWith('srp.idem.manual.'))
-          .forEach(k => sessionStorage.removeItem(k));
+        // Dọn ĐÚNG khóa của hóa đơn vừa trả, không phải mọi khóa `srp.idem.*`: trong cùng
+        // một tab có thể còn một hóa đơn KHÁC đang dở dang, và xóa khóa của nó sẽ khiến lần
+        // bấm lại ở đó sinh khóa mới trong khi backend còn đang xử lý yêu cầu cũ — đúng cái
+        // bẫy double-submit mà khóa này tồn tại để chặn. `PaymentResponse` của confirm()
+        // không mang invoiceId, nên id được `phiCuaToiApi.traMoMo` ghi nhớ ngay trước lúc
+        // chuyển sang MoMo.
+        const id = hoaDonVuaTra();
+        if (id) xoaKhoaIdempotency(id);
+        quenHoaDonDangTra();
       })
       .catch(() => setMsg('Không xác nhận được giao dịch.'));
   }, [params]);
