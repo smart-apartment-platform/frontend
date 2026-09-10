@@ -1,10 +1,7 @@
 import { apiFetch } from './client';
+import { tatCaTrang, type Trang } from './trang';
 import { tokens } from './tokens';
 import { ApiError } from './client';
-
-// -------------------------------------------------------------------------
-// Kiểu dữ liệu
-// -------------------------------------------------------------------------
 
 export type VerificationStatus =
   | 'NOT_VERIFIED'
@@ -12,8 +9,8 @@ export type VerificationStatus =
   | 'VERIFIED'
   | 'VERIFICATION_FAILED';
 
-/** Hồ sơ cư dân trả về từ residence-service (GET /residents/me). */
-export interface ResidentProfile {
+/** Nguyên văn `ResidentResponse` của residence-service. */
+interface ResidentResponse {
   id: string;
   fullName: string;
   block: string;
@@ -21,9 +18,9 @@ export interface ResidentProfile {
   phone: string | null;
   email: string | null;
   idCard: string;
-  gender: string;
-  status: string;
-  joinDate: string;         // YYYY-MM-DD
+  gender: 'MALE' | 'FEMALE';
+  status: 'ACTIVE' | 'MOVED_OUT';
+  joinDate: string;
   avatarUrl: string | null;
   userId: string | null;
   verificationStatus: VerificationStatus;
@@ -33,6 +30,80 @@ export interface ResidentProfile {
   issueDate: string | null;     // YYYY-MM-DD
   expiryDate: string | null;    // YYYY-MM-DD
   verifiedAt: string | null;    // ISO-8601
+}
+
+/** Hồ sơ cư dân trả về từ residence-service (GET /residents/me). (Same as ResidentResponse but exported) */
+export type ResidentProfile = ResidentResponse;
+
+/**
+ * Dạng cư dân màn hình danh bạ đang dùng.
+ *
+ * Tên trường khác backend ở ba chỗ (`name`/`fullName`, `apartment`/`apartmentCode`,
+ * `avatar`/`avatarUrl`) — giữ tên cũ để không phải sửa toàn bộ giao diện, việc đổi tên
+ * gói gọn trong file này.
+ */
+export interface Resident {
+  id: string;
+  name: string;
+  block: string;
+  apartment: string;
+  phone: string;
+  email: string;
+  idCard: string;
+  gender: 'MALE' | 'FEMALE';
+  status: 'ACTIVE' | 'MOVED_OUT';
+  joinDate: string;
+  avatar: string;
+  userId: string | null;
+  verificationStatus: VerificationStatus;
+  dateOfBirth: string | null;
+  nationality: string | null;
+  address: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  verifiedAt: string | null;
+}
+
+function toResident(r: ResidentResponse): Resident {
+  return {
+    id: r.id,
+    name: r.fullName,
+    block: r.block,
+    apartment: r.apartmentCode,
+    phone: r.phone ?? '',
+    email: r.email ?? '',
+    idCard: r.idCard,
+    gender: r.gender,
+    status: r.status,
+    joinDate: r.joinDate,
+    avatar: r.avatarUrl ?? '',
+    userId: r.userId,
+    verificationStatus: r.verificationStatus,
+    dateOfBirth: r.dateOfBirth,
+    nationality: r.nationality,
+    address: r.address,
+    issueDate: r.issueDate,
+    expiryDate: r.expiryDate,
+    verifiedAt: r.verifiedAt,
+  };
+}
+
+export type ResidentInput = Omit<Resident, 'id' | 'userId' | 'verificationStatus' | 'dateOfBirth' | 'nationality' | 'address' | 'issueDate' | 'expiryDate' | 'verifiedAt'>;
+
+/** Chuỗi rỗng bỏ hẳn khỏi payload: backend đánh @Email/@Pattern, gửi "" sẽ trượt validate. */
+function toPayload(input: Partial<ResidentInput>) {
+  const rong = (v?: string) => (v && v.trim() ? v.trim() : undefined);
+  return {
+    ...(input.name !== undefined && { fullName: input.name }),
+    ...(input.block !== undefined && { block: input.block }),
+    ...(input.apartment !== undefined && { apartmentCode: input.apartment }),
+    ...(input.phone !== undefined && { phone: rong(input.phone) }),
+    ...(input.email !== undefined && { email: rong(input.email) }),
+    ...(input.gender !== undefined && { gender: input.gender }),
+    ...(input.status !== undefined && { status: input.status }),
+    ...(input.joinDate !== undefined && { joinDate: input.joinDate }),
+    ...(input.avatar !== undefined && { avatarUrl: rong(input.avatar) }),
+  };
 }
 
 /** Kết quả OCR từ FPT.AI, trả về để cư dân kiểm tra trước khi xác nhận. */
@@ -59,11 +130,32 @@ export interface ConfirmCccdRequest {
   expiryDate: string | null;
 }
 
-// -------------------------------------------------------------------------
-// API client
-// -------------------------------------------------------------------------
-
 export const residentsApi = {
+  list: async (): Promise<Resident[]> =>
+    tatCaTrang<ResidentResponse>((page, size) =>
+      apiFetch<Trang<ResidentResponse>>(`/residence/residents?page=${page}&size=${size}`)
+    ).then(ds => ds.map(toResident)),
+
+  create: async (input: ResidentInput): Promise<Resident> =>
+    toResident(
+      await apiFetch<ResidentResponse>('/residence/residents', {
+        method: 'POST',
+        // CCCD chỉ gửi lúc tạo — backend không cho đổi, vì đổi CCCD nghĩa là một người khác.
+        body: { ...toPayload(input), idCard: input.idCard },
+      })
+    ),
+
+  update: async (id: string, input: Partial<ResidentInput>): Promise<Resident> =>
+    toResident(
+      await apiFetch<ResidentResponse>(`/residence/residents/${id}`, {
+        method: 'PATCH',
+        body: toPayload(input),
+      })
+    ),
+
+  remove: (id: string): Promise<void> =>
+    apiFetch<void>(`/residence/residents/${id}`, { method: 'DELETE' }),
+
   /**
    * Cư dân xem hồ sơ của mình.
    * Gọi: GET /api/v1/residence/residents/me

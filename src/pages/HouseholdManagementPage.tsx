@@ -6,7 +6,7 @@ import { apartmentsApi, type Apartment } from '../api/apartments';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
-  Users, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
+  Users, Search, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
   CheckCircle2, User, Calendar, Phone, Home, UserPlus, IdCard, Mail
 } from 'lucide-react';
 
@@ -294,7 +294,7 @@ function EditMemberModal({
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Trạng thái</label>
-              <select className="form-input" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+              <select className="form-input" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value as 'ACTIVE' | 'MOVED_OUT' }))}>
                 <option value="ACTIVE">Đang cư trú</option>
                 <option value="MOVED_OUT">Đã chuyển đi</option>
               </select>
@@ -508,7 +508,6 @@ export function HouseholdManagementPage() {
   const [toDelete, setToDelete] = useState<Resident | null>(null);
   const [toEdit, setToEdit] = useState<Resident | null>(null);
   const { toast, showToast } = useToast();
-  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -523,8 +522,6 @@ export function HouseholdManagementPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-
-  const handleRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
   const filtered = groups.filter(g =>
     g.apartmentCode.toLowerCase().includes(search.toLowerCase()) ||

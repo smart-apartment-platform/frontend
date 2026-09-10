@@ -190,6 +190,31 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
             </select>
           </div>
         </div>
+        {isEdit && (
+          <div style={{ padding: '0 1.5rem 1rem' }}>
+            <div style={{ background: 'var(--surface-color)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--surface-border)' }}>
+              <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.875rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <CheckCircle2 className="w-4 h-4 text-primary" /> Thông tin xác thực CCCD (FPT.AI)
+              </h4>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.85rem' }}>
+                <div><span style={{ color: 'var(--text-muted)' }}>Trạng thái: </span>
+                  <span style={{ fontWeight: 600, color: resident!.verificationStatus === 'VERIFIED' ? 'var(--success-color)' : resident!.verificationStatus === 'NOT_VERIFIED' ? 'var(--text-muted)' : 'var(--warning-color)' }}>
+                    {resident!.verificationStatus === 'VERIFIED' ? 'Đã xác thực' : resident!.verificationStatus === 'NOT_VERIFIED' ? 'Chưa xác thực' : 'Đang xử lý'}
+                  </span>
+                </div>
+                {resident!.verificationStatus === 'VERIFIED' && (
+                  <>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Ngày sinh:</span> {resident!.dateOfBirth || '-'}</div>
+                    <div style={{ gridColumn: '1 / -1' }}><span style={{ color: 'var(--text-muted)' }}>Quốc tịch:</span> {resident!.nationality || '-'}</div>
+                    <div style={{ gridColumn: '1 / -1' }}><span style={{ color: 'var(--text-muted)' }}>Địa chỉ:</span> {resident!.address || '-'}</div>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Ngày cấp:</span> {resident!.issueDate || '-'}</div>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Ngày hết hạn:</span> {resident!.expiryDate || '-'}</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
         {loi && <div style={{ padding: '0 1.5rem 1rem' }}><BangLoi loi={loi} /></div>}
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', background: 'var(--surface-color)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
@@ -408,6 +433,7 @@ export function ResidentManagementPage() {
                         <h3 style={{ fontSize: '1.125rem', fontWeight: 800, margin: '0 0 0.25rem', lineHeight: 1.2 }}>{r.name}</h3>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600 }}>
                           <Home className="w-3.5 h-3.5" style={{ color: 'var(--primary-color)' }} /> Tòa {r.block} - Căn {r.apartment}
+                          {r.verificationStatus === 'VERIFIED' && <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--success-color)' }} title="Đã xác thực CCCD" />}
                         </div>
                       </div>
                       <StatusBadge status={r.status} />
