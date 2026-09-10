@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { invoicesApi, type Invoice, type InvoiceItemInput } from '../api/invoices';
 import { apartmentsApi, type Apartment } from '../api/apartments';
@@ -149,7 +149,10 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
    */
   const [danhSachCanHo, setDanhSachCanHo] = useState<Apartment[]>([]);
   const [canHoLoi, setCanHoLoi] = useState(false);
-  const [tuKhoaCanHo, setTuKhoaCanHo] = useState('');
+  const [tuKhoaCanHo, setTuKhoaCanHo] = useState(inv?.apartment ?? '');
+  const [moCanHo, setMoCanHo] = useState(false);
+  const [viTriCanHo, setViTriCanHo] = useState(0);
+  const oCanHo = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let huy = false;
     apartmentsApi.list()
@@ -164,10 +167,29 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
    */
   const boDau = (v: string) =>
     v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-  const tuKhoa = boDau(tuKhoaCanHo.trim());
+  // Go dung bang ma dang chon thi coi nhu chua loc — mo lai o van thay ca danh sach,
+  // thay vi chi thay moi can vua chon.
+  const tuKhoa = tuKhoaCanHo.trim() === form.apartment ? '' : boDau(tuKhoaCanHo.trim());
   const canHoLoc = tuKhoa
     ? danhSachCanHo.filter(a => boDau(`${a.number} ${a.residentName ?? ''}`).includes(tuKhoa))
     : danhSachCanHo;
+  const canHoDangChon = danhSachCanHo.find(a => a.number === form.apartment);
+
+  const chonCanHo = (a: Apartment) => {
+    set('apartment', a.number);
+    setTuKhoaCanHo(a.number);
+    setMoCanHo(false);
+  };
+
+  // Dong panel khi bam ra ngoai. Dung 'mousedown' de chay truoc blur cua o input.
+  useEffect(() => {
+    if (!moCanHo) return;
+    const ngoai = (e: MouseEvent) => {
+      if (oCanHo.current && !oCanHo.current.contains(e.target as Node)) setMoCanHo(false);
+    };
+    document.addEventListener('mousedown', ngoai);
+    return () => document.removeEventListener('mousedown', ngoai);
+  }, [moCanHo]);
 
   const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
   const suaDong = (idx: number, thayDoi: Partial<InvoiceItemInput>) =>
@@ -187,6 +209,13 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
         .filter(d => d.amount > 0);
       if (items.length === 0) {
         setLoi('Hóa đơn phải có ít nhất một khoản phí lớn hơn 0.');
+        setSaving(false);
+        return;
+      }
+      // O can ho la combobox: chi `form.apartment` moi la lua chon that, con chu trong
+      // o tim kiem co the la mot tu khoa go do dang. Chan o day thay vi de backend tra 400.
+      if (!isEdit && !form.apartment) {
+        setLoi('Chưa chọn căn hộ — gõ để tìm rồi chọn một căn trong danh sách.');
         setSaving(false);
         return;
       }
@@ -216,49 +245,70 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
 
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Căn hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-            {canHoLoi ? (
+            {canHoLoi || isEdit ? (
               <input className="form-input" type="text" placeholder="A1-101" value={form.apartment}
                 onChange={e => set('apartment', e.target.value)} required disabled={isEdit}
                 style={isEdit ? { opacity: 0.5 } : undefined} />
             ) : (
-              <>
-                {!isEdit && (
-                  <div style={{ position: 'relative', marginBottom: '0.375rem' }}>
-                    <Search className="w-3.5 h-3.5" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-                    <input className="form-input" type="text" value={tuKhoaCanHo}
-                      onChange={e => setTuKhoaCanHo(e.target.value)}
-                      placeholder="Tìm theo mã căn hoặc tên cư dân…"
-                      style={{ paddingLeft: 30, fontSize: '0.8rem' }} />
+              <div ref={oCanHo} style={{ position: 'relative' }}>
+                <Search className="w-4 h-4" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+                <input className="form-input" type="text" value={tuKhoaCanHo}
+                  placeholder={danhSachCanHo.length ? 'Gõ mã căn hoặc tên cư dân…' : 'Đang tải danh mục…'}
+                  autoComplete="off"
+                  onChange={e => { setTuKhoaCanHo(e.target.value); set('apartment', ''); setMoCanHo(true); setViTriCanHo(0); }}
+                  onFocus={() => setMoCanHo(true)}
+                  onKeyDown={e => {
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      if (!moCanHo) { setMoCanHo(true); return; }
+                      setViTriCanHo(v => {
+                        const n = canHoLoc.length;
+                        return n ? (e.key === 'ArrowDown' ? (v + 1) % n : (v - 1 + n) % n) : 0;
+                      });
+                    } else if (e.key === 'Enter' && moCanHo && canHoLoc[viTriCanHo]) {
+                      e.preventDefault();   // khong de Enter submit ca form khi dang chon
+                      chonCanHo(canHoLoc[viTriCanHo]);
+                    } else if (e.key === 'Escape') {
+                      setMoCanHo(false);
+                    }
+                  }}
+                  style={{ paddingLeft: '2.25rem' }} />
+
+                {moCanHo && !!danhSachCanHo.length && (
+                  <div style={{
+                    position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 20,
+                    background: 'var(--surface-solid)', border: '1px solid var(--surface-border)',
+                    borderRadius: 8, boxShadow: 'var(--shadow-lg)', maxHeight: 240, overflowY: 'auto',
+                  }}>
+                    {canHoLoc.length ? canHoLoc.map((a, idx) => (
+                      <div key={a.id} role="option" aria-selected={a.number === form.apartment}
+                        onMouseDown={e => { e.preventDefault(); chonCanHo(a); }}
+                        onMouseEnter={() => setViTriCanHo(idx)}
+                        style={{
+                          padding: '0.5rem 0.75rem', cursor: 'pointer', fontSize: '0.8rem',
+                          display: 'flex', justifyContent: 'space-between', gap: '0.75rem',
+                          background: idx === viTriCanHo ? 'var(--surface-hover)' : 'transparent',
+                          borderLeft: `3px solid ${a.number === form.apartment ? 'var(--primary-color)' : 'transparent'}`,
+                        }}>
+                        <span style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', flexShrink: 0 }}>{a.number}</span>
+                        <span style={{ color: 'var(--text-muted)', textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+                          {a.residentName ?? 'chưa có cư dân'}
+                        </span>
+                      </div>
+                    )) : (
+                      <div style={{ padding: '0.625rem 0.75rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        Không có căn nào khớp “{tuKhoaCanHo.trim()}”
+                      </div>
+                    )}
                   </div>
                 )}
-                <select className="form-input" value={form.apartment} required disabled={isEdit}
-                  onChange={e => set('apartment', e.target.value)}
-                  style={isEdit ? { opacity: 0.5 } : undefined}>
-                  <option value="">
-                    {!danhSachCanHo.length ? 'Đang tải danh mục…'
-                      : !canHoLoc.length ? `Không có căn nào khớp "${tuKhoaCanHo.trim()}"`
-                      : '— Chọn căn hộ —'}
-                  </option>
-                  {/* Khi sua, ma can ho cua hoa don co the khong con trong danh muc (can hoa da xoa)
-                      — van phai co option tuong ung, neu khong o select se hien trong tron.
-                      Khi TAO, o da chon co the bi tu khoa loc mat: van giu lai de khoi mat lua chon. */}
-                  {form.apartment && !canHoLoc.some(a => a.number === form.apartment) && (
-                    <option value={form.apartment}>
-                      {form.apartment}{danhSachCanHo.some(a => a.number === form.apartment) ? ' (đang chọn)' : ''}
-                    </option>
-                  )}
-                  {canHoLoc.map(a => (
-                    <option key={a.id} value={a.number}>
-                      {a.number}{a.residentName ? ` — ${a.residentName}` : ' — (chưa có cư dân)'}
-                    </option>
-                  ))}
-                </select>
-                {!isEdit && tuKhoa && !!danhSachCanHo.length && (
+
+                {canHoDangChon && !moCanHo && (
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                    {canHoLoc.length}/{danhSachCanHo.length} căn khớp
+                    {canHoDangChon.residentName ?? 'Chưa có cư dân'}
                   </div>
                 )}
-              </>
+              </div>
             )}
           </div>
 
