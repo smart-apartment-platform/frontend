@@ -75,6 +75,14 @@ function idemKeyGhiNhanThuTien(invoiceId: string): string {
   return v;
 }
 
+export interface GenerateResult {
+  daTao: number;
+  boQua: number;
+  daCoHoaDon: number;
+  khongCoPhi: number;
+  khongTonTai: number;
+}
+
 export const invoicesApi = {
   list: async (): Promise<Invoice[]> =>
     tatCaTrang<InvoiceResponse>((page, size) =>
@@ -112,8 +120,17 @@ export const invoicesApi = {
       body: { status: 'CANCELLED' },
     })),
 
-  generate: (period: string): Promise<{ daTao: number; boQua: number }> =>
-    apiFetch(`/billing/invoices/generate?period=${period}`, { method: 'POST' }),
+  /**
+   * Tạo hàng loạt. Gửi THẲNG danh sách mã căn chứ không gửi bộ lọc tòa/tầng: bản đọc
+   * cục bộ `apartment_read` ở billing không có cột `floor`, còn ở đây ta đã có danh mục
+   * căn hộ đầy đủ từ residence. Nhờ vậy khung xem trước và thứ thực sự được tạo luôn là
+   * cùng một danh sách, không thể lệch nhau.
+   */
+  generate: (period: string, dueDate: string, apartmentCodes: string[]): Promise<GenerateResult> =>
+    apiFetch('/billing/invoices/generate', {
+      method: 'POST',
+      body: { period, dueDate, apartmentCodes },
+    }),
 
   /**
    * `PaymentController#record` nay bắt buộc `Idempotency-Key` (thiếu là 400) và trả 201
