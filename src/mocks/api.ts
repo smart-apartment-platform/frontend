@@ -63,30 +63,6 @@ let cameras: Camera[] = [
   { id: 'cam-6', name: 'Cam Sân Chơi Chung', location: 'Khu Nội Khu', status: 'ONLINE', ipAddress: '192.168.1.106', resolution: '1080p', brand: 'Dahua' },
 ];
 
-let households: Household[] = [
-  {
-    id: 'hh-1', apartment: 'A-101', headName: 'Nguyễn Văn A', moveInDate: '2023-01-15', status: 'APPROVED',
-    members: [
-      { id: 'm-1', name: 'Nguyễn Văn A', relation: 'Chủ hộ', dob: '1985-05-12', phone: '0901234567', job: 'Kỹ sư IT' },
-      { id: 'm-2', name: 'Trần Thị B', relation: 'Vợ', dob: '1987-08-22', phone: '0912345678', job: 'Giáo viên' },
-      { id: 'm-3', name: 'Nguyễn Bảo C', relation: 'Con', dob: '2015-03-10', job: 'Học sinh' },
-    ]
-  },
-  {
-    id: 'hh-2', apartment: 'B-201', headName: 'Lê Hoàng D', moveInDate: '2023-03-20', status: 'APPROVED',
-    members: [
-      { id: 'm-4', name: 'Lê Hoàng D', relation: 'Chủ hộ', dob: '1990-11-05', phone: '0987654321', job: 'Kinh doanh tự do' },
-      { id: 'm-5', name: 'Phạm Thị E', relation: 'Vợ', dob: '1992-01-15', phone: '0976543210', job: 'Kế toán' },
-    ]
-  },
-  {
-    id: 'hh-3', apartment: 'C-305', headName: 'Đinh Xuân F', moveInDate: '2023-11-01', status: 'PENDING',
-    members: [
-      { id: 'm-6', name: 'Đinh Xuân F', relation: 'Chủ hộ', dob: '1995-07-30', phone: '0868686868', job: 'Nhân viên văn phòng' }
-    ]
-  }
-];
-
 // Hàm delay để mô phỏng mạng
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
