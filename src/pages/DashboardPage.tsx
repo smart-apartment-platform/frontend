@@ -102,23 +102,32 @@ export default function DashboardPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div>
-        <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Bảng điều khiển</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Tổng quan tình hình chung cư</p>
+      {/* Hai con số này là NGỮ CẢNH, không phải câu chuyện chính — để nguyên hai thẻ
+          to chiếm cả một hàng sau khi donut nuốt hai ô tiền thì hàng đó gần như trống.
+          Dồn lên cạnh tiêu đề: gọn hơn và đúng thứ tự quan trọng. */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+        <div>
+          <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Bảng điều khiển</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Tổng quan tình hình chung cư</p>
+        </div>
+        <div style={{ display: 'flex', gap: '1.5rem' }}>
+          {([['Căn hộ', d.tongCanHo, Building2], ['Cư dân', d.tongCuDan, Users]] as const).map(([nhan, chiSo, Icon]) => (
+            <div key={nhan} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Icon className="w-4 h-4" style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+              <span style={{ fontSize: '1.125rem', fontWeight: 800, color: 'var(--text-primary)' }}>{chiSo.giaTri}</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{nhan}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Ưu tiên thông tin: số liệu THẬT lên trước và to, số liệu giả xuống cuối và
           lùi lại. Trước đây cảnh báo dữ liệu giả chiếm nguyên dải to nhất trang trong
           khi nó chỉ nói về ba ô ở tận dưới cùng. */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '1rem', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '1rem' }}>
         <BieuDoLapDay lapDay={d.lapDay} theoToa={d.theoToa} />
         <BieuDoNo ds={d.topNo} />
         <BieuDoThuPhi daThu={d.daThu.giaTri} chuaThu={d.chuaThu.giaTri} />
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: '1rem' }}>
-        {o('Tổng số căn hộ', d.tongCanHo, 'primary', <Building2 className="w-6 h-6" />)}
-        {o('Tổng số cư dân', d.tongCuDan, 'primary', <Users className="w-6 h-6" />)}
       </div>
 
       {soGia > 0 && (
