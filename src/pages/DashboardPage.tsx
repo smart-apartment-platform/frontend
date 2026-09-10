@@ -3,8 +3,9 @@ import { napSoLieu, type ChiSo, type SoLieuBangDieuKhien } from '../api/dashboar
 import { ApiError } from '../api/client';
 import BieuDoLapDay from '../components/BieuDoLapDay';
 import BieuDoNo from '../components/BieuDoNo';
+import BieuDoThuPhi from '../components/BieuDoThuPhi';
 import {
-  Building2, Users, Wallet, CreditCard, ClipboardList, UserCheck,
+  Building2, Users, ClipboardList, UserCheck,
   ArrowLeftRight, AlertTriangle, FlaskConical, Loader2,
 } from 'lucide-react';
 
@@ -65,7 +66,6 @@ function O({ nhan, giaTri, phu, mau, icon, that }: {
   );
 }
 
-const nghin = (v: number) => `${v.toLocaleString('vi-VN')}k`;
 
 export default function DashboardPage() {
   const [d, setD] = useState<SoLieuBangDieuKhien | null>(null);
@@ -113,13 +113,12 @@ export default function DashboardPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '1rem', alignItems: 'start' }}>
         <BieuDoLapDay lapDay={d.lapDay} theoToa={d.theoToa} />
         <BieuDoNo ds={d.topNo} />
+        <BieuDoThuPhi daThu={d.daThu.giaTri} chuaThu={d.chuaThu.giaTri} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: '1rem' }}>
         {o('Tổng số căn hộ', d.tongCanHo, 'primary', <Building2 className="w-6 h-6" />)}
         {o('Tổng số cư dân', d.tongCuDan, 'primary', <Users className="w-6 h-6" />)}
-        {o('Phí đã thu', d.daThu, 'success', <Wallet className="w-6 h-6" />, nghin)}
-        {o('Phí chưa thu', d.chuaThu, 'warning', <CreditCard className="w-6 h-6" />, nghin)}
       </div>
 
       {soGia > 0 && (

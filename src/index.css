@@ -41,6 +41,12 @@
   --chart-trong: #6366f1;
   --chart-bao-tri: #d97706;
   /* Thang tuan tu MOT sac cho bieu do no: dam = can dang duoc nhan manh, nhat = nen. */
+  /* Donut thu phi. Mot bo dung cho CA HAI che do — da chay validate_palette.js tren
+     nen #0f172a va #ffffff: ALL CHECKS PASS o ca hai. Chon teal thay vi xanh la cho
+     "da thu" vi xanh-la↔ho-phach la cap kinh dien bi nham voi nguoi mu mau do-luc
+     (protan ΔE 7.9, duoi nguong); teal↔ho phach dat 12.5. */
+  --chart-da-thu: #0d9488;
+  --chart-chua-thu: #d97706;
   --chart-no-dam: #e11d48;
   --chart-no-nhat: rgba(225, 29, 72, 0.28);
 }
@@ -49,6 +55,8 @@
   --chart-dang-o: #059669;
   --chart-trong: #4f46e5;
   --chart-bao-tri: #d97706;
+  --chart-da-thu: #0d9488;
+  --chart-chua-thu: #d97706;
   --chart-no-dam: #be123c;
   --chart-no-nhat: rgba(190, 18, 60, 0.22);
 
