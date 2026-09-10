@@ -75,6 +75,11 @@ type Options = {
   body?: unknown;
   /** Bỏ qua header Authorization — dùng cho login/register. */
   anonymous?: boolean;
+  /**
+   * Header bổ sung ngoài Content-Type/Authorization (ví dụ `Idempotency-Key`). Đặt TRƯỚC
+   * hai header kia trong `send()` nên không đè được chúng.
+   */
+  headers?: Record<string, string>;
 };
 
 /**
@@ -82,10 +87,10 @@ type Options = {
  * không cần CORS. Tự gắn bearer token, tự gia hạn đúng một lần khi gặp 401.
  */
 export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> {
-  const { method = 'GET', body, anonymous = false } = opts;
+  const { method = 'GET', body, anonymous = false, headers: extraHeaders } = opts;
 
   const send = () => {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...extraHeaders };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const token = tokens.access();
     if (!anonymous && token) headers.Authorization = `Bearer ${token}`;
