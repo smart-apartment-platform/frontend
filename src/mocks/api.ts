@@ -162,3 +162,27 @@ export const api = {
   },
 };
 
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Số liệu GIẢ cho bảng điều khiển.
+ *
+ * Ba nhóm dưới đây chưa có backend nào đứng sau:
+ *  - "Yêu cầu đang xử lý": chưa có feature nào trong toàn bộ hệ thống.
+ *  - "Khách trong chung cư" và "Ra/vào": access-service hiện chỉ có đúng một file
+ *    (AccessServiceApplication.java) — không controller, không entity, không bảng
+ *    nghiệp vụ nào ngoài `outbox`.
+ *
+ * Giữ ở đây thay vì rải số trong trang, để lúc backend có thật thì chỉ phải xóa
+ * một chỗ. Trang điều khiển đánh dấu rõ những ô này là dữ liệu giả.
+ * ────────────────────────────────────────────────────────────────────────────*/
+export interface SoLieuGia {
+  yeuCauDangXuLy: number;
+  khachTrongChungCu: number;
+  luotVaoHomNay: number;
+  luotRaHomNay: number;
+}
+
+export const soLieuGia = async (): Promise<SoLieuGia> => {
+  await delay(250);
+  return { yeuCauDangXuLy: 7, khachTrongChungCu: 12, luotVaoHomNay: 143, luotRaHomNay: 128 };
+};
