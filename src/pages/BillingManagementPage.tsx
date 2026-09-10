@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { invoicesApi, type Invoice, type InvoiceItemInput } from '../api/invoices';
+import { invoicesApi, type Invoice, type InvoiceItemInput, type GenerateResult } from '../api/invoices';
 import { apartmentsApi, type Apartment } from '../api/apartments';
 import { TEN_LOAI_PHI } from '../api/phiCuaToi';
 import { ApiError } from '../api/client';
@@ -8,7 +8,7 @@ import { useToast } from '../hooks/useToast';
 import {
   Receipt, Search, Plus, Edit, Ban, X, Save, RefreshCw, AlertTriangle,
   CheckCircle2, Wallet, CreditCard, CheckSquare, XSquare, Clock, Smartphone, Banknote,
-  Loader2, Trash2
+  Loader2, Trash2, Layers
 } from 'lucide-react';
 
 /* ─── Config ─── */
@@ -382,6 +382,139 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
 /* ─── Cancel Confirm ─── */
 /** Backend không có endpoint xóa hóa đơn — "hủy" (PATCH status=CANCELLED) là hành động
  *  thay thế duy nhất. */
+/**
+ * Tạo hàng loạt. Bộ lọc tòa/tầng/trạng thái được áp ở ĐÂY chứ không gửi xuống backend:
+ * bản đọc cục bộ `apartment_read` ở billing không có cột `floor`, còn ở đây ta đã có
+ * danh mục căn hộ đầy đủ từ residence. Khung xem trước vì thế chính là danh sách mã căn
+ * được gửi đi — không thể lệch giữa cái nhìn thấy và cái xảy ra.
+ */
+function BulkGenerateModal({ daCo, onClose, onDone }: {
+  daCo: Invoice[];
+  onClose: () => void;
+  onDone: (r: GenerateResult) => void;
+}) {
+  const [canHo, setCanHo] = useState<Apartment[]>([]);
+  const [napLoi, setNapLoi] = useState('');
+  const [month, setMonth] = useState(currentMonth());
+  /**
+   * Hạn mặc định bám theo KỲ chứ không theo hôm nay: chọn kỳ 03/2027 mà hạn vẫn là
+   * ngày 25 tháng này thì hóa đơn sinh ra đã quá hạn ngay lúc tạo, và job quét sẽ
+   * đánh OVERDUE ngay đêm đó. `hanTuSua` để một lần bạn tự chỉnh thì không bị ghi đè.
+   */
+  const hanTheoKy = (mmYyyy: string) => {
+    const m = /^(\d{2})\/(\d{4})$/.exec(mmYyyy.trim());
+    if (!m) return new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0];
+    return `${m[2]}-${m[1]}-25`;
+  };
+  const [dueDate, setDueDate] = useState(() => hanTheoKy(currentMonth()));
+  const [hanTuSua, setHanTuSua] = useState(false);
+  const [toa, setToa] = useState('');
+  const [tang, setTang] = useState('');
+  const [trangThai, setTrangThai] = useState('OCCUPIED');
+  const [dangChay, setDangChay] = useState(false);
+  const [loi, setLoi] = useState('');
+
+  useEffect(() => {
+    let huy = false;
+    apartmentsApi.list()
+      .then(ds => { if (!huy) setCanHo([...ds].sort((a, b) => a.number.localeCompare(b.number))); })
+      .catch(e => { if (!huy) setNapLoi(doiLoi(e)); });
+    return () => { huy = true; };
+  }, []);
+
+  const dsToa = [...new Set(canHo.map(a => a.block))].sort();
+  const dsTang = [...new Set(canHo.map(a => a.floor))].sort((a, b) => a - b);
+  const period = monthToPeriod(month);
+
+  const khop = canHo.filter(a =>
+    (!toa || a.block === toa) && (!tang || String(a.floor) === tang) && (!trangThai || a.status === trangThai));
+  const daCoKy = new Set(daCo.filter(i => i.period === period).map(i => i.apartment));
+  const seTao = khop.filter(a => a.monthlyFee > 0 && !daCoKy.has(a.number));
+  const boQuaDaCo = khop.filter(a => daCoKy.has(a.number));
+  const boQuaKhongPhi = khop.filter(a => a.monthlyFee <= 0 && !daCoKy.has(a.number));
+  const tong = seTao.reduce((s, a) => s + a.monthlyFee * 1000, 0);
+
+  const chay = async () => {
+    setDangChay(true); setLoi('');
+    try {
+      onDone(await invoicesApi.generate(period, dueDate, seTao.map(a => a.number)));
+      onClose();
+    } catch (e) { setLoi(doiLoi(e)); } finally { setDangChay(false); }
+  };
+
+  const oLoc = (nhan: string, gt: string, dat: (v: string) => void, muc: { v: string; t: string }[]) => (
+    <div className="form-group" style={{ marginBottom: 0 }}>
+      <label className="form-label">{nhan}</label>
+      <select className="form-input" value={gt} onChange={e => dat(e.target.value)}>{muc.map(m => <option key={m.v} value={m.v}>{m.t}</option>)}</select>
+    </div>
+  );
+
+  return (
+    <Modal title="Tạo hóa đơn hàng loạt" onClose={onClose} width={640}>
+      <div style={{ display: 'grid', gap: '0.875rem' }}>
+        {napLoi ? <BangLoi loi={napLoi} /> : (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Kỳ (MM/YYYY) <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+                <input className="form-input" value={month} placeholder="10/2026"
+                  onChange={e => { setMonth(e.target.value); if (!hanTuSua) setDueDate(hanTheoKy(e.target.value)); }} />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Hạn thanh toán <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+                <input className="form-input" type="date" value={dueDate}
+                  onChange={e => { setDueDate(e.target.value); setHanTuSua(true); }} />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.875rem' }}>
+              {oLoc('Tòa', toa, setToa, [{ v: '', t: 'Tất cả' }, ...dsToa.map(b => ({ v: b, t: b }))])}
+              {oLoc('Tầng', tang, setTang, [{ v: '', t: 'Tất cả' }, ...dsTang.map(f => ({ v: String(f), t: `Tầng ${f}` }))])}
+              {oLoc('Trạng thái', trangThai, setTrangThai, [
+                { v: 'OCCUPIED', t: 'Đang ở' }, { v: 'VACANT', t: 'Trống' },
+                { v: 'MAINTENANCE', t: 'Bảo trì' }, { v: '', t: 'Tất cả' }])}
+            </div>
+
+            <div style={{ border: '1px solid var(--surface-border)', borderRadius: 8, overflow: 'hidden' }}>
+              <div style={{ padding: '0.5rem 0.75rem', background: 'var(--surface-hover)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                <span>{canHo.length ? `Sẽ tạo ${seTao.length} hóa đơn` : 'Đang tải danh mục…'}</span>
+                {!!seTao.length && <span style={{ color: 'var(--text-secondary)' }}>{tong.toLocaleString('vi-VN')} đ</span>}
+              </div>
+              <div style={{ maxHeight: 200, overflowY: 'auto' }}>
+                {seTao.map(a => (
+                  <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', padding: '0.375rem 0.75rem', fontSize: '0.78rem', borderTop: '1px solid var(--surface-border)' }}>
+                    <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{a.number}</span>
+                    <span style={{ color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, textAlign: 'left', paddingLeft: '0.75rem' }}>{a.residentName ?? 'chưa có cư dân'}</span>
+                    <span style={{ whiteSpace: 'nowrap' }}>{(a.monthlyFee * 1000).toLocaleString('vi-VN')} đ</span>
+                  </div>
+                ))}
+                {canHo.length > 0 && seTao.length === 0 && (
+                  <div style={{ padding: '0.75rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>Không có căn nào để tạo với bộ lọc này.</div>
+                )}
+              </div>
+              {(boQuaDaCo.length > 0 || boQuaKhongPhi.length > 0) && (
+                <div style={{ padding: '0.5rem 0.75rem', borderTop: '1px solid var(--surface-border)', fontSize: '0.73rem', color: 'var(--text-muted)', display: 'grid', gap: '0.2rem' }}>
+                  {boQuaDaCo.length > 0 && <span>Bỏ qua {boQuaDaCo.length} căn đã có hóa đơn kỳ {month}: {boQuaDaCo.map(a => a.number).join(', ')}</span>}
+                  {boQuaKhongPhi.length > 0 && <span>Bỏ qua {boQuaKhongPhi.length} căn chưa đặt phí quản lý: {boQuaKhongPhi.map(a => a.number).join(', ')}</span>}
+                </div>
+              )}
+            </div>
+
+            {loi && <BangLoi loi={loi} />}
+          </>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', marginTop: '1.25rem' }}>
+        <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
+        <button type="button" className="btn btn-primary" onClick={chay} disabled={dangChay || !seTao.length}>
+          {dangChay ? <><Loader2 className="w-4 h-4 spin" /> Đang tạo…</> : <><Save className="w-4 h-4" /> Tạo {seTao.length} hóa đơn</>}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 function CancelModal({ inv, onClose, onConfirm }: { inv: Invoice; onClose: () => void; onConfirm: (i: Invoice) => void }) {
   const [canceling, setCanceling] = useState(false);
   const [loi, setLoi] = useState('');
@@ -426,7 +559,7 @@ export function BillingManagementPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | 'cancel' | null>(null);
+  const [modal, setModal] = useState<'create' | 'edit' | 'cancel' | 'bulk' | null>(null);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const { toast, showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
@@ -474,6 +607,17 @@ export function BillingManagementPage() {
   const handleSave = (i: Invoice) => {
     applyUpdated(i);
     showToast(modal === 'edit' ? 'Đã cập nhật hóa đơn.' : 'Đã tạo hóa đơn mới.');
+  };
+
+  const handleBulkDone = async (r: GenerateResult) => {
+    // Bao ro tung ly do bo qua thay vi mot con so gop — nguoi dung can biet vi sao
+    // chon 20 can ma chi ra 12 hoa don.
+    const bo: string[] = [];
+    if (r.daCoHoaDon) bo.push(`${r.daCoHoaDon} căn đã có hóa đơn kỳ này`);
+    if (r.khongCoPhi) bo.push(`${r.khongCoPhi} căn chưa đặt phí quản lý`);
+    if (r.khongTonTai) bo.push(`${r.khongTonTai} mã căn không có trong danh mục`);
+    showToast(`Đã tạo ${r.daTao} hóa đơn${bo.length ? ` — bỏ qua ${bo.join(', ')}` : ''}.`);
+    await load();
   };
 
   const handleCancelled = (i: Invoice) => {
@@ -542,6 +686,7 @@ export function BillingManagementPage() {
       {modal === 'create' && <InvoiceFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <InvoiceFormModal inv={selected} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'cancel' && selected && <CancelModal inv={selected} onClose={() => setModal(null)} onConfirm={handleCancelled} />}
+      {modal === 'bulk' && <BulkGenerateModal daCo={invoices} onClose={() => setModal(null)} onDone={handleBulkDone} />}
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', flexShrink: 0 }}>
@@ -552,6 +697,9 @@ export function BillingManagementPage() {
         <div style={{ display: 'flex', gap: '0.625rem' }}>
           <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={handleRefresh}>
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới
+          </button>
+          <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={() => setModal('bulk')}>
+            <Layers className="w-4 h-4" /> Tạo hàng loạt
           </button>
           <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} onClick={() => setModal('create')}>
             <Plus className="w-4 h-4" /> Tạo hóa đơn
