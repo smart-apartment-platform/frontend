@@ -14,6 +14,7 @@ import { BillingManagementPage } from './pages/BillingManagementPage';
 import { CameraManagementPage } from './pages/CameraManagementPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 import BillingReturnPage from './pages/BillingReturnPage';
+import DashboardPage from './pages/DashboardPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
 
 /** Trang gốc tùy vai trò: ADMIN vào /accounts, cư dân vào /phi-cua-toi... */
@@ -34,6 +35,7 @@ function App() {
         <Route path="profile" element={<ProfilePage />} />
 
         {/* Các mục nghiệp vụ: chặn thêm theo vai trò, phản chiếu luật của gateway */}
+        <Route path="dashboard" element={<RequireRole><DashboardPage /></RequireRole>} />
         <Route path="accounts" element={<RequireRole><AccountManagementPage /></RequireRole>} />
         <Route path="residents" element={<RequireRole><ResidentManagementPage /></RequireRole>} />
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />

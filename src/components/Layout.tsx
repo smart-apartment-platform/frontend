@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video } from 'lucide-react';
+import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, LayoutDashboard } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -46,6 +46,7 @@ export function Layout() {
   };
 
   const navItems = [
+    { path: '/dashboard', icon: LayoutDashboard, label: 'Bảng điều khiển' },
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
     { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
