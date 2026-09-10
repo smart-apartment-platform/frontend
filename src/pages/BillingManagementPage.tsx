@@ -149,6 +149,7 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
    */
   const [danhSachCanHo, setDanhSachCanHo] = useState<Apartment[]>([]);
   const [canHoLoi, setCanHoLoi] = useState(false);
+  const [tuKhoaCanHo, setTuKhoaCanHo] = useState('');
   useEffect(() => {
     let huy = false;
     apartmentsApi.list()
@@ -156,6 +157,17 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
       .catch(() => { if (!huy) setCanHoLoi(true); });
     return () => { huy = true; };
   }, []);
+
+  /**
+   * Loc theo ca ma can VA ten cu dan: nguoi lap hoa don thuong nho "hoa don cua chi Ha"
+   * chu khong nho "A1-102". Bo dau tieng Viet khi so khop de go "ha" van ra "Phạm Thu Hà".
+   */
+  const boDau = (v: string) =>
+    v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  const tuKhoa = boDau(tuKhoaCanHo.trim());
+  const canHoLoc = tuKhoa
+    ? danhSachCanHo.filter(a => boDau(`${a.number} ${a.residentName ?? ''}`).includes(tuKhoa))
+    : danhSachCanHo;
 
   const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
   const suaDong = (idx: number, thayDoi: Partial<InvoiceItemInput>) =>
@@ -209,21 +221,44 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
                 onChange={e => set('apartment', e.target.value)} required disabled={isEdit}
                 style={isEdit ? { opacity: 0.5 } : undefined} />
             ) : (
-              <select className="form-input" value={form.apartment} required disabled={isEdit}
-                onChange={e => set('apartment', e.target.value)}
-                style={isEdit ? { opacity: 0.5 } : undefined}>
-                <option value="">{danhSachCanHo.length ? '— Chọn căn hộ —' : 'Đang tải danh mục…'}</option>
-                {/* Khi sua, ma can ho cua hoa don co the khong con trong danh muc (can hoa da xoa)
-                    — van phai co option tuong ung, neu khong o select se hien trong tron. */}
-                {isEdit && form.apartment && !danhSachCanHo.some(a => a.number === form.apartment) && (
-                  <option value={form.apartment}>{form.apartment}</option>
+              <>
+                {!isEdit && (
+                  <div style={{ position: 'relative', marginBottom: '0.375rem' }}>
+                    <Search className="w-3.5 h-3.5" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+                    <input className="form-input" type="text" value={tuKhoaCanHo}
+                      onChange={e => setTuKhoaCanHo(e.target.value)}
+                      placeholder="Tìm theo mã căn hoặc tên cư dân…"
+                      style={{ paddingLeft: 30, fontSize: '0.8rem' }} />
+                  </div>
                 )}
-                {danhSachCanHo.map(a => (
-                  <option key={a.id} value={a.number}>
-                    {a.number}{a.residentName ? ` — ${a.residentName}` : ' — (chưa có cư dân)'}
+                <select className="form-input" value={form.apartment} required disabled={isEdit}
+                  onChange={e => set('apartment', e.target.value)}
+                  style={isEdit ? { opacity: 0.5 } : undefined}>
+                  <option value="">
+                    {!danhSachCanHo.length ? 'Đang tải danh mục…'
+                      : !canHoLoc.length ? `Không có căn nào khớp "${tuKhoaCanHo.trim()}"`
+                      : '— Chọn căn hộ —'}
                   </option>
-                ))}
-              </select>
+                  {/* Khi sua, ma can ho cua hoa don co the khong con trong danh muc (can hoa da xoa)
+                      — van phai co option tuong ung, neu khong o select se hien trong tron.
+                      Khi TAO, o da chon co the bi tu khoa loc mat: van giu lai de khoi mat lua chon. */}
+                  {form.apartment && !canHoLoc.some(a => a.number === form.apartment) && (
+                    <option value={form.apartment}>
+                      {form.apartment}{danhSachCanHo.some(a => a.number === form.apartment) ? ' (đang chọn)' : ''}
+                    </option>
+                  )}
+                  {canHoLoc.map(a => (
+                    <option key={a.id} value={a.number}>
+                      {a.number}{a.residentName ? ` — ${a.residentName}` : ' — (chưa có cư dân)'}
+                    </option>
+                  ))}
+                </select>
+                {!isEdit && tuKhoa && !!danhSachCanHo.length && (
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                    {canHoLoc.length}/{danhSachCanHo.length} căn khớp
+                  </div>
+                )}
+              </>
             )}
           </div>
 
