@@ -9,8 +9,8 @@ export default defineConfig({
     // luôn gọi đường dẫn tương đối /api và /ws, nên trình duyệt thấy cùng origin và
     // gateway không cần mở CORS. Đích trùng cổng gateway trong README.
     proxy: {
-      '/api': { target: 'http://localhost:80', changeOrigin: true },
-      '/ws': { target: 'ws://localhost:80', ws: true },
+      '/api': { target: 'http://localhost:8080', changeOrigin: true },
+      '/ws': { target: 'ws://localhost:8080', ws: true },
     },
   },
 })
