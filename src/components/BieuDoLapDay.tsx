@@ -52,7 +52,12 @@ function Thanh({ pb, cao = 22, nhanTrong }: { pb: PhanBo; cao?: number; nhanTron
           const pct = (pb[k] / tong) * 100;
           const dau = i === 0, cuoi = i === ds.length - 1;
           return (
-            <div key={k} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}
+            <div key={k}
+              tabIndex={0} role="img"
+              aria-label={`${TEN[k]}: ${pb[k]} căn, ${Math.round(pct)}%`}
+              onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}
+              /* Bàn phím phải chạm tới được tooltip, không chỉ chuột. */
+              onFocus={() => setHover(k)} onBlur={() => setHover(null)}
               style={{
                 flexGrow: pb[k], flexBasis: 0, background: MAU[k],
                 borderRadius: `${dau ? 4 : 0}px ${cuoi ? 4 : 0}px ${cuoi ? 4 : 0}px ${dau ? 4 : 0}px`,
