@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { napSoLieu, type ChiSo, type SoLieuBangDieuKhien } from '../api/dashboard';
 import { ApiError } from '../api/client';
+import BieuDoLapDay from '../components/BieuDoLapDay';
 import {
   Building2, Users, Wallet, CreditCard, ClipboardList, UserCheck,
   ArrowLeftRight, AlertTriangle, FlaskConical, Loader2,
@@ -114,6 +115,8 @@ export default function DashboardPage() {
           </span>
         </div>
       )}
+
+      <BieuDoLapDay lapDay={d.lapDay} theoToa={d.theoToa} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
         {o('Tổng số căn hộ', d.tongCanHo, 'primary', <Building2 className="w-6 h-6" />)}

@@ -31,9 +31,22 @@
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+
+  /* Bộ màu BIỂU ĐỒ cho tình trạng căn hộ. Tách khỏi --success/--warning vì màu biểu đồ
+     phải được kiểm định riêng cho từng nền: bước màu của chế độ tối KHÔNG phải là bản
+     lật của chế độ sáng. Đã chạy validate_palette.js trên nền thật (#0f172a / #ffffff):
+     qua cả năm phép kiểm ở cặp kề nhau. Cặp yếu nhất là xanh↔hổ phách (protan ΔE 7.9),
+     hai màu này KHÔNG kề nhau trong thứ tự xếp chồng, và chú giải luôn có nhãn chữ. */
+  --chart-dang-o: #059669;
+  --chart-trong: #6366f1;
+  --chart-bao-tri: #d97706;
 }
 
 [data-theme='light'] {
+  --chart-dang-o: #059669;
+  --chart-trong: #4f46e5;
+  --chart-bao-tri: #d97706;
+
   --bg-color: #f8fafc;
   --surface-color: rgba(255, 255, 255, 0.8);
   --surface-solid: #ffffff;
