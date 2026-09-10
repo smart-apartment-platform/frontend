@@ -29,7 +29,16 @@ export interface PhanBoTheoToa extends PhanBo {
   tong: number;
 }
 
+/** Một căn còn nợ, đã gộp mọi hóa đơn chưa thu của căn đó. */
+export interface CanNo {
+  canHo: string;
+  soTien: number;   // nghìn đồng
+  soHoaDon: number;
+}
+
 export interface SoLieuBangDieuKhien {
+  /** Xếp hạng giảm dần theo số tiền còn nợ. Rỗng nghĩa là không ai nợ. */
+  topNo: CanNo[];
   /** Toàn khu, dùng cho thanh tỷ lệ lấp đầy. */
   lapDay: PhanBo;
   /** Từng tòa, sắp theo mã tòa. */
@@ -77,7 +86,15 @@ export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
     return { toa, tong: ds.length, ...dem(ds) };
   });
 
+  const goNo = new Map<string, CanNo>();
+  for (const i of hoaDon.filter(x => conNo(x.status, x.dueDate))) {
+    const cu = goNo.get(i.apartment) ?? { canHo: i.apartment, soTien: 0, soHoaDon: 0 };
+    goNo.set(i.apartment, { ...cu, soTien: cu.soTien + i.total, soHoaDon: cu.soHoaDon + 1 });
+  }
+  const topNo = [...goNo.values()].sort((a, b) => b.soTien - a.soTien);
+
   return {
+    topNo,
     lapDay: dem(canHo),
     theoToa,
     tongCanHo: { giaTri: canHo.length, that: true },

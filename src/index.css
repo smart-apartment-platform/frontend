@@ -40,12 +40,17 @@
   --chart-dang-o: #059669;
   --chart-trong: #6366f1;
   --chart-bao-tri: #d97706;
+  /* Thang tuan tu MOT sac cho bieu do no: dam = can dang duoc nhan manh, nhat = nen. */
+  --chart-no-dam: #e11d48;
+  --chart-no-nhat: rgba(225, 29, 72, 0.28);
 }
 
 [data-theme='light'] {
   --chart-dang-o: #059669;
   --chart-trong: #4f46e5;
   --chart-bao-tri: #d97706;
+  --chart-no-dam: #be123c;
+  --chart-no-nhat: rgba(190, 18, 60, 0.22);
 
   --bg-color: #f8fafc;
   --surface-color: rgba(255, 255, 255, 0.8);
