@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { invoicesApi, type Invoice, type InvoiceItemInput } from '../api/invoices';
+import { apartmentsApi, type Apartment } from '../api/apartments';
 import { TEN_LOAI_PHI } from '../api/phiCuaToi';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
@@ -137,6 +138,25 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
   );
   const [saving, setSaving] = useState(false);
   const [loi, setLoi] = useState('');
+
+  /**
+   * Danh muc can ho de chon thay vi go tay: ma can ho phai khop CHINH XAC ban ghi o
+   * residence (backend tra 400 "can ho khong ton tai"), va dinh dang that la `A1-101`
+   * chu khong phai `A-101` nhu placeholder cu goi y.
+   *
+   * `canHoLoi` giu giao dien dung duoc khi khong nap duoc danh muc: quay ve o go tay
+   * thay vi khoa han viec tao hoa don.
+   */
+  const [danhSachCanHo, setDanhSachCanHo] = useState<Apartment[]>([]);
+  const [canHoLoi, setCanHoLoi] = useState(false);
+  useEffect(() => {
+    let huy = false;
+    apartmentsApi.list()
+      .then(ds => { if (!huy) setDanhSachCanHo([...ds].sort((a, b) => a.number.localeCompare(b.number))); })
+      .catch(() => { if (!huy) setCanHoLoi(true); });
+    return () => { huy = true; };
+  }, []);
+
   const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
   const suaDong = (idx: number, thayDoi: Partial<InvoiceItemInput>) =>
     setDongPhi(ds => ds.map((d, i) => (i === idx ? { ...d, ...thayDoi } : d)));
@@ -182,8 +202,32 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
             Thông tin chung
           </div>
 
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Căn hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+            {canHoLoi ? (
+              <input className="form-input" type="text" placeholder="A1-101" value={form.apartment}
+                onChange={e => set('apartment', e.target.value)} required disabled={isEdit}
+                style={isEdit ? { opacity: 0.5 } : undefined} />
+            ) : (
+              <select className="form-input" value={form.apartment} required disabled={isEdit}
+                onChange={e => set('apartment', e.target.value)}
+                style={isEdit ? { opacity: 0.5 } : undefined}>
+                <option value="">{danhSachCanHo.length ? '— Chọn căn hộ —' : 'Đang tải danh mục…'}</option>
+                {/* Khi sua, ma can ho cua hoa don co the khong con trong danh muc (can hoa da xoa)
+                    — van phai co option tuong ung, neu khong o select se hien trong tron. */}
+                {isEdit && form.apartment && !danhSachCanHo.some(a => a.number === form.apartment) && (
+                  <option value={form.apartment}>{form.apartment}</option>
+                )}
+                {danhSachCanHo.map(a => (
+                  <option key={a.id} value={a.number}>
+                    {a.number}{a.residentName ? ` — ${a.residentName}` : ' — (chưa có cư dân)'}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
           {[
-            { k: 'apartment', l: 'Căn hộ', p: 'A-101', r: true, disabled: isEdit },
             { k: 'month', l: 'Tháng (MM/YYYY)', p: '10/2023', r: true, disabled: isEdit },
             { k: 'dueDate', l: 'Hạn thanh toán', type: 'date', r: true, disabled: !canEditFull },
           ].map(f => (
