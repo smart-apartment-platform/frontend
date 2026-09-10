@@ -1,7 +1,10 @@
-import { apiFetch } from './client';
+import { apiFetch, ApiError } from './client';
 import { tatCaTrang, type Trang } from './trang';
+// Danh mục loại phí dùng CHUNG với màn cư dân: backend chỉ có một bảng `fee_type`
+// (V4__fee_type.sql), nên một bản sao thứ hai ở đây sẽ trôi khỏi bản gốc lúc nào không hay.
+import { TEN_LOAI_PHI } from './phiCuaToi';
 
-interface InvoiceItemResponse { id: string; name: string; amount: number }
+interface InvoiceItemResponse { id: string; name: string; amount: number; feeTypeCode: string }
 interface PaymentResponse { id: string; amount: number; method: string; status: string; paidAt: string | null }
 interface InvoiceResponse {
   id: string; code: string; apartmentCode: string; period: string; status: string;
@@ -24,11 +27,26 @@ export interface Invoice {
   id: string; code: string; apartment: string; period: string; status: string;
   dueDate: string; total: number;                    // nghìn đồng
   note?: string;
-  items: { name: string; amount: number }[];         // nghìn đồng
+  items: { name: string; amount: number; feeTypeCode: string }[];   // nghìn đồng
   paidDate?: string;
 }
 
-export type InvoiceItemInput = { name: string; amount: number }; // nghìn đồng
+/**
+ * Dòng khoản phí khi tạo/sửa. `feeTypeCode` là BẮT BUỘC ở backend (`ItemRequest` đánh
+ * `@NotBlank`, `CreateInvoiceRequest` cascade bằng `@Valid`), và nó phải là một mã còn
+ * `active` trong `billing.fee_type` — thiếu hoặc sai là 400 cho cả lần tạo lẫn lần sửa dòng
+ * mục. Tên khoản suy ra từ chính loại phí (`TEN_LOAI_PHI`) nên hai thứ không thể lệch nhau.
+ */
+export type InvoiceItemInput = { feeTypeCode: string; amount: number }; // nghìn đồng
+
+/** Đổi một dòng của giao diện thành `ItemRequest` của backend. */
+function toItemRequest(i: InvoiceItemInput) {
+  return {
+    name: TEN_LOAI_PHI[i.feeTypeCode] ?? i.feeTypeCode,
+    amount: i.amount * 1000,
+    feeTypeCode: i.feeTypeCode,
+  };
+}
 
 function toInvoice(r: InvoiceResponse): Invoice {
   const ganNhat = r.payments
@@ -38,9 +56,23 @@ function toInvoice(r: InvoiceResponse): Invoice {
     id: r.id, code: r.code, apartment: r.apartmentCode, period: r.period, status: r.status,
     dueDate: r.dueDate, total: Math.round(r.totalAmount / 1000),
     note: r.note ?? undefined,
-    items: r.items.map(i => ({ name: i.name, amount: Math.round(i.amount / 1000) })),
+    items: r.items.map(i => ({ name: i.name, amount: Math.round(i.amount / 1000), feeTypeCode: i.feeTypeCode })),
     paidDate: ganNhat?.paidAt,
   };
+}
+
+/**
+ * Idempotency-Key ổn định theo HÓA ĐƠN cho "ghi nhận đã thu" — sinh mới mỗi lần bấm sẽ
+ * xóa sạch tác dụng chống double-click của khóa này (xem cùng lý do trong `phiCuaToi.ts`).
+ */
+function idemKeyGhiNhanThuTien(invoiceId: string): string {
+  const k = `srp.idem.manual.${invoiceId}`;
+  let v = sessionStorage.getItem(k);
+  if (!v) {
+    v = crypto.randomUUID();
+    sessionStorage.setItem(k, v);
+  }
+  return v;
 }
 
 export const invoicesApi = {
@@ -55,7 +87,7 @@ export const invoicesApi = {
       method: 'POST',
       body: {
         apartmentCode: apartment, period, dueDate,
-        items: items.map(i => ({ name: i.name, amount: i.amount * 1000 })),
+        items: items.map(toItemRequest),
         note: note?.trim() || undefined,
       },
     })),
@@ -68,7 +100,7 @@ export const invoicesApi = {
       body: {
         ...(input.dueDate !== undefined && { dueDate: input.dueDate }),
         ...(input.note !== undefined && { note: input.note.trim() || undefined }),
-        ...(input.items !== undefined && { items: input.items.map(i => ({ name: i.name, amount: i.amount * 1000 })) }),
+        ...(input.items !== undefined && { items: input.items.map(toItemRequest) }),
       },
     })),
 
@@ -83,8 +115,32 @@ export const invoicesApi = {
   generate: (period: string): Promise<{ daTao: number; boQua: number }> =>
     apiFetch(`/billing/invoices/generate?period=${period}`, { method: 'POST' }),
 
-  recordManual: (invoiceId: string, amount: number): Promise<PaymentResponse> =>
-    apiFetch(`/billing/invoices/${invoiceId}/payments`, { method: 'POST', body: { amount: amount * 1000 } }),
+  /**
+   * `PaymentController#record` nay bắt buộc `Idempotency-Key` (thiếu là 400) và trả 201
+   * thay vì 200 — không có gì trong `apiFetch` so khớp mã trạng thái nên chỉ cần thêm
+   * header. Khóa giữ theo hóa đơn ở sessionStorage, tiền tố khác với luồng MoMo của cư dân
+   * (`srp.idem.<id>`) dù cùng invoiceId, để hai thao tác ghi tiền khác nhau không tranh
+   * nhau một khóa.
+   */
+  recordManual: async (invoiceId: string, amount: number): Promise<PaymentResponse> => {
+    const key = idemKeyGhiNhanThuTien(invoiceId);
+    try {
+      const res = await apiFetch<PaymentResponse>(`/billing/invoices/${invoiceId}/payments`, {
+        method: 'POST',
+        body: { amount: amount * 1000 },
+        headers: { 'Idempotency-Key': key },
+      });
+      sessionStorage.removeItem(`srp.idem.manual.${invoiceId}`);
+      return res;
+    } catch (e) {
+      // 409 = yêu cầu trước CÙNG khóa này chưa xong (double-click) — giữ khóa để lần bấm
+      // lại hội tụ về đúng một lần ghi nhận, không phát sinh khóa mới rồi ghi trùng tiền.
+      if (!(e instanceof ApiError) || e.status !== 409) {
+        sessionStorage.removeItem(`srp.idem.manual.${invoiceId}`);
+      }
+      throw e;
+    }
+  },
 
   payMoMo: (invoiceId: string): Promise<{ payUrl: string }> =>
     apiFetch(`/billing/invoices/${invoiceId}/pay/momo`, { method: 'POST' }),

@@ -52,6 +52,7 @@ export function Layout() {
     { path: '/households', icon: Users, label: 'Quản lý hộ gia đình' },
     { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
     { path: '/billing', icon: Receipt, label: 'Phí & Hóa đơn' },
+    { path: '/phi-cua-toi', icon: Receipt, label: 'Phí của tôi' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
   ].filter(item => canSee(item.path, user?.roles ?? []));
 
