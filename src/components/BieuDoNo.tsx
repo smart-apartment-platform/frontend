@@ -3,14 +3,16 @@ import type { CanNo } from '../api/dashboard';
 import { CheckCircle2 } from 'lucide-react';
 
 /**
- * Xếp hạng căn hộ còn nợ — thanh ngang, MỘT sắc màu.
+ * Xếp hạng căn hộ còn nợ — lollipop: đường mảnh kết thúc bằng một chấm.
  *
- * Việc của dữ liệu ở đây là "so sánh độ lớn", không phải "phân biệt các nhóm", nên
- * dùng thang tuần tự một sắc (đậm dần theo số tiền) thay vì bộ màu định danh. Một
- * chuỗi thì không cần chú giải — tiêu đề đã nói đang vẽ gì.
+ * Cùng đọc được thứ hạng như thanh đặc nhưng ít mực hơn hẳn, nên đứng cạnh donut và
+ * biểu đồ cột thì không tranh phần nhìn. Việc của dữ liệu ở đây là "so sánh độ lớn",
+ * nên dùng MỘT sắc thay vì bộ màu định danh — một chuỗi thì tiêu đề đã nói đang vẽ gì,
+ * không cần chú giải.
  *
- * Căn đứng đầu được làm nổi, phần còn lại lùi lại làm nền: khi câu chuyện là "căn này
- * nợ nhiều nhất" thì đó là nhấn mạnh, không phải định danh.
+ * Nhấn mạnh thay vì định danh: căn đứng đầu dùng sắc đậm, còn lại lùi về sắc nhạt.
+ * Khi câu chuyện là "căn này nợ nhiều nhất" thì đó là nhấn mạnh, không phải sáu màu
+ * khác nhau cho sáu căn.
  */
 export default function BieuDoNo({ ds, gioiHan = 6 }: { ds: CanNo[]; gioiHan?: number }) {
   const [hover, setHover] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export default function BieuDoNo({ ds, gioiHan = 6 }: { ds: CanNo[]; gioiHan?: n
         </div>
       </div>
 
-      <ul role="list" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', listStyle: 'none', margin: 0, padding: 0 }}>
+      <ul role="list" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', listStyle: 'none', margin: 0, padding: 0, flex: 1, justifyContent: 'space-around' }}>
         {top.map((c, i) => {
           const pct = (c.soTien / lonNhat) * 100;
           const dauBang = i === 0;
@@ -59,13 +61,18 @@ export default function BieuDoNo({ ds, gioiHan = 6 }: { ds: CanNo[]; gioiHan?: n
                 }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{c.canHo}</span>
 
-                <div style={{ height: 14, display: 'flex' }}>
+                {/* Lollipop: đường 2px + chấm r>=4 theo đặc tả mark. Chấm mang vòng
+                    màu nền để không dính vào nhãn khi hai hàng sát nhau. */}
+                <div style={{ position: 'relative', height: 14, display: 'flex', alignItems: 'center' }}>
                   <div style={{
-                    width: `${pct}%`, minWidth: 3, borderRadius: '2px 4px 4px 2px',
-                    /* Nhấn mạnh: căn đầu bảng dùng sắc chính, còn lại lùi về sắc nhạt —
-                       không phải bảy màu khác nhau cho bảy căn. */
+                    width: `calc(${pct}% - 5px)`, minWidth: 0, height: 2, borderRadius: 1,
                     background: dauBang || dangXem ? 'var(--chart-no-dam)' : 'var(--chart-no-nhat)',
                     transition: 'background .12s',
+                  }} />
+                  <span style={{
+                    width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
+                    background: dauBang || dangXem ? 'var(--chart-no-dam)' : 'var(--chart-no-nhat)',
+                    boxShadow: '0 0 0 2px var(--surface-solid)', transition: 'background .12s',
                   }} />
                 </div>
 
@@ -78,6 +85,13 @@ export default function BieuDoNo({ ds, gioiHan = 6 }: { ds: CanNo[]; gioiHan?: n
           );
         })}
       </ul>
+
+      <div style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.625rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+        <span style={{ color: 'var(--text-secondary)' }}>Tổng nợ {ds.length} căn</span>
+        <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+          {ds.reduce((s2, c) => s2 + c.soTien, 0).toLocaleString('vi-VN')}k
+        </span>
+      </div>
     </div>
   );
 }
