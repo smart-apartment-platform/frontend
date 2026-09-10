@@ -15,7 +15,25 @@ export interface ChiSo {
   that: boolean;
 }
 
+/** Ba tình trạng căn hộ, đúng CHECK constraint của `residence.apartment`. */
+export type TinhTrang = 'OCCUPIED' | 'VACANT' | 'MAINTENANCE';
+
+export interface PhanBo {
+  OCCUPIED: number;
+  VACANT: number;
+  MAINTENANCE: number;
+}
+
+export interface PhanBoTheoToa extends PhanBo {
+  toa: string;
+  tong: number;
+}
+
 export interface SoLieuBangDieuKhien {
+  /** Toàn khu, dùng cho thanh tỷ lệ lấp đầy. */
+  lapDay: PhanBo;
+  /** Từng tòa, sắp theo mã tòa. */
+  theoToa: PhanBoTheoToa[];
   tongCanHo: ChiSo;
   tongCuDan: ChiSo;
   daThu: ChiSo;              // nghìn đồng
@@ -48,7 +66,20 @@ export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
   const daThu = hoaDon.filter(i => i.status === 'PAID').reduce((s, i) => s + i.total, 0);
   const chuaThu = hoaDon.filter(i => conNo(i.status, i.dueDate)).reduce((s, i) => s + i.total, 0);
 
+  const dem = (ds: { status: string }[]): PhanBo => ({
+    OCCUPIED: ds.filter(a => a.status === 'OCCUPIED').length,
+    VACANT: ds.filter(a => a.status === 'VACANT').length,
+    MAINTENANCE: ds.filter(a => a.status === 'MAINTENANCE').length,
+  });
+
+  const theoToa = [...new Set(canHo.map(a => a.block))].sort().map(toa => {
+    const ds = canHo.filter(a => a.block === toa);
+    return { toa, tong: ds.length, ...dem(ds) };
+  });
+
   return {
+    lapDay: dem(canHo),
+    theoToa,
     tongCanHo: { giaTri: canHo.length, that: true },
     tongCuDan: { giaTri: cuDan.length, that: true },
     daThu: { giaTri: daThu, that: true },
