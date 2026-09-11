@@ -55,6 +55,10 @@ export function Layout() {
     { path: '/billing', icon: Receipt, label: 'Phí & Hóa đơn' },
     { path: '/phi-cua-toi', icon: Receipt, label: 'Phí của tôi' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
+    // Đứng cuối vì đây là mục CÁ NHÂN, không phải nghiệp vụ quản lý. Với RESIDENT thì
+    // menu trái chỉ còn "Phí của tôi" nên để hồ sơ ở đây cho đỡ trống; `canSee` trả true
+    // cho mọi vai trò vì ROUTE_ROLES['/profile'] rỗng.
+    { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
   ].filter(item => canSee(item.path, user?.roles ?? []));
 
   // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
