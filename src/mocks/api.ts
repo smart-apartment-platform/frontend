@@ -24,26 +24,6 @@ export interface Camera {
   brand: string;     // "Hikvision", "Dahua"
 }
 
-export interface HouseholdMember {
-  id: string;
-  name: string;
-  relation: string; // "Chủ hộ", "Vợ", "Con", "Bố/Mẹ"
-  dob: string;
-  phone?: string;
-  job?: string;
-}
-
-export interface Household {
-  id: string;
-  apartment: string;
-  headName: string;
-  moveInDate: string;
-  status: 'APPROVED' | 'PENDING' | 'MOVED_OUT';
-  members: HouseholdMember[];
-}
-
-
-
 
 
 let vehicles: Vehicle[] = [
@@ -62,30 +42,6 @@ let cameras: Camera[] = [
   { id: 'cam-4', name: 'Cam Hầm Gửi Xe B1', location: 'Hầm B1', status: 'ONLINE', ipAddress: '192.168.1.104', resolution: '4K', brand: 'KBVision' },
   { id: 'cam-5', name: 'Cam Thang Máy 1', location: 'Thang Máy Tòa A', status: 'MAINTENANCE', ipAddress: '192.168.1.105', resolution: '1080p', brand: 'Hikvision' },
   { id: 'cam-6', name: 'Cam Sân Chơi Chung', location: 'Khu Nội Khu', status: 'ONLINE', ipAddress: '192.168.1.106', resolution: '1080p', brand: 'Dahua' },
-];
-
-let households: Household[] = [
-  {
-    id: 'hh-1', apartment: 'A-101', headName: 'Nguyễn Văn A', moveInDate: '2023-01-15', status: 'APPROVED',
-    members: [
-      { id: 'm-1', name: 'Nguyễn Văn A', relation: 'Chủ hộ', dob: '1985-05-12', phone: '0901234567', job: 'Kỹ sư IT' },
-      { id: 'm-2', name: 'Trần Thị B', relation: 'Vợ', dob: '1987-08-22', phone: '0912345678', job: 'Giáo viên' },
-      { id: 'm-3', name: 'Nguyễn Bảo C', relation: 'Con', dob: '2015-03-10', job: 'Học sinh' },
-    ]
-  },
-  {
-    id: 'hh-2', apartment: 'B-201', headName: 'Lê Hoàng D', moveInDate: '2023-03-20', status: 'APPROVED',
-    members: [
-      { id: 'm-4', name: 'Lê Hoàng D', relation: 'Chủ hộ', dob: '1990-11-05', phone: '0987654321', job: 'Kinh doanh tự do' },
-      { id: 'm-5', name: 'Phạm Thị E', relation: 'Vợ', dob: '1992-01-15', phone: '0976543210', job: 'Kế toán' },
-    ]
-  },
-  {
-    id: 'hh-3', apartment: 'C-305', headName: 'Đinh Xuân F', moveInDate: '2023-11-01', status: 'PENDING',
-    members: [
-      { id: 'm-6', name: 'Đinh Xuân F', relation: 'Chủ hộ', dob: '1995-07-30', phone: '0868686868', job: 'Nhân viên văn phòng' }
-    ]
-  }
 ];
 
 // Hàm delay để mô phỏng mạng
@@ -136,29 +92,6 @@ export const api = {
   deleteCamera: async (id: string): Promise<void> => {
     await delay(400);
     cameras = cameras.filter(x => x.id !== id);
-  },
-
-  // --- Household API ---
-  getHouseholds: async (): Promise<Household[]> => {
-    await delay(500);
-    return [...households];
-  },
-  createHousehold: async (data: Omit<Household, 'id'>): Promise<Household> => {
-    await delay(600);
-    const hh: Household = { ...data, id: `hh-${Date.now()}` };
-    households = [hh, ...households];
-    return hh;
-  },
-  updateHousehold: async (id: string, data: Partial<Omit<Household, 'id'>>): Promise<Household> => {
-    await delay(500);
-    const i = households.findIndex(x => x.id === id);
-    if (i === -1) throw new Error('Not found');
-    households[i] = { ...households[i], ...data };
-    return { ...households[i] };
-  },
-  deleteHousehold: async (id: string): Promise<void> => {
-    await delay(400);
-    households = households.filter(x => x.id !== id);
   },
 };
 
