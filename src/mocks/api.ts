@@ -1,7 +1,3 @@
-
-
-
-
 export interface Vehicle {
   id: string;
   licensePlate: string; // "29A-123.45"
