@@ -148,7 +148,10 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
                 <UserPlus className="w-4 h-4" /> Thêm người
               </button>
             </div>
-            
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '-0.5rem', marginBottom: '1rem' }}>
+              Đây là khai báo nhân khẩu của hộ, không phải danh bạ cư dân — tình trạng "Có người ở" của căn hộ được tính từ danh bạ cư dân (mục Quản lý cư dân), không lấy từ danh sách này.
+            </p>
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {members.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '2rem', border: '1px dashed var(--surface-border)', borderRadius: 'var(--radius-md)', color: 'var(--text-muted)' }}>
