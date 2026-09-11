@@ -613,10 +613,10 @@ export function BillingManagementPage() {
     // Bao ro tung ly do bo qua thay vi mot con so gop — nguoi dung can biet vi sao
     // chon 20 can ma chi ra 12 hoa don.
     const bo: string[] = [];
-    if (r.daCoHoaDon) bo.push(`${r.daCoHoaDon} căn đã có hóa đơn kỳ này`);
-    if (r.khongCoPhi) bo.push(`${r.khongCoPhi} căn chưa đặt phí quản lý`);
-    if (r.khongTonTai) bo.push(`${r.khongTonTai} mã căn không có trong danh mục`);
-    showToast(`Đã tạo ${r.daTao} hóa đơn${bo.length ? ` — bỏ qua ${bo.join(', ')}` : ''}.`);
+    if (r.alreadyInvoiced) bo.push(`${r.alreadyInvoiced} căn đã có hóa đơn kỳ này`);
+    if (r.noFee) bo.push(`${r.noFee} căn chưa đặt phí quản lý`);
+    if (r.notFound) bo.push(`${r.notFound} mã căn không có trong danh mục`);
+    showToast(`Đã tạo ${r.created} hóa đơn${bo.length ? ` — bỏ qua ${bo.join(', ')}` : ''}.`);
     await load();
   };
 

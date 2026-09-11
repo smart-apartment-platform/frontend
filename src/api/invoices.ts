@@ -1,5 +1,5 @@
 import { apiFetch, ApiError } from './client';
-import { tatCaTrang, type Trang } from './trang';
+import { tatCaTrang, type PageResponse } from './pageResponse';
 // Danh mục loại phí dùng CHUNG với màn cư dân: backend chỉ có một bảng `fee_type`
 // (V4__fee_type.sql), nên một bản sao thứ hai ở đây sẽ trôi khỏi bản gốc lúc nào không hay.
 import { TEN_LOAI_PHI } from './phiCuaToi';
@@ -76,17 +76,17 @@ function idemKeyGhiNhanThuTien(invoiceId: string): string {
 }
 
 export interface GenerateResult {
-  daTao: number;
-  boQua: number;
-  daCoHoaDon: number;
-  khongCoPhi: number;
-  khongTonTai: number;
+  created: number;
+  skipped: number;
+  alreadyInvoiced: number;
+  noFee: number;
+  notFound: number;
 }
 
 export const invoicesApi = {
   list: async (): Promise<Invoice[]> =>
     tatCaTrang<InvoiceResponse>((page, size) =>
-      apiFetch<Trang<InvoiceResponse>>(`/billing/invoices?page=${page}&size=${size}`),
+      apiFetch<PageResponse<InvoiceResponse>>(`/billing/invoices?page=${page}&size=${size}`),
     ).then(ds => ds.map(toInvoice)),
 
   create: async (apartment: string, period: string, dueDate: string,

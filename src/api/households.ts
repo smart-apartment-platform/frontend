@@ -1,5 +1,5 @@
 import { apiFetch } from './client';
-import { tatCaTrang, type Trang } from './trang';
+import { tatCaTrang, type PageResponse } from './pageResponse';
 
 /**
  * Nhãn tiếng Việt của mã quan hệ — MỘT chỗ duy nhất.
@@ -106,7 +106,7 @@ function toPayload(input: Partial<HouseholdInput>) {
 export const householdsApi = {
   list: async (): Promise<Household[]> =>
     tatCaTrang<HouseholdApiResponse>((page, size) =>
-      apiFetch<Trang<HouseholdApiResponse>>(`/residence/households?page=${page}&size=${size}`),
+      apiFetch<PageResponse<HouseholdApiResponse>>(`/residence/households?page=${page}&size=${size}`),
     ).then(ds => ds.map(toHousehold)),
 
   create: async (input: HouseholdInput): Promise<Household> =>
