@@ -1,5 +1,13 @@
 import { apiFetch } from './client';
 import { tatCaTrang, type Trang } from './trang';
+import { tokens } from './tokens';
+import { ApiError } from './client';
+
+export type VerificationStatus =
+  | 'NOT_VERIFIED'
+  | 'PENDING_VERIFICATION'
+  | 'VERIFIED'
+  | 'VERIFICATION_FAILED';
 
 /** Nguyên văn `ResidentResponse` của residence-service. */
 interface ResidentResponse {
@@ -14,7 +22,18 @@ interface ResidentResponse {
   status: 'ACTIVE' | 'MOVED_OUT';
   joinDate: string;
   avatarUrl: string | null;
+  userId: string | null;
+  verificationStatus: VerificationStatus;
+  dateOfBirth: string | null;   // YYYY-MM-DD
+  nationality: string | null;
+  address: string | null;
+  issueDate: string | null;     // YYYY-MM-DD
+  expiryDate: string | null;    // YYYY-MM-DD
+  verifiedAt: string | null;    // ISO-8601
 }
+
+/** Hồ sơ cư dân trả về từ residence-service (GET /residents/me). (Same as ResidentResponse but exported) */
+export type ResidentProfile = ResidentResponse;
 
 /**
  * Dạng cư dân màn hình danh bạ đang dùng.
@@ -35,6 +54,14 @@ export interface Resident {
   status: 'ACTIVE' | 'MOVED_OUT';
   joinDate: string;
   avatar: string;
+  userId: string | null;
+  verificationStatus: VerificationStatus;
+  dateOfBirth: string | null;
+  nationality: string | null;
+  address: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  verifiedAt: string | null;
 }
 
 function toResident(r: ResidentResponse): Resident {
@@ -50,10 +77,18 @@ function toResident(r: ResidentResponse): Resident {
     status: r.status,
     joinDate: r.joinDate,
     avatar: r.avatarUrl ?? '',
+    userId: r.userId,
+    verificationStatus: r.verificationStatus,
+    dateOfBirth: r.dateOfBirth,
+    nationality: r.nationality,
+    address: r.address,
+    issueDate: r.issueDate,
+    expiryDate: r.expiryDate,
+    verifiedAt: r.verifiedAt,
   };
 }
 
-export type ResidentInput = Omit<Resident, 'id'>;
+export type ResidentInput = Omit<Resident, 'id' | 'userId' | 'verificationStatus' | 'dateOfBirth' | 'nationality' | 'address' | 'issueDate' | 'expiryDate' | 'verifiedAt'>;
 
 /** Chuỗi rỗng bỏ hẳn khỏi payload: backend đánh @Email/@Pattern, gửi "" sẽ trượt validate. */
 function toPayload(input: Partial<ResidentInput>) {
@@ -71,10 +106,34 @@ function toPayload(input: Partial<ResidentInput>) {
   };
 }
 
+/** Kết quả OCR từ FPT.AI, trả về để cư dân kiểm tra trước khi xác nhận. */
+export interface CccdOcrResult {
+  citizenId: string | null;
+  fullName: string | null;
+  dateOfBirth: string | null;   // YYYY-MM-DD
+  gender: string | null;
+  nationality: string | null;
+  address: string | null;
+  issueDate: string | null;     // YYYY-MM-DD
+  expiryDate: string | null;    // YYYY-MM-DD
+}
+
+/** Dữ liệu gửi lên khi cư dân xác nhận thông tin CCCD. */
+export interface ConfirmCccdRequest {
+  citizenId: string;
+  fullName: string;
+  dateOfBirth: string | null;
+  gender: string | null;
+  nationality: string | null;
+  address: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+}
+
 export const residentsApi = {
   list: async (): Promise<Resident[]> =>
     tatCaTrang<ResidentResponse>((page, size) =>
-      apiFetch<Trang<ResidentResponse>>(`/residence/residents?page=${page}&size=${size}`),
+      apiFetch<Trang<ResidentResponse>>(`/residence/residents?page=${page}&size=${size}`)
     ).then(ds => ds.map(toResident)),
 
   create: async (input: ResidentInput): Promise<Resident> =>
@@ -83,7 +142,7 @@ export const residentsApi = {
         method: 'POST',
         // CCCD chỉ gửi lúc tạo — backend không cho đổi, vì đổi CCCD nghĩa là một người khác.
         body: { ...toPayload(input), idCard: input.idCard },
-      }),
+      })
     ),
 
   update: async (id: string, input: Partial<ResidentInput>): Promise<Resident> =>
@@ -91,9 +150,55 @@ export const residentsApi = {
       await apiFetch<ResidentResponse>(`/residence/residents/${id}`, {
         method: 'PATCH',
         body: toPayload(input),
-      }),
+      })
     ),
 
   remove: (id: string): Promise<void> =>
     apiFetch<void>(`/residence/residents/${id}`, { method: 'DELETE' }),
+
+  /**
+   * Cư dân xem hồ sơ của mình.
+   * Gọi: GET /api/v1/residence/residents/me
+   */
+  getMe: (): Promise<ResidentProfile> =>
+    apiFetch<ResidentProfile>('/residence/residents/me'),
+
+  /**
+   * Bước 1 xác thực CCCD: upload ảnh để OCR.
+   * Backend gọi FPT.AI và trả về kết quả để cư dân kiểm tra.
+   * CHƯA lưu chính thức vào hồ sơ.
+   * Gọi: POST /api/v1/residence/residents/me/verify-cccd (multipart/form-data)
+   */
+  verifyCccd: async (image: File): Promise<CccdOcrResult> => {
+    const formData = new FormData();
+    formData.append('image', image);
+
+    const headers: Record<string, string> = {};
+    const token = tokens.access();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch('/api/v1/residence/residents/me/verify-cccd', {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, data.detail || 'OCR CCCD thất bại');
+    }
+
+    return res.json() as Promise<CccdOcrResult>;
+  },
+
+  /**
+   * Bước 2 xác thực CCCD: cư dân xác nhận thông tin sau khi kiểm tra.
+   * Backend lưu chính thức và chuyển verificationStatus = VERIFIED.
+   * Gọi: POST /api/v1/residence/residents/me/confirm-cccd
+   */
+  confirmCccd: (req: ConfirmCccdRequest): Promise<ResidentProfile> =>
+    apiFetch<ResidentProfile>('/residence/residents/me/confirm-cccd', {
+      method: 'POST',
+      body: req,
+    }),
 };
