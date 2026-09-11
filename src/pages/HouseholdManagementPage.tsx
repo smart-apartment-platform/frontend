@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Household, type HouseholdMember } from '../mocks/api';
+import { householdsApi, QUAN_HE, type Household, type HouseholdMember, type MaQuanHe } from '../api/households';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Users, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
@@ -41,25 +42,49 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
   );
 }
 
+/** Lấy câu giải thích của backend (RFC 7807), kèm chi tiết từng trường nếu có. */
+function doiLoi(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'Không kết nối được máy chủ.';
+  const theoTruong = (err as ApiError & { errors?: Record<string, string> }).errors;
+  if (theoTruong) return Object.entries(theoTruong).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  return err.detail;
+}
+
+function BangLoi({ loi }: { loi: string }) {
+  if (!loi) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.8rem' }}>
+      <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{loi}</span>
+    </div>
+  );
+}
+
 /* ─── Form Modal ─── */
 function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: () => void; onSave: (h: Household) => void }) {
   const isEdit = !!hh;
   const [form, setForm] = useState({
     apartment: hh?.apartment ?? '',
-    headName: hh?.headName ?? '',
     moveInDate: hh?.moveInDate ?? new Date().toISOString().split('T')[0],
     status: hh?.status ?? 'PENDING' as Household['status'],
   });
-  
+
   const [members, setMembers] = useState<HouseholdMember[]>(hh?.members ?? []);
   const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const updateMember = (id: string, field: keyof HouseholdMember, val: string) => {
     setMembers(m => m.map(x => x.id === id ? { ...x, [field]: val } : x));
   };
   const addMember = () => {
-    setMembers([...members, { id: `m-new-${Date.now()}`, name: '', relation: 'Con', dob: '', phone: '', job: '' }]);
+    // Hộ đang rỗng thì người đầu tiên thêm vào mặc nhiên là chủ hộ — luôn phải có
+    // đúng một chủ hộ nên không thể để trống.
+    const laDauTien = members.length === 0;
+    setMembers([...members, {
+      id: `m-new-${Date.now()}`, name: '', isHead: laDauTien,
+      relation: laDauTien ? null : 'CHILD', dob: '', phone: '', job: '',
+    }]);
   };
   const removeMember = (id: string) => {
     setMembers(m => m.filter(x => x.id !== id));
@@ -68,11 +93,14 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setLoi('');
     try {
-      const data: any = { ...form, members };
-      const result = isEdit ? await api.updateHousehold(hh!.id, data) : await api.createHousehold(data);
+      const data = { ...form, members };
+      const result = isEdit ? await householdsApi.update(hh!.id, data) : await householdsApi.create(data);
       onSave(result);
       onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));
     } finally { setSaving(false); }
   };
 
@@ -90,8 +118,12 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
                 <input className="form-input" type="text" placeholder="VD: A-101" value={form.apartment} onChange={e => set('apartment', e.target.value)} required />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Chủ hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-                <input className="form-input" type="text" placeholder="Tên chủ hộ" value={form.headName} onChange={e => set('headName', e.target.value)} required />
+                <label className="form-label">Chủ hộ</label>
+                {/* Chỉ đọc: chủ hộ do đánh dấu ở danh sách thành viên bên dưới quyết định,
+                    không gõ tay — backend suy ra tên chủ hộ từ đó và bỏ qua nếu gửi lên. */}
+                <div className="form-input" style={{ display: 'flex', alignItems: 'center', color: members.some(m => m.isHead) ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                  {members.find(m => m.isHead)?.name || 'Chưa đánh dấu chủ hộ'}
+                </div>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Ngày chuyển vào</label>
@@ -127,6 +159,13 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
                   <div style={{ position: 'absolute', top: '-8px', left: '1rem', background: 'var(--surface-solid)', padding: '0 0.5rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--primary-color)' }}>
                     Thành viên {idx + 1}
                   </div>
+                  <label style={{ position: 'absolute', top: '0.5rem', right: '2.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
+                    <input type="radio" name="chu-ho" checked={m.isHead}
+                           onChange={() => setMembers(ds => ds.map(x =>
+                             x.id === m.id ? { ...x, isHead: true, relation: null }
+                                           : { ...x, isHead: false, relation: x.relation ?? 'OTHER' }))} />
+                    Chủ hộ
+                  </label>
                   <button type="button" className="btn-icon" style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', color: 'var(--danger-color)' }} onClick={() => removeMember(m.id)}>
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -137,13 +176,11 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label">Quan hệ</label>
-                      <select className="form-input" value={m.relation} onChange={e => updateMember(m.id, 'relation', e.target.value)}>
-                        <option value="Chủ hộ">Chủ hộ</option>
-                        <option value="Vợ">Vợ</option>
-                        <option value="Chồng">Chồng</option>
-                        <option value="Con">Con</option>
-                        <option value="Bố/Mẹ">Bố/Mẹ</option>
-                        <option value="Khác">Khác</option>
+                      <select className="form-input" value={m.relation ?? ''} disabled={m.isHead}
+                              onChange={e => updateMember(m.id, 'relation', e.target.value as MaQuanHe)}>
+                        {Object.entries(QUAN_HE).map(([ma, nhan]) => (
+                          <option key={ma} value={ma}>{nhan}</option>
+                        ))}
                       </select>
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
@@ -164,6 +201,8 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
             </div>
           </div>
         </div>
+        {loi && <div style={{ padding: '0 1.5rem 1rem' }}><BangLoi loi={loi} /></div>}
+
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', background: 'var(--surface-color)' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -178,7 +217,18 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
 /* ─── Delete Confirm ─── */
 function DeleteModal({ hh, onClose, onConfirm }: { hh: Household; onClose: () => void; onConfirm: () => void }) {
   const [deleting, setDeleting] = useState(false);
-  const handle = async () => { setDeleting(true); await api.deleteHousehold(hh.id); onConfirm(); onClose(); };
+  const [loi, setLoi] = useState('');
+  const handle = async () => {
+    setDeleting(true);
+    setLoi('');
+    try {
+      await householdsApi.remove(hh.id);
+      onConfirm();
+      onClose();
+    } catch (err) {
+      setLoi(doiLoi(err));
+    } finally { setDeleting(false); }
+  };
   return (
     <Modal title="Xác nhận xóa hộ gia đình" onClose={onClose} width={420}>
       <div style={{ padding: '1.5rem' }}>
@@ -191,6 +241,7 @@ function DeleteModal({ hh, onClose, onConfirm }: { hh: Household; onClose: () =>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Dữ liệu của toàn bộ thành viên sẽ bị xóa.</p>
           </div>
         </div>
+        {loi && <div style={{ marginBottom: '1.25rem' }}><BangLoi loi={loi} /></div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
           <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
@@ -212,12 +263,18 @@ export function HouseholdManagementPage() {
   const [selected, setSelected] = useState<Household | null>(null);
   const { toast, showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
+  const [loiTrang, setLoiTrang] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
-    const data = await api.getHouseholds();
-    setHouseholds(data);
-    setLoading(false);
+    setLoiTrang('');
+    try {
+      setHouseholds(await householdsApi.list());
+    } catch (err) {
+      setLoiTrang(doiLoi(err));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -247,6 +304,14 @@ export function HouseholdManagementPage() {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minHeight: 'calc(100vh - 4rem)' }}>
+      {loiTrang && (
+        <div className="fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem' }}>
+          <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>{loiTrang}</span>
+          <button className="btn-icon" onClick={() => setLoiTrang('')} aria-label="Đóng"><X className="w-4 h-4" /></button>
+        </div>
+      )}
+
       {toast && (
         <div className="fade-in" style={{ position: 'fixed', bottom: '2rem', right: '2rem', background: 'var(--surface-solid)', border: '1px solid var(--success-color)', color: 'var(--success-color)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
           <CheckCircle2 className="w-4 h-4" /> {toast}
@@ -386,7 +451,7 @@ export function HouseholdManagementPage() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: '0.875rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', gap: '0.5rem' }}>
-                            <span>{m.relation}</span>
+                            <span>{m.isHead ? 'Chủ hộ' : QUAN_HE[m.relation!]}</span>
                             {m.phone && <span style={{ display: 'flex', alignItems: 'center', gap: '0.1rem' }}>• <Phone className="w-2.5 h-2.5" /> {m.phone}</span>}
                           </div>
                         </div>
