@@ -115,3 +115,48 @@ export const soLieuGia = async (): Promise<SoLieuGia> => {
   await delay(250);
   return { yeuCauDangXuLy: 7, khachTrongChungCu: 12, luotVaoHomNay: 143, luotRaHomNay: 128 };
 };
+
+// --- Bảng điều khiển của CƯ DÂN ----------------------------------------------
+// Hai mục dưới đây chưa có backend nào: chưa có dịch vụ thông báo, và tính năng
+// tiếp nhận yêu cầu cũng chưa tồn tại (access-service vẫn rỗng). Giữ ở đây để màn
+// hình có hình hài, nhưng mọi chỗ dùng đều phải đánh dấu là dữ liệu giả.
+
+export type LoaiThongBao = 'BAO_TRI' | 'PHI' | 'CHUNG';
+
+export interface ThongBaoGia {
+  id: string;
+  tieuDe: string;
+  noiDung: string;
+  loai: LoaiThongBao;
+  ngay: string;      // ISO
+  daDoc: boolean;
+}
+
+export type TrangThaiYeuCau = 'CHO_DUYET' | 'DANG_XU_LY';
+
+export interface YeuCauGia {
+  id: string;
+  tieuDe: string;
+  trangThai: TrangThaiYeuCau;
+  ngayGui: string;   // ISO
+}
+
+export const thongBaoGia = async (): Promise<ThongBaoGia[]> => {
+  await delay(200);
+  return [
+    { id: 'tb-1', tieuDe: 'Bảo trì thang máy tòa A1', loai: 'BAO_TRI', ngay: '2026-09-11T08:00:00Z', daDoc: false,
+      noiDung: 'Thang máy số 2 tạm ngừng từ 9h đến 15h ngày 13/09 để bảo dưỡng định kỳ.' },
+    { id: 'tb-2', tieuDe: 'Nhắc nộp phí quản lý tháng 09', loai: 'PHI', ngay: '2026-09-09T02:30:00Z', daDoc: false,
+      noiDung: 'Hạn nộp phí quản lý kỳ 2026-09 là ngày 20/09. Sau hạn sẽ tính phí chậm nộp.' },
+    { id: 'tb-3', tieuDe: 'Tạm ngừng cấp nước khu B2', loai: 'CHUNG', ngay: '2026-09-06T11:15:00Z', daDoc: true,
+      noiDung: 'Súc rửa bể ngầm ngày 08/09, nước được cấp lại trước 18h cùng ngày.' },
+  ];
+};
+
+export const yeuCauGia = async (): Promise<YeuCauGia[]> => {
+  await delay(200);
+  return [
+    { id: 'yc-1', tieuDe: 'Sửa vòi nước bồn rửa bếp', trangThai: 'DANG_XU_LY', ngayGui: '2026-09-10T03:20:00Z' },
+    { id: 'yc-2', tieuDe: 'Đăng ký thẻ xe máy cho người thân', trangThai: 'CHO_DUYET', ngayGui: '2026-09-08T07:45:00Z' },
+  ];
+};

@@ -15,6 +15,7 @@ import { CameraManagementPage } from './pages/CameraManagementPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import DashboardPage from './pages/DashboardPage';
+import ResidentDashboardPage from './pages/ResidentDashboardPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
 
 /** Trang gốc tùy vai trò: ADMIN vào /accounts, cư dân vào /phi-cua-toi... */
@@ -41,6 +42,7 @@ function App() {
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
+        <Route path="tong-quan" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
         <Route path="phi-cua-toi" element={<RequireRole><ResidentBillingPage /></RequireRole>} />
         {/* Ngoài RequireRole: chỉ cần đăng nhập là xác nhận được giao dịch MoMo. */}
         <Route path="billing/return" element={<BillingReturnPage />} />
