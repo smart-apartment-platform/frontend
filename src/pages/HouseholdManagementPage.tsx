@@ -178,6 +178,9 @@ function HouseholdFormModal({ hh, onClose, onSave }: { hh?: Household; onClose: 
                       <label className="form-label">Quan hệ</label>
                       <select className="form-input" value={m.relation ?? ''} disabled={m.isHead}
                               onChange={e => updateMember(m.id, 'relation', e.target.value as MaQuanHe)}>
+                        {/* Chủ hộ không có quan hệ với chính mình (relation = null); thêm option
+                            rỗng làm chỗ giữ để trình duyệt không tự chọn nhầm option đầu tiên. */}
+                        {m.isHead && <option value="">— không áp dụng —</option>}
                         {Object.entries(QUAN_HE).map(([ma, nhan]) => (
                           <option key={ma} value={ma}>{nhan}</option>
                         ))}
