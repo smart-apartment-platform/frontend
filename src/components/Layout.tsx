@@ -47,6 +47,10 @@ export function Layout() {
 
   const navItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Bảng điều khiển' },
+    // Bảng riêng của cư dân, KHÔNG dùng chung với /dashboard: hai vai nhìn hai thứ
+    // khác hẳn nhau (cả tòa nhà so với một căn hộ), giống cách /billing tách khỏi
+    // /phi-cua-toi. `canSee` lo phần chỉ RESIDENT mới thấy.
+    { path: '/tong-quan', icon: LayoutDashboard, label: 'Tổng quan' },
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
     { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
