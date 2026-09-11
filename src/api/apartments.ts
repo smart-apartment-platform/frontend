@@ -1,5 +1,5 @@
 import { apiFetch } from './client';
-import { tatCaTrang, type Trang } from './trang';
+import { tatCaTrang, type PageResponse } from './pageResponse';
 
 /** Nguyên văn `ApartmentResponse` của residence-service. */
 interface ApartmentResponse {
@@ -75,7 +75,7 @@ function toPayload(input: Partial<ApartmentInput>) {
 export const apartmentsApi = {
   list: async (): Promise<Apartment[]> =>
     tatCaTrang<ApartmentResponse>((page, size) =>
-      apiFetch<Trang<ApartmentResponse>>(`/residence/apartments?page=${page}&size=${size}`),
+      apiFetch<PageResponse<ApartmentResponse>>(`/residence/apartments?page=${page}&size=${size}`),
     ).then(ds => ds.map(toApartment)),
 
   create: async (input: ApartmentInput): Promise<Apartment> =>

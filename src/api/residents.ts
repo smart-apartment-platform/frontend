@@ -1,5 +1,5 @@
 import { apiFetch } from './client';
-import { tatCaTrang, type Trang } from './trang';
+import { tatCaTrang, type PageResponse } from './pageResponse';
 import { tokens } from './tokens';
 import { ApiError } from './client';
 
@@ -133,7 +133,7 @@ export interface ConfirmCccdRequest {
 export const residentsApi = {
   list: async (): Promise<Resident[]> =>
     tatCaTrang<ResidentResponse>((page, size) =>
-      apiFetch<Trang<ResidentResponse>>(`/residence/residents?page=${page}&size=${size}`)
+      apiFetch<PageResponse<ResidentResponse>>(`/residence/residents?page=${page}&size=${size}`)
     ).then(ds => ds.map(toResident)),
 
   create: async (input: ResidentInput): Promise<Resident> =>

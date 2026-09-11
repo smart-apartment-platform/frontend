@@ -1,5 +1,5 @@
 import { apiFetch } from './client';
-import type { Trang } from './trang';
+import type { PageResponse } from './pageResponse';
 
 /**
  * API cư dân xem/trả khoản phí của CĂN HỘ CỦA CHÍNH MÌNH — khác hẳn `api/invoices.ts`
@@ -31,8 +31,8 @@ export interface HoaDon {
 
 export interface HoaDonCuaToi {
   apartmentCode: string;
-  tongConNo: number;
-  trang: Trang<HoaDon>;
+  totalDue: number;
+  page: PageResponse<HoaDon>;
 }
 
 export interface GiaoDich {
@@ -159,5 +159,5 @@ export const phiCuaToiApi = {
   },
 
   lichSu: (page = 0, size = 50) =>
-    apiFetch<Trang<GiaoDich>>(`/billing/payments/toi?page=${page}&size=${size}`),
+    apiFetch<PageResponse<GiaoDich>>(`/billing/payments/toi?page=${page}&size=${size}`),
 };
