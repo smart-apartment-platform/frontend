@@ -1,49 +1,54 @@
-import { residentsApi, type Resident } from './residents';
-import { apartmentsApi, type Apartment } from './apartments';
+import { apiFetch } from './client';
+import { tatCaTrang, type Trang } from './trang';
 
-/** Một nhóm cư dân sống trong cùng một căn hộ — không có bảng riêng ở backend,
- *  được tổng hợp từ danh sách Resident theo apartmentCode. */
-export interface HouseholdGroup {
-  apartmentCode: string;
-  block: string;
-  apartment: Apartment | undefined;
-  residents: Resident[];
+export type HouseholdStatus = 'APPROVED' | 'PENDING' | 'MOVED_OUT';
+
+/** Dữ liệu đúng từ bảng `residence.household`, không gom lại từ danh bạ cư dân. */
+export interface HouseholdMember {
+  id: string;
+  name: string;
+  relation: string;
+  dob: string;
+  phone: string | null;
+  job: string | null;
+}
+
+export interface Household {
+  id: string;
+  apartment: string;
   headName: string;
-  memberCount: number;
+  moveInDate: string;
+  status: HouseholdStatus;
+  members: HouseholdMember[];
+}
+
+export type HouseholdMemberInput = Omit<HouseholdMember, 'id'>;
+export interface HouseholdInput {
+  apartment: string;
+  moveInDate: string;
+  status: HouseholdStatus;
+  members: HouseholdMemberInput[];
+}
+
+function toHousehold(response: Household): Household {
+  return {
+    ...response,
+    members: response.members.map(member => ({ ...member, phone: member.phone ?? null, job: member.job ?? null })),
+  };
 }
 
 export const householdsApi = {
-  /** Lấy toàn bộ Resident rồi gom nhóm theo apartmentCode. */
-  listGroups: async (): Promise<HouseholdGroup[]> => {
-    const [residents, apartments] = await Promise.all([
-      residentsApi.list(),
-      apartmentsApi.list(),
-    ]);
+  list: async (): Promise<Household[]> =>
+    tatCaTrang<Household>((page, size) =>
+      apiFetch<Trang<Household>>(`/residence/households?page=${page}&size=${size}`),
+    ).then(items => items.map(toHousehold)),
 
-    const aptMap = new Map(apartments.map(a => [a.number, a]));
-    const groups = new Map<string, Resident[]>();
+  create: async (input: HouseholdInput): Promise<Household> =>
+    toHousehold(await apiFetch<Household>('/residence/households', { method: 'POST', body: input })),
 
-    for (const r of residents) {
-      if (!groups.has(r.apartment)) groups.set(r.apartment, []);
-      groups.get(r.apartment)!.push(r);
-    }
+  update: async (id: string, input: Partial<HouseholdInput>): Promise<Household> =>
+    toHousehold(await apiFetch<Household>(`/residence/households/${id}`, { method: 'PATCH', body: input })),
 
-    return Array.from(groups.entries())
-      .map(([code, rs]) => {
-        // Ưu tiên tìm chủ hộ (joinDate sớm nhất)
-        const sorted = [...rs].sort(
-          (a, b) => new Date(a.joinDate).getTime() - new Date(b.joinDate).getTime(),
-        );
-        const head = sorted[0];
-        return {
-          apartmentCode: code,
-          block: head?.block ?? '',
-          apartment: aptMap.get(code),
-          residents: rs,
-          headName: head?.name ?? '',
-          memberCount: rs.length,
-        };
-      })
-      .sort((a, b) => a.apartmentCode.localeCompare(b.apartmentCode));
-  },
+  remove: (id: string): Promise<void> =>
+    apiFetch<void>(`/residence/households/${id}`, { method: 'DELETE' }),
 };
