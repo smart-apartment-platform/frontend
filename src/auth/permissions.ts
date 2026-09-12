@@ -6,6 +6,7 @@
  * thì trang mở ra nhưng mọi lời gọi API sẽ nhận 403.
  */
 export const ROUTE_ROLES: Record<string, string[]> = {
+  '/admin': ['ADMIN'],
   '/accounts': ['ADMIN'],
   '/residents': ['ADMIN', 'MANAGER'],
   '/apartments': ['ADMIN', 'MANAGER'],
@@ -41,6 +42,6 @@ export function canSee(path: string, roles: string[]): boolean {
  * `/residents` từ trước đó trong danh sách, nên chỉ RESIDENT thật sự chạm tới mục này.
  */
 export function landingPath(roles: string[]): string {
-  const order = ['/accounts', '/operations', '/security', '/resident', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
+  const order = ['/admin', '/accounts', '/operations', '/security', '/resident', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
   return order.find(p => canSee(p, roles)) ?? '/profile';
 }
