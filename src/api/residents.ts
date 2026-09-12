@@ -163,6 +163,12 @@ export const residentsApi = {
   getMe: (): Promise<ResidentProfile> =>
     apiFetch<ResidentProfile>('/residence/residents/me'),
 
+  updateMe: (input: Partial<Pick<ResidentInput, 'name' | 'phone' | 'email' | 'avatar'>>): Promise<ResidentProfile> =>
+    apiFetch<ResidentProfile>('/residence/residents/me', {
+      method: 'PATCH',
+      body: toPayload(input),
+    }),
+
   /**
    * Bước 1 xác thực CCCD: upload ảnh để OCR.
    * Backend gọi FPT.AI và trả về kết quả để cư dân kiểm tra.

@@ -13,8 +13,17 @@ import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { BillingManagementPage } from './pages/BillingManagementPage';
 import { CameraManagementPage } from './pages/CameraManagementPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
+import { FacilityManagementPage } from './pages/FacilityManagementPage';
+import { SecurityOperationsPage } from './pages/SecurityOperationsPage';
+import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
+import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
+import { ResidentFacilityPage } from './pages/ResidentFacilityPage';
+import {
+  ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentRequestPage,
+  ResidentNotificationPage,
+} from './pages/ResidentPortalPage';
 
 /** Trang gốc tùy vai trò: ADMIN vào /accounts, cư dân vào /phi-cua-toi... */
 function HomeRedirect() {
@@ -40,10 +49,20 @@ function App() {
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
         <Route path="phi-cua-toi" element={<RequireRole><ResidentBillingPage /></RequireRole>} />
+        <Route path="resident" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
+        <Route path="resident/apartment" element={<RequireRole><ResidentApartmentPage /></RequireRole>} />
+        <Route path="resident/visitors" element={<RequireRole><ResidentVisitorPage /></RequireRole>} />
+        <Route path="resident/requests" element={<RequireRole><ResidentRequestPage /></RequireRole>} />
+        <Route path="resident/notifications" element={<RequireRole><ResidentNotificationPage /></RequireRole>} />
+        <Route path="resident/facilities" element={<RequireRole><ResidentFacilityPage /></RequireRole>} />
+        <Route path="resident/assistant" element={<RequireRole><ResidentAssistantPage /></RequireRole>} />
         {/* Ngoài RequireRole: chỉ cần đăng nhập là xác nhận được giao dịch MoMo. */}
         <Route path="billing/return" element={<BillingReturnPage />} />
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
+        <Route path="security" element={<RequireRole><SecurityOperationsPage /></RequireRole>} />
+        <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
+        <Route path="facilities" element={<RequireRole><FacilityManagementPage /></RequireRole>} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
