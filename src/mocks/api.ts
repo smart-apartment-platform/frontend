@@ -1,18 +1,6 @@
 import { apiFetch } from '../api/client';
 import { tatCaTrang, type Trang } from '../api/trang';
 
-export interface Vehicle {
-  id: string;
-  licensePlate: string; // "29A-123.45"
-  type: 'CAR' | 'MOTORBIKE' | 'BICYCLE';
-  brand: string;        // "Honda", "Toyota"
-  color: string;
-  ownerName: string;
-  apartment: string;
-  status: 'REGISTERED' | 'EXPIRED' | 'PENDING';
-  registerDate: string;
-}
-
 export interface Camera {
   id: string;
   name: string;      // "Cam Sảnh Chính 01"
@@ -41,19 +29,6 @@ export interface Household {
   members: HouseholdMember[];
 }
 
-
-
-
-
-let vehicles: Vehicle[] = [
-  { id: 'veh-1', licensePlate: '29A-123.45', type: 'CAR', brand: 'Toyota', color: 'Trắng', ownerName: 'Nguyễn Thị Hoa', apartment: 'A-101', status: 'REGISTERED', registerDate: '2023-01-15' },
-  { id: 'veh-2', licensePlate: '29B1-987.65', type: 'MOTORBIKE', brand: 'Honda', color: 'Đỏ', ownerName: 'Trần Văn Bình', apartment: 'A-201', status: 'REGISTERED', registerDate: '2023-02-20' },
-  { id: 'veh-3', licensePlate: '30E-456.78', type: 'CAR', brand: 'Mazda', color: 'Xanh', ownerName: 'Lê Thị Mai', apartment: 'A-301', status: 'EXPIRED', registerDate: '2022-05-10' },
-  { id: 'veh-4', licensePlate: '29C2-111.22', type: 'MOTORBIKE', brand: 'Yamaha', color: 'Đen', ownerName: 'Võ Thị Lan', apartment: 'B-101', status: 'REGISTERED', registerDate: '2023-06-05' },
-  { id: 'veh-5', licensePlate: 'BMX-001', type: 'BICYCLE', brand: 'Giant', color: 'Vàng', ownerName: 'Đặng Minh Tuấn', apartment: 'B-201', status: 'REGISTERED', registerDate: '2023-07-12' },
-  { id: 'veh-6', licensePlate: '30F-999.99', type: 'CAR', brand: 'Mercedes', color: 'Đen', ownerName: 'Hoàng Thị Thu', apartment: 'C-101', status: 'PENDING', registerDate: '2023-10-01' },
-];
-
 let cameras: Camera[] = [
   { id: 'cam-1', name: 'Cam Sảnh Chính 01', location: 'Sảnh Tòa A', status: 'ONLINE', ipAddress: '192.168.1.101', resolution: '4K', brand: 'Hikvision' },
   { id: 'cam-2', name: 'Cam Sảnh Lễ Tân', location: 'Sảnh Tòa A', status: 'ONLINE', ipAddress: '192.168.1.102', resolution: '1080p', brand: 'Dahua' },
@@ -67,29 +42,6 @@ let cameras: Camera[] = [
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const api = {
-  // --- Vehicle API ---
-  getVehicles: async (): Promise<Vehicle[]> => {
-    await delay(500);
-    return [...vehicles];
-  },
-  createVehicle: async (data: Omit<Vehicle, 'id'>): Promise<Vehicle> => {
-    await delay(600);
-    const v: Vehicle = { ...data, id: `veh-${Date.now()}` };
-    vehicles = [v, ...vehicles];
-    return v;
-  },
-  updateVehicle: async (id: string, data: Partial<Omit<Vehicle, 'id'>>): Promise<Vehicle> => {
-    await delay(500);
-    const i = vehicles.findIndex(v => v.id === id);
-    if (i === -1) throw new Error('Not found');
-    vehicles[i] = { ...vehicles[i], ...data };
-    return { ...vehicles[i] };
-  },
-  deleteVehicle: async (id: string): Promise<void> => {
-    await delay(400);
-    vehicles = vehicles.filter(v => v.id !== id);
-  },
-
   // --- Camera API ---
   getCameras: async (): Promise<Camera[]> => {
     await delay(500);
