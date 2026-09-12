@@ -19,13 +19,14 @@ import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
 import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ResidentFacilityPage } from './pages/ResidentFacilityPage';
 import {
   ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentRequestPage,
   ResidentNotificationPage,
 } from './pages/ResidentPortalPage';
 
-/** Trang gốc tùy vai trò: ADMIN vào /accounts, cư dân vào /phi-cua-toi... */
+/** Trang gốc tùy vai trò: ADMIN vào tổng quan hệ thống, cư dân vào portal của mình. */
 function HomeRedirect() {
   const { user } = useAuth();
   return <Navigate to={landingPath(user?.roles ?? [])} replace />;
@@ -43,6 +44,7 @@ function App() {
         <Route path="profile" element={<ProfilePage />} />
 
         {/* Các mục nghiệp vụ: chặn thêm theo vai trò, phản chiếu luật của gateway */}
+        <Route path="admin" element={<RequireRole><AdminDashboardPage /></RequireRole>} />
         <Route path="accounts" element={<RequireRole><AccountManagementPage /></RequireRole>} />
         <Route path="residents" element={<RequireRole><ResidentManagementPage /></RequireRole>} />
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />

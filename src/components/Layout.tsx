@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -46,6 +46,7 @@ export function Layout() {
   };
 
   const navItems = [
+    { path: '/admin', icon: Activity, label: 'Tổng quan hệ thống' },
     { path: '/resident', icon: Home, label: 'Tổng quan cư dân' },
     { path: '/resident/apartment', icon: Building2, label: 'Căn hộ của tôi' },
     { path: '/phi-cua-toi', icon: Receipt, label: 'Phí & Hóa đơn' },
