@@ -1,7 +1,7 @@
 /**
  * Vai trò nào thấy màn hình nào.
  *
- * Bảng này PHẢN CHIẾU luật đang chạy ở api-gateway (SecurityConfig), không thay thế nó.
+ * Bảng này là luật hiển thị/chặn route ở frontend; gateway vẫn là lớp phân quyền bắt buộc.
  * Ẩn menu chỉ để giao diện gọn; chặn thật vẫn nằm ở gateway — người dùng gõ thẳng URL
  * thì trang mở ra nhưng mọi lời gọi API sẽ nhận 403.
  */
@@ -10,10 +10,21 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/residents': ['ADMIN', 'MANAGER'],
   '/apartments': ['ADMIN', 'MANAGER'],
   '/households': ['ADMIN', 'MANAGER'],
-  '/vehicles': ['ADMIN', 'MANAGER'],
+  '/vehicles': ['MANAGER'],
   '/billing': ['ADMIN', 'MANAGER'],
   '/phi-cua-toi': ['RESIDENT'],
-  '/cameras': ['ADMIN', 'MANAGER', 'SECURITY'],
+  '/resident': ['RESIDENT'],
+  '/resident/apartment': ['RESIDENT'],
+  '/resident/visitors': ['RESIDENT'],
+  '/resident/requests': ['RESIDENT'],
+  '/resident/notifications': ['RESIDENT'],
+  '/resident/facilities': ['RESIDENT'],
+  '/resident/assistant': ['RESIDENT'],
+  // Camera và quản lý phương tiện giữ nguyên màn hình hiện tại; chưa mở rộng logic ở đây.
+  '/cameras': ['SECURITY'],
+  '/security': ['SECURITY'],
+  '/operations': ['MANAGER'],
+  '/facilities': ['ADMIN', 'MANAGER'],
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập
 };
 
@@ -30,6 +41,6 @@ export function canSee(path: string, roles: string[]): boolean {
  * `/residents` từ trước đó trong danh sách, nên chỉ RESIDENT thật sự chạm tới mục này.
  */
 export function landingPath(roles: string[]): string {
-  const order = ['/accounts', '/residents', '/phi-cua-toi', '/billing', '/cameras'];
+  const order = ['/accounts', '/operations', '/security', '/resident', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
   return order.find(p => canSee(p, roles)) ?? '/profile';
 }
