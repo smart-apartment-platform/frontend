@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Vehicle } from '../mocks/api';
+import { vehiclesApi, type Vehicle, type VehicleInput } from '../api/vehicles';
+import { residentsApi, type Resident } from '../api/residents';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Car, Bike, Search, Plus, Edit, Trash2, X, Save, RefreshCw, AlertTriangle,
@@ -15,10 +17,14 @@ const TYPE_CFG = {
 } as const;
 
 const STATUS_CFG = {
-  REGISTERED: { icon: ShieldCheck, label: 'Đã đăng ký', color: '#10b981', bg: 'rgba(16,185,129,0.15)' },
-  EXPIRED: { icon: ShieldAlert, label: 'Hết hạn', color: '#f43f5e', bg: 'rgba(244,63,94,0.15)' },
+  APPROVED: { icon: ShieldCheck, label: 'Đã duyệt', color: '#10b981', bg: 'rgba(16,185,129,0.15)' },
+  REJECTED: { icon: ShieldAlert, label: 'Từ chối', color: '#f43f5e', bg: 'rgba(244,63,94,0.15)' },
   PENDING: { icon: Clock, label: 'Chờ duyệt', color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
 } as const;
+
+function errorText(error: unknown) {
+  return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
+}
 
 /* ─── Modal portal ─── */
 function Modal({ title, onClose, children, width = 520 }: { title?: string; onClose: () => void; children: React.ReactNode; width?: number }) {
@@ -113,60 +119,53 @@ function VehicleListItem({ veh, onEdit, onDelete }: { veh: Vehicle; onEdit: () =
 }
 
 /* ─── Form Modal ─── */
-function VehicleFormModal({ veh, onClose, onSave }: { veh?: Vehicle; onClose: () => void; onSave: (v: Vehicle) => void }) {
+function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; residents: Resident[]; onClose: () => void; onSave: (v: Vehicle) => void }) {
   const isEdit = !!veh;
-  const [form, setForm] = useState({
-    licensePlate: veh?.licensePlate ?? '',
-    type: veh?.type ?? 'MOTORBIKE' as Vehicle['type'],
+  const eligibleResidents = residents.filter(resident => resident.userId && (resident.status === 'ACTIVE' || resident.userId === veh?.userId));
+  const [form, setForm] = useState<VehicleInput>({
+    userId: veh?.userId ?? eligibleResidents[0]?.userId ?? '',
+    vehicleType: veh?.type ?? 'MOTORBIKE',
     brand: veh?.brand ?? '',
     color: veh?.color ?? '',
-    ownerName: veh?.ownerName ?? '',
-    apartment: veh?.apartment ?? '',
-    status: veh?.status ?? 'REGISTERED' as Vehicle['status'],
-    registerDate: veh?.registerDate ?? new Date().toISOString().split('T')[0],
+    licensePlate: veh?.licensePlate ?? '',
+    status: veh?.status ?? 'PENDING',
   });
   const [saving, setSaving] = useState(false);
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const [error, setError] = useState('');
+  const owner = eligibleResidents.find(resident => resident.userId === form.userId);
+  const set = <K extends keyof VehicleInput,>(key: K, value: VehicleInput[K]) => setForm(current => ({ ...current, [key]: value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.userId) { setError('Vui lòng chọn cư dân sở hữu phương tiện.'); return; }
     setSaving(true);
+    setError('');
     try {
-      const result = isEdit ? await api.updateVehicle(veh!.id, form) : await api.createVehicle(form);
+      const result = isEdit ? await vehiclesApi.update(veh!.id, form) : await vehiclesApi.create(form);
       onSave(result);
       onClose();
-    } finally { setSaving(false); }
+    } catch (err) { setError(errorText(err)); }
+    finally { setSaving(false); }
   };
 
   return (
     <Modal title={isEdit ? 'Chỉnh sửa phương tiện' : 'Thêm phương tiện mới'} onClose={onClose} width={560}>
       <form onSubmit={handleSubmit}>
         <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
-          {[
-            { k: 'licensePlate', l: 'Biển số xe', p: '29A-123.45', r: true },
-            { k: 'type', l: 'Loại xe', select: [{v:'CAR', l:'Ô tô'}, {v:'MOTORBIKE', l:'Xe máy'}, {v:'BICYCLE', l:'Xe đạp'}], r: true },
-            { k: 'brand', l: 'Hãng xe', p: 'Honda, Toyota...', r: true },
-            { k: 'color', l: 'Màu sắc', p: 'Đen, Trắng...', r: true },
-            { k: 'ownerName', l: 'Tên chủ xe', p: 'Nguyễn Văn A', r: true },
-            { k: 'apartment', l: 'Căn hộ', p: 'A-101', r: true },
-            { k: 'status', l: 'Trạng thái', select: [{v:'REGISTERED', l:'Đã đăng ký'}, {v:'PENDING', l:'Chờ duyệt'}, {v:'EXPIRED', l:'Hết hạn'}], r: true },
-            { k: 'registerDate', l: 'Ngày đăng ký', type: 'date', r: true },
-          ].map(f => (
-            <div key={f.k} className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">{f.l} {f.r && <span style={{ color: 'var(--danger-color)' }}>*</span>}</label>
-              {f.select ? (
-                <select className="form-input" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required>
-                  {f.select.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
-                </select>
-              ) : (
-                <input className="form-input" type={f.type || 'text'} placeholder={f.p} value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required={!!f.r} />
-              )}
-            </div>
-          ))}
+          <label className="form-group" style={{ marginBottom: 0 }}>Biển số xe <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" placeholder="29A-123.45" value={form.licensePlate} onChange={e => set('licensePlate', e.target.value)} required /></label>
+          <label className="form-group" style={{ marginBottom: 0 }}>Loại xe <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.vehicleType} onChange={e => set('vehicleType', e.target.value as VehicleInput['vehicleType'])} required><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option><option value="BICYCLE">Xe đạp</option></select></label>
+          <label className="form-group" style={{ marginBottom: 0 }}>Hãng xe<input className="form-input" placeholder="Honda, Toyota…" value={form.brand} onChange={e => set('brand', e.target.value)} /></label>
+          <label className="form-group" style={{ marginBottom: 0 }}>Màu sắc<input className="form-input" placeholder="Đen, Trắng…" value={form.color} onChange={e => set('color', e.target.value)} /></label>
+          <label className="form-group" style={{ marginBottom: 0, gridColumn: '1 / 3' }}>Cư dân sở hữu <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.userId} onChange={e => set('userId', e.target.value)} required><option value="">Chọn cư dân…</option>{eligibleResidents.map(resident => <option key={resident.userId} value={resident.userId!}>{resident.name} · Căn hộ {resident.apartment}</option>)}</select></label>
+          <label className="form-group" style={{ marginBottom: 0 }}>Căn hộ<input className="form-input" value={owner?.apartment ?? veh?.apartment ?? '—'} readOnly disabled /></label>
+          <label className="form-group" style={{ marginBottom: 0 }}>Trạng thái <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.status} onChange={e => set('status', e.target.value as VehicleInput['status'])} required><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Từ chối</option></select></label>
+          <label className="form-group" style={{ marginBottom: 0 }}>Ngày đăng ký<input className="form-input" value={veh?.registerDate ?? 'Tự động khi lưu'} readOnly disabled /></label>
         </div>
+        {!eligibleResidents.length && <div style={{ margin: '0 1.5rem 1rem', padding: '.75rem', borderRadius: 'var(--radius-md)', background: 'var(--warning-light)', color: 'var(--warning-color)', fontSize: '.82rem' }}>Chưa có cư dân đang ở được liên kết tài khoản để gán phương tiện.</div>}
+        {error && <div style={{ margin: '0 1.5rem 1rem', padding: '.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.82rem' }}><AlertTriangle className="w-4 h-4" style={{ verticalAlign: '-.15em', marginRight: '.35rem' }} />{error}</div>}
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
+          <button type="submit" className="btn btn-primary" disabled={saving || !eligibleResidents.length}>
             {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu...</> : <><Save className="w-4 h-4" /> {isEdit ? 'Lưu thay đổi' : 'Thêm phương tiện'}</>}
           </button>
         </div>
@@ -178,7 +177,8 @@ function VehicleFormModal({ veh, onClose, onSave }: { veh?: Vehicle; onClose: ()
 /* ─── Delete Confirm ─── */
 function DeleteModal({ veh, onClose, onConfirm }: { veh: Vehicle; onClose: () => void; onConfirm: () => void }) {
   const [deleting, setDeleting] = useState(false);
-  const handle = async () => { setDeleting(true); await api.deleteVehicle(veh.id); onConfirm(); onClose(); };
+  const [error, setError] = useState('');
+  const handle = async () => { setDeleting(true); setError(''); try { await vehiclesApi.remove(veh.id); onConfirm(); onClose(); } catch (err) { setError(errorText(err)); } finally { setDeleting(false); } };
   return (
     <Modal title="Xác nhận xóa phương tiện" onClose={onClose} width={420}>
       <div style={{ padding: '1.5rem' }}>
@@ -191,6 +191,7 @@ function DeleteModal({ veh, onClose, onConfirm }: { veh: Vehicle; onClose: () =>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Hành động này không thể hoàn tác.</p>
           </div>
         </div>
+        {error && <p style={{ color: 'var(--danger-color)', fontSize: '.82rem' }}>{error}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
           <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
@@ -205,7 +206,9 @@ function DeleteModal({ veh, onClose, onConfirm }: { veh: Vehicle; onClose: () =>
 /* ─── Main Page ─── */
 export function VehicleManagementPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [residents, setResidents] = useState<Resident[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -216,14 +219,18 @@ export function VehicleManagementPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const data = await api.getVehicles();
-    setVehicles(data);
-    setLoading(false);
+    setError('');
+    try {
+      const [vehicleData, residentData] = await Promise.all([vehiclesApi.list(), residentsApi.list()]);
+      setVehicles(vehicleData);
+      setResidents(residentData);
+    } catch (err) { setError(errorText(err)); }
+    finally { setLoading(false); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
-  const handleRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
+  const handleRefresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
 
   const filtered = vehicles.filter(v =>
     (v.licensePlate.toLowerCase().includes(search.toLowerCase()) || v.ownerName.toLowerCase().includes(search.toLowerCase()) || v.apartment.toLowerCase().includes(search.toLowerCase())) &&
@@ -257,8 +264,8 @@ export function VehicleManagementPage() {
         </div>
       )}
 
-      {modal === 'create' && <VehicleFormModal onClose={() => setModal(null)} onSave={handleSave} />}
-      {modal === 'edit' && selected && <VehicleFormModal veh={selected} onClose={() => setModal(null)} onSave={handleSave} />}
+      {modal === 'create' && <VehicleFormModal residents={residents} onClose={() => setModal(null)} onSave={handleSave} />}
+      {modal === 'edit' && selected && <VehicleFormModal veh={selected} residents={residents} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'delete' && selected && <DeleteModal veh={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
 
       {/* Header */}
@@ -276,6 +283,8 @@ export function VehicleManagementPage() {
           </button>
         </div>
       </div>
+
+      {error && <div style={{ padding: '.75rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.85rem' }}><AlertTriangle className="w-4 h-4" style={{ verticalAlign: '-.15em', marginRight: '.35rem' }} />{error}</div>}
 
       {/* Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
@@ -312,9 +321,9 @@ export function VehicleManagementPage() {
 
         <select className="form-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ padding: '0.5rem', fontSize: '0.825rem', minWidth: 160 }}>
           <option value="">Tất cả trạng thái</option>
-          <option value="REGISTERED">Đã đăng ký</option>
+          <option value="APPROVED">Đã duyệt</option>
           <option value="PENDING">Chờ duyệt</option>
-          <option value="EXPIRED">Hết hạn</option>
+          <option value="REJECTED">Từ chối</option>
         </select>
 
         <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Hiển thị {filtered.length} kết quả</span>
