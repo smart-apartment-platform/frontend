@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video } from 'lucide-react';
+import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -46,14 +46,24 @@ export function Layout() {
   };
 
   const navItems = [
+    { path: '/resident', icon: Home, label: 'Tổng quan cư dân' },
+    { path: '/resident/apartment', icon: Building2, label: 'Căn hộ của tôi' },
+    { path: '/phi-cua-toi', icon: Receipt, label: 'Phí & Hóa đơn' },
+    { path: '/resident/visitors', icon: Users, label: 'Khách thăm' },
+    { path: '/resident/requests', icon: Wrench, label: 'Yêu cầu dịch vụ' },
+    { path: '/resident/notifications', icon: Bell, label: 'Thông báo' },
+    { path: '/resident/facilities', icon: CalendarDays, label: 'Tiện ích' },
+    { path: '/resident/assistant', icon: Bot, label: 'Trợ lý AI' },
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
+    { path: '/operations', icon: ClipboardList, label: 'Điều hành ban quản lý' },
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
     { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
     { path: '/households', icon: Users, label: 'Quản lý hộ gia đình' },
     { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
-    { path: '/billing', icon: Receipt, label: 'Phí & Hóa đơn' },
-    { path: '/phi-cua-toi', icon: Receipt, label: 'Phí của tôi' },
+    { path: '/billing', icon: Receipt, label: 'Quản lý thu phí' },
+    { path: '/security', icon: ShieldAlert, label: 'Kiểm soát ra vào' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
+    { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
   ].filter(item => canSee(item.path, user?.roles ?? []));
 
   // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
