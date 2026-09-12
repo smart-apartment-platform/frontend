@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Bell, CheckCircle2, ClipboardList, RefreshCw, Send, Users, Wrench, XCircle } from 'lucide-react';
-import { managerApi, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerVisitor, type ManagerVisitorStatus } from '../api/manager';
+import { Bell, CheckCircle2, ClipboardList, RefreshCw, Send, Users, Wallet, Wrench, XCircle } from 'lucide-react';
+import { managerApi, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerRevenueSummary, type ManagerVisitor, type ManagerVisitorStatus } from '../api/manager';
 import { ApiError } from '../api/client';
 
 const emptyOverview: ManagerOverview = { residentCount: 0, pendingVisitors: 0, openRequests: 0, activeFacilities: 0, generalNotifications: 0 };
+const emptyRevenue: ManagerRevenueSummary = { totalInvoices: 0, paidInvoices: 0, unpaidInvoices: 0, processingInvoices: 0, overdueInvoices: 0, cancelledInvoices: 0, billedAmount: 0, collectedAmount: 0, outstandingAmount: 0 };
 const initialNotification: ManagerNotificationInput = { audience: 'GENERAL', title: '', content: '', type: 'ANNOUNCEMENT' };
 
 function errorText(error: unknown) { return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.'; }
 function dateText(value: string) { return new Date(`${value}T00:00:00`).toLocaleDateString('vi-VN'); }
 function timeText(value: string) { return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }); }
+function moneyText(value: number) { return `${new Intl.NumberFormat('vi-VN').format(value)} đ`; }
 function visitorStatusText(status: ManagerVisitorStatus) { return { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', USED: 'Đã sử dụng' }[status]; }
 function requestStatusText(status: ManagerRequestStatus) { return { NEW: 'Mới', PROCESSING: 'Đang xử lý', DONE: 'Hoàn tất', CANCELLED: 'Đã hủy' }[status]; }
 
@@ -18,6 +20,7 @@ function Stat({ label, value, icon: Icon, tone = 'var(--primary-color)' }: { lab
 
 export function ManagerOperationsPage() {
   const [overview, setOverview] = useState(emptyOverview);
+  const [revenue, setRevenue] = useState(emptyRevenue);
   const [visitors, setVisitors] = useState<ManagerVisitor[]>([]);
   const [requests, setRequests] = useState<ManagerRequest[]>([]);
   const [notification, setNotification] = useState(initialNotification);
@@ -30,8 +33,8 @@ export function ManagerOperationsPage() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [nextOverview, nextVisitors, nextRequests] = await Promise.all([managerApi.overview(), managerApi.visitors(), managerApi.requests()]);
-      setOverview(nextOverview); setVisitors(nextVisitors); setRequests(nextRequests);
+      const [nextOverview, nextRevenue, nextVisitors, nextRequests] = await Promise.all([managerApi.overview(), managerApi.revenue(), managerApi.visitors(), managerApi.requests()]);
+      setOverview(nextOverview); setRevenue(nextRevenue); setVisitors(nextVisitors); setRequests(nextRequests);
     } catch (err) { setError(errorText(err)); }
     finally { setLoading(false); }
   }, []);
@@ -81,6 +84,8 @@ export function ManagerOperationsPage() {
     {message && <div style={{ color: 'var(--success-color)', display: 'flex', alignItems: 'center', gap: '.5rem' }}><CheckCircle2 className="w-4 h-4" />{message}</div>}
     {error && <div role="alert" style={{ color: 'var(--danger-color)' }}>{error}</div>}
     <div className="stat-grid"><Stat label="Cư dân" value={overview.residentCount} icon={Users} /><Stat label="Khách chờ duyệt" value={overview.pendingVisitors} icon={ClipboardList} tone="var(--warning-color)" /><Stat label="Yêu cầu đang mở" value={overview.openRequests} icon={Wrench} tone="var(--warning-color)" /><Stat label="Tiện ích đang hoạt động" value={overview.activeFacilities} icon={ClipboardList} tone="var(--success-color)" /><Stat label="Thông báo chung" value={overview.generalNotifications} icon={Bell} /></div>
+
+    <section className="glass-panel" style={{ padding: '1.25rem' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: '1rem' }}><div><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.25rem' }}><Wallet className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Tổng quan thu phí</h2><p style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Số liệu lấy trực tiếp từ hóa đơn và các giao dịch đã thu thành công.</p></div><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>{revenue.totalInvoices} hóa đơn</span></div>{loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : <><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '.75rem' }}><div style={{ background: 'var(--surface-color)', borderRadius: 'var(--radius-md)', padding: '.9rem' }}><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '.75rem', marginBottom: '.35rem' }}>Tổng phải thu</span><strong style={{ fontSize: '1.1rem' }}>{moneyText(revenue.billedAmount)}</strong></div><div style={{ background: 'rgba(16,185,129,.08)', borderRadius: 'var(--radius-md)', padding: '.9rem' }}><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '.75rem', marginBottom: '.35rem' }}>Đã thu</span><strong style={{ fontSize: '1.1rem', color: 'var(--success-color)' }}>{moneyText(revenue.collectedAmount)}</strong></div><div style={{ background: 'rgba(245,158,11,.08)', borderRadius: 'var(--radius-md)', padding: '.9rem' }}><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '.75rem', marginBottom: '.35rem' }}>Còn phải thu</span><strong style={{ fontSize: '1.1rem', color: 'var(--warning-color)' }}>{moneyText(revenue.outstandingAmount)}</strong></div><div style={{ background: 'var(--surface-color)', borderRadius: 'var(--radius-md)', padding: '.9rem' }}><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '.75rem', marginBottom: '.35rem' }}>Tỷ lệ thu</span><strong style={{ fontSize: '1.1rem', color: 'var(--primary-color)' }}>{revenue.billedAmount ? Math.round((revenue.collectedAmount / revenue.billedAmount) * 100) : 0}%</strong></div></div><div style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem', flexWrap: 'wrap', marginTop: '1rem', color: 'var(--text-muted)', fontSize: '.8rem' }}><span>Đã thanh toán: {revenue.paidInvoices}</span><span>Chưa thanh toán: {revenue.unpaidInvoices}</span><span>Đang xử lý: {revenue.processingInvoices}</span><span>Quá hạn: {revenue.overdueInvoices}</span><span>Đã hủy: {revenue.cancelledInvoices}</span></div></>}</section>
 
     <section className="glass-panel" style={{ padding: '1.25rem' }}><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '1rem' }}><Users className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Duyệt khách thăm</h2>{loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visitors.length ? <div className="table-container"><table><thead><tr><th>Khách</th><th>Căn hộ</th><th>Ngày đến</th><th>Mục đích / mã</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visitors.map(visitor => <tr key={visitor.id}><td><b>{visitor.name}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{visitor.phone}</small></td><td>{visitor.apartmentCode}</td><td>{dateText(visitor.date)}<small style={{ display: 'block', color: 'var(--text-muted)' }}>{timeText(visitor.createdAt)}</small></td><td>{visitor.purpose}<small style={{ display: 'block', color: 'var(--text-muted)' }}>{visitor.code}</small></td><td><span className={`badge ${visitor.status === 'APPROVED' ? 'badge-success' : visitor.status === 'PENDING' ? 'badge-warning' : ''}`}>{visitorStatusText(visitor.status)}</span></td><td>{visitor.status === 'PENDING' ? <div style={{ display: 'flex', gap: '.4rem' }}><button className="btn btn-primary" disabled={savingId === visitor.id} onClick={() => void updateVisitor(visitor, 'APPROVED')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button><button className="btn btn-secondary" disabled={savingId === visitor.id} onClick={() => void updateVisitor(visitor, 'REJECTED')}><XCircle className="w-4 h-4" /> Từ chối</button></div> : '—'}</td></tr>)}</tbody></table></div> : <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>Chưa có đăng ký khách thăm.</div>}</section>
 
