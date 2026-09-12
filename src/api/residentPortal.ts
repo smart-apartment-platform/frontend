@@ -1,0 +1,43 @@
+import { apiFetch } from './client';
+
+export interface ResidentOverview { apartmentCode: string; visitorsToday: number; openRequests: number; unreadNotifications: number; householdMemberCount: number; vehicleCount: number }
+export interface ResidentApartment { id: string; code: string; block: string; floor: number; areaSqm: number; bedrooms: number; bathrooms: number; status: string; monthlyFee: number; note: string | null; moveInDate: string | null }
+export interface HouseholdMember { id: string; fullName: string; relation: string; dob: string; phone: string | null; job: string | null }
+export interface ResidentVehicle { id: string; vehicleType: string; brand: string | null; licensePlate: string; status: string }
+export interface ResidentApartmentView { apartment: ResidentApartment; members: HouseholdMember[]; vehicles: ResidentVehicle[] }
+export type VisitorStatus = 'PENDING' | 'APPROVED' | 'USED' | 'CANCELLED' | 'REJECTED';
+export interface ResidentVisitor { id: string; name: string; phone: string; date: string; purpose: string; status: VisitorStatus; code: string; createdAt: string }
+export interface VisitorInput { name: string; phone: string; date: string; purpose: string }
+export type RequestStatus = 'NEW' | 'PROCESSING' | 'DONE' | 'CANCELLED';
+export interface ResidentRequest { id: string; title: string; category: string; detail: string | null; createdAt: string; status: RequestStatus }
+export interface RequestInput { title: string; category: string; detail: string }
+export interface ResidentNotification { id: string; title: string; text: string; createdAt: string; type: string; read: boolean }
+export interface ResidentFacility { id: string; name: string; description: string | null; location: string | null; openTime: string; closeTime: string; bookingRequired: boolean; imageUrl: string | null; active: boolean }
+export interface FacilityInput { name: string; description: string; location: string; openTime: string; closeTime: string; bookingRequired: boolean; imageUrl: string | null }
+export interface ResidentBooking { id: string; facilityId: string; facility: string; date: string; startTime: string; endTime: string; status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' }
+export interface BookingInput { date: string; startTime: string; endTime: string }
+
+export const residentPortalApi = {
+  overview: () => apiFetch<ResidentOverview>('/residence/resident/overview'),
+  apartment: () => apiFetch<ResidentApartmentView>('/residence/resident/apartment'),
+  createVehicle: (input: { vehicleType: string; brand: string; licensePlate: string }) => apiFetch<ResidentVehicle>('/residence/resident/vehicles', { method: 'POST', body: input }),
+  deleteVehicle: (id: string) => apiFetch<void>(`/residence/resident/vehicles/${id}`, { method: 'DELETE' }),
+  visitors: () => apiFetch<ResidentVisitor[]>('/residence/resident/visitors'),
+  createVisitor: (input: VisitorInput) => apiFetch<ResidentVisitor>('/residence/resident/visitors', { method: 'POST', body: input }),
+  cancelVisitor: (id: string) => apiFetch<void>(`/residence/resident/visitors/${id}`, { method: 'DELETE' }),
+  requests: () => apiFetch<ResidentRequest[]>('/residence/resident/requests'),
+  createRequest: (input: RequestInput) => apiFetch<ResidentRequest>('/residence/resident/requests', { method: 'POST', body: input }),
+  cancelRequest: (id: string) => apiFetch<void>(`/residence/resident/requests/${id}`, { method: 'DELETE' }),
+  notifications: () => apiFetch<ResidentNotification[]>('/residence/resident/notifications'),
+  markNotificationRead: (id: string) => apiFetch<void>(`/residence/resident/notifications/${id}/read`, { method: 'POST' }),
+  facilities: () => apiFetch<ResidentFacility[]>('/residence/resident/facilities'),
+  adminFacilities: () => apiFetch<ResidentFacility[]>('/residence/resident/admin/facilities'),
+  createFacility: (input: FacilityInput) => apiFetch<ResidentFacility>('/residence/resident/admin/facilities', { method: 'POST', body: input }),
+  updateFacility: (id: string, input: FacilityInput) => apiFetch<ResidentFacility>(`/residence/resident/admin/facilities/${id}`, { method: 'PUT', body: input }),
+  deactivateFacility: (id: string) => apiFetch<void>(`/residence/resident/admin/facilities/${id}`, { method: 'DELETE' }),
+  activateFacility: (id: string) => apiFetch<void>(`/residence/resident/admin/facilities/${id}/activate`, { method: 'POST' }),
+  bookings: () => apiFetch<ResidentBooking[]>('/residence/resident/bookings'),
+  createBooking: (facilityId: string, input: BookingInput) => apiFetch<ResidentBooking>(`/residence/resident/facilities/${facilityId}/book`, { method: 'POST', body: input }),
+  cancelBooking: (id: string) => apiFetch<void>(`/residence/resident/bookings/${id}`, { method: 'DELETE' }),
+  assistant: (question: string) => apiFetch<{ answer: string }>('/residence/resident/assistant', { method: 'POST', body: { question } }),
+};

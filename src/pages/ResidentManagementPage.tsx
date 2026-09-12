@@ -433,7 +433,7 @@ export function ResidentManagementPage() {
                         <h3 style={{ fontSize: '1.125rem', fontWeight: 800, margin: '0 0 0.25rem', lineHeight: 1.2 }}>{r.name}</h3>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600 }}>
                           <Home className="w-3.5 h-3.5" style={{ color: 'var(--primary-color)' }} /> Tòa {r.block} - Căn {r.apartment}
-                          {r.verificationStatus === 'VERIFIED' && <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--success-color)' }} title="Đã xác thực CCCD" />}
+                          {r.verificationStatus === 'VERIFIED' && <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--success-color)' }} aria-label="Đã xác thực CCCD" />}
                         </div>
                       </div>
                       <StatusBadge status={r.status} />
