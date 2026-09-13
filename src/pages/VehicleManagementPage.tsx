@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { vehiclesApi, type Vehicle, type VehicleInput } from '../api/vehicles';
+import { vehiclesApi, type LicensePlateColor, type Vehicle, type VehicleInput } from '../api/vehicles';
 import { residentsApi, type Resident } from '../api/residents';
 import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
@@ -21,6 +21,13 @@ const STATUS_CFG = {
   REJECTED: { icon: ShieldAlert, label: 'Từ chối', color: '#f43f5e', bg: 'rgba(244,63,94,0.15)' },
   PENDING: { icon: Clock, label: 'Chờ duyệt', color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
 } as const;
+
+const PLATE_COLOR_CFG: Record<LicensePlateColor, { background: string; color: string }> = {
+  WHITE: { background: '#ffffff', color: '#111827' },
+  YELLOW: { background: '#fde047', color: '#111827' },
+  BLUE: { background: '#2563eb', color: '#ffffff' },
+  RED: { background: '#ef4444', color: '#ffffff' },
+};
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
@@ -52,15 +59,16 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
 }
 
 /* ─── Vehicle List Item ─── */
-function VehicleListItem({ veh, onEdit, onDelete }: { veh: Vehicle; onEdit: () => void; onDelete: () => void }) {
+function VehicleListItem({ veh, onEdit, onDelete, onApprove, onReject, saving }: { veh: Vehicle; onEdit: () => void; onDelete: () => void; onApprove: () => void; onReject: () => void; saving: boolean }) {
   const typeCfg = TYPE_CFG[veh.type];
   const statCfg = STATUS_CFG[veh.status];
+  const plateCfg = veh.licensePlate ? PLATE_COLOR_CFG[veh.licensePlateColor ?? 'WHITE'] : null;
 
   return (
     <div className="fade-in" style={{
       background: 'var(--surface-solid)', border: '1px solid var(--surface-border)',
       borderRadius: 'var(--radius-lg)', padding: '1.25rem 1.5rem',
-      display: 'flex', alignItems: 'center', gap: '1.5rem',
+      display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap',
       transition: 'all 0.2s', cursor: 'default',
     }}
       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--surface-border-hover)'; (e.currentTarget as HTMLElement).style.boxShadow = 'var(--shadow-sm)'; }}
@@ -68,11 +76,12 @@ function VehicleListItem({ veh, onEdit, onDelete }: { veh: Vehicle; onEdit: () =
     >
       {/* License Plate Badge */}
       <div style={{
-        background: veh.type === 'MOTORBIKE' ? '#fde047' : '#ffffff', // Yellow plate for bikes optionally, or white for cars
-        border: '2px solid #333', borderRadius: '4px', padding: '0.5rem 1rem',
-        minWidth: 140, textAlign: 'center', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.1)'
+        background: plateCfg?.background ?? 'var(--surface-color)',
+        border: '2px solid #333', borderRadius: '4px', padding: '0.45rem 1rem',
+        minWidth: 140, textAlign: 'center', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.1)',
+        color: plateCfg?.color ?? 'var(--text-muted)',
       }}>
-        <div style={{ fontSize: '1.25rem', fontWeight: 900, fontFamily: 'monospace', color: '#111', letterSpacing: '2px', lineHeight: 1 }}>
+        <div style={{ fontSize: '1.25rem', fontWeight: 900, fontFamily: 'monospace', color: 'inherit', letterSpacing: '2px', lineHeight: 1 }}>
           {veh.licensePlate ?? 'Không có biển số'}
         </div>
       </div>
@@ -100,7 +109,7 @@ function VehicleListItem({ veh, onEdit, onDelete }: { veh: Vehicle; onEdit: () =
       </div>
 
       {/* Status & Actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexShrink: 0, marginLeft: 'auto' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.25rem', width: 120 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.25rem 0.75rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 700, background: statCfg.bg, color: statCfg.color }}>
             <statCfg.icon className="w-3.5 h-3.5" />
@@ -109,9 +118,15 @@ function VehicleListItem({ veh, onEdit, onDelete }: { veh: Vehicle; onEdit: () =
           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Từ {veh.registerDate}</span>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.25rem', paddingLeft: '1rem', borderLeft: '1px solid var(--surface-border)' }}>
-          <button className="btn-icon" onClick={onEdit}><Edit className="w-4 h-4" /></button>
-          <button className="btn-icon" style={{ color: 'var(--danger-color)' }} onClick={onDelete}><Trash2 className="w-4 h-4" /></button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', paddingLeft: '1rem', borderLeft: '1px solid var(--surface-border)' }}>
+          {veh.status === 'PENDING' && <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" style={{ padding: '.5rem .7rem', fontSize: '.78rem' }} disabled={saving} onClick={onApprove}><CheckCircle2 className="w-4 h-4" /> Duyệt</button>
+            <button className="btn btn-secondary" style={{ padding: '.5rem .7rem', fontSize: '.78rem', color: 'var(--danger-color)' }} disabled={saving} onClick={onReject}><ShieldAlert className="w-4 h-4" /> Từ chối</button>
+          </div>}
+          <div style={{ display: 'flex', gap: '0.25rem' }}>
+            <button className="btn-icon" aria-label={`Chỉnh sửa phương tiện ${veh.licensePlate ?? 'xe đạp'}`} title="Chỉnh sửa" disabled={saving} onClick={onEdit}><Edit className="w-4 h-4" /></button>
+            <button className="btn-icon" aria-label={`Xóa phương tiện ${veh.licensePlate ?? 'xe đạp'}`} title="Xóa" style={{ color: 'var(--danger-color)' }} disabled={saving} onClick={onDelete}><Trash2 className="w-4 h-4" /></button>
+          </div>
         </div>
       </div>
     </div>
@@ -128,12 +143,19 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
     brand: veh?.brand ?? '',
     color: veh?.color ?? '',
     licensePlate: veh?.licensePlate ?? '',
+    licensePlateColor: veh?.licensePlateColor ?? (veh?.licensePlate ? 'WHITE' : null),
     status: veh?.status ?? 'PENDING',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const owner = eligibleResidents.find(resident => resident.userId === form.userId);
   const plateRequired = form.vehicleType !== 'BICYCLE';
+  const vehicleInfoChanged = isEdit && (form.userId !== veh!.userId
+    || form.vehicleType !== veh!.type
+    || form.brand.trim() !== veh!.brand.trim()
+    || form.color.trim() !== veh!.color.trim()
+    || (form.licensePlate ?? '').trim().toUpperCase() !== (veh!.licensePlate ?? '').trim().toUpperCase()
+    || form.licensePlateColor !== veh!.licensePlateColor);
   const set = <K extends keyof VehicleInput,>(key: K, value: VehicleInput[K]) => setForm(current => ({ ...current, [key]: value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -143,7 +165,8 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
     setSaving(true);
     setError('');
     try {
-      const result = isEdit ? await vehiclesApi.update(veh!.id, form) : await vehiclesApi.create(form);
+      const payload = { ...form, status: isEdit ? (vehicleInfoChanged ? 'PENDING' : veh!.status) : 'PENDING' } satisfies VehicleInput;
+      const result = isEdit ? await vehiclesApi.update(veh!.id, payload) : await vehiclesApi.create(payload);
       onSave(result);
       onClose();
     } catch (err) { setError(errorText(err)); }
@@ -151,16 +174,20 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
   };
 
   return (
-    <Modal title={isEdit ? 'Chỉnh sửa phương tiện' : 'Thêm phương tiện mới'} onClose={onClose} width={560}>
+    <Modal title={isEdit ? 'Chỉnh sửa phương tiện' : 'Thêm phương tiện cho cư dân'} onClose={onClose} width={560}>
       <form onSubmit={handleSubmit}>
+        <div style={{ margin: '1.25rem 1.5rem 0', padding: '.8rem .9rem', borderRadius: 'var(--radius-md)', background: 'var(--primary-light)', color: 'var(--text-secondary)', fontSize: '.82rem' }}>
+          <ShieldCheck className="w-4 h-4" style={{ verticalAlign: '-.15em', marginRight: '.35rem', color: 'var(--primary-color)' }} />
+          {isEdit && vehicleInfoChanged ? 'Thông tin thay đổi sẽ quay về trạng thái Chờ duyệt để ban quản lý kiểm tra lại.' : 'Phương tiện mới luôn được lưu ở trạng thái Chờ duyệt. Ban quản lý sẽ là người quyết định duyệt hoặc từ chối.'}
+        </div>
         <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
-          {plateRequired ? <label className="form-group" style={{ marginBottom: 0 }}>Biển số xe <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" placeholder={form.vehicleType === 'MOTORBIKE' ? '59A1-123.45' : '30A-123.45'} value={form.licensePlate ?? ''} onChange={e => set('licensePlate', e.target.value)} required /></label> : <div style={{ padding: '.75rem 0', color: 'var(--text-muted)', fontSize: '.78rem' }}>Xe đạp không cần biển số.</div>}
-          <label className="form-group" style={{ marginBottom: 0 }}>Loại xe <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.vehicleType} onChange={e => { const vehicleType = e.target.value as VehicleInput['vehicleType']; setForm(current => ({ ...current, vehicleType, licensePlate: vehicleType === 'BICYCLE' ? null : current.licensePlate })); }} required><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option><option value="BICYCLE">Xe đạp</option></select></label>
+          {plateRequired ? <><label className="form-group" style={{ marginBottom: 0 }}>Biển số xe <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" placeholder={form.vehicleType === 'MOTORBIKE' ? '59A1-123.45' : '30A-123.45'} value={form.licensePlate ?? ''} onChange={e => set('licensePlate', e.target.value)} required /></label><label className="form-group" style={{ marginBottom: 0 }}>Màu biển số <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.licensePlateColor ?? 'WHITE'} onChange={e => set('licensePlateColor', e.target.value as LicensePlateColor)} required><option value="WHITE">Trắng · cá nhân</option><option value="YELLOW">Vàng · kinh doanh</option><option value="BLUE">Xanh · cơ quan</option><option value="RED">Đỏ · đặc thù</option></select></label></> : <div style={{ gridColumn: '1 / 3', padding: '.75rem 0', color: 'var(--text-muted)', fontSize: '.78rem' }}>Xe đạp không cần biển số hoặc màu biển số.</div>}
+          <label className="form-group" style={{ marginBottom: 0 }}>Loại xe <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.vehicleType} onChange={e => { const vehicleType = e.target.value as VehicleInput['vehicleType']; setForm(current => ({ ...current, vehicleType, licensePlate: vehicleType === 'BICYCLE' ? null : current.licensePlate, licensePlateColor: vehicleType === 'BICYCLE' ? null : current.licensePlateColor ?? 'WHITE' })); }} required><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option><option value="BICYCLE">Xe đạp</option></select></label>
           <label className="form-group" style={{ marginBottom: 0 }}>Hãng xe<input className="form-input" placeholder="Honda, Toyota…" value={form.brand} onChange={e => set('brand', e.target.value)} /></label>
           <label className="form-group" style={{ marginBottom: 0 }}>Màu sắc<input className="form-input" placeholder="Đen, Trắng…" value={form.color} onChange={e => set('color', e.target.value)} /></label>
           <label className="form-group" style={{ marginBottom: 0, gridColumn: '1 / 3' }}>Cư dân sở hữu <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.userId} onChange={e => set('userId', e.target.value)} required><option value="">Chọn cư dân…</option>{eligibleResidents.map(resident => <option key={resident.userId} value={resident.userId!}>{resident.name} · Căn hộ {resident.apartment}</option>)}</select></label>
           <label className="form-group" style={{ marginBottom: 0 }}>Căn hộ<input className="form-input" value={owner?.apartment ?? veh?.apartment ?? '—'} readOnly disabled /></label>
-          <label className="form-group" style={{ marginBottom: 0 }}>Trạng thái <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.status} onChange={e => set('status', e.target.value as VehicleInput['status'])} required><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Từ chối</option></select></label>
+          <div className="form-group" style={{ marginBottom: 0 }}><span style={{ display: 'block', marginBottom: '.5rem' }}>Trạng thái</span><div style={{ minHeight: 46, display: 'flex', alignItems: 'center', padding: '.65rem .8rem', borderRadius: 'var(--radius-md)', background: 'var(--input-bg)', border: '1px solid var(--surface-border)' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', color: STATUS_CFG[form.status].color, fontWeight: 700, fontSize: '.82rem' }}><Clock className="w-4 h-4" /> {STATUS_CFG[form.status].label}</span></div></div>
           <label className="form-group" style={{ marginBottom: 0 }}>Ngày đăng ký<input className="form-input" value={veh?.registerDate ?? 'Tự động khi lưu'} readOnly disabled /></label>
         </div>
         {!eligibleResidents.length && <div style={{ margin: '0 1.5rem 1rem', padding: '.75rem', borderRadius: 'var(--radius-md)', background: 'var(--warning-light)', color: 'var(--warning-color)', fontSize: '.82rem' }}>Chưa có cư dân đang ở được liên kết tài khoản để gán phương tiện.</div>}
@@ -168,7 +195,7 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={saving || !eligibleResidents.length}>
-            {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu...</> : <><Save className="w-4 h-4" /> {isEdit ? 'Lưu thay đổi' : 'Thêm phương tiện'}</>}
+            {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu...</> : <><Save className="w-4 h-4" /> {isEdit ? (vehicleInfoChanged ? 'Lưu và chờ duyệt lại' : 'Lưu thay đổi') : 'Thêm vào danh sách chờ duyệt'}</>}
           </button>
         </div>
       </form>
@@ -213,11 +240,12 @@ export function VehicleManagementPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('PENDING');
   const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
   const [selected, setSelected] = useState<Vehicle | null>(null);
   const { toast, showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
+  const [savingId, setSavingId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -245,7 +273,24 @@ export function VehicleManagementPage() {
       const idx = prev.findIndex(x => x.id === v.id);
       return idx >= 0 ? prev.map(x => x.id === v.id ? v : x) : [v, ...prev];
     });
-    showToast(modal === 'edit' ? 'Đã cập nhật phương tiện thành công.' : 'Đã thêm phương tiện mới.');
+    const returnedToPending = modal === 'edit' && selected?.status === 'APPROVED' && v.status === 'PENDING';
+    showToast(modal === 'edit'
+      ? (returnedToPending ? 'Đã cập nhật. Phương tiện đang chờ ban quản lý duyệt lại.' : 'Đã cập nhật phương tiện thành công.')
+      : 'Đã thêm phương tiện vào danh sách chờ duyệt.');
+  };
+
+  const updateVehicleStatus = async (veh: Vehicle, status: 'APPROVED' | 'REJECTED') => {
+    const reason = status === 'REJECTED' ? window.prompt('Nhập lý do từ chối để cư dân biết cách bổ sung/sửa lại hồ sơ:')?.trim() : undefined;
+    if (status === 'REJECTED' && !reason) return;
+    if (status === 'REJECTED' && !window.confirm(`Từ chối đăng ký phương tiện ${veh.licensePlate ?? 'xe đạp không có biển số'} của ${veh.ownerName}?`)) return;
+    setSavingId(veh.id);
+    setError('');
+    try {
+      const updated = await vehiclesApi.updateStatus(veh.id, status, reason);
+      setVehicles(current => current.map(item => item.id === updated.id ? updated : item));
+      showToast(status === 'APPROVED' ? 'Đã duyệt phương tiện.' : 'Đã từ chối đăng ký phương tiện.');
+    } catch (err) { setError(errorText(err)); }
+    finally { setSavingId(''); }
   };
 
   const handleDelete = () => {
@@ -273,28 +318,38 @@ export function VehicleManagementPage() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Quản lý phương tiện</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Danh sách các phương tiện đã đăng ký đỗ tại tòa nhà</p>
+          <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Duyệt & quản lý phương tiện</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Ban quản lý duyệt đăng ký của cư dân trước khi bảo vệ cho phép phương tiện ra vào.</p>
         </div>
         <div style={{ display: 'flex', gap: '0.625rem' }}>
           <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={handleRefresh}>
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} />
           </button>
           <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} onClick={() => setModal('create')}>
-            <Plus className="w-4 h-4" /> Đăng ký xe mới
+            <Plus className="w-4 h-4" /> Thêm phương tiện
           </button>
+        </div>
+      </div>
+
+      <div className="solid-panel" style={{ display: 'flex', alignItems: 'flex-start', gap: '.75rem', padding: '1rem 1.1rem' }}>
+        <ShieldCheck className="w-5 h-5" style={{ color: 'var(--primary-color)', flexShrink: 0, marginTop: '.1rem' }} />
+        <div style={{ fontSize: '.84rem', lineHeight: 1.55 }}>
+          <b>Quy trình duyệt</b>
+          <div style={{ color: 'var(--text-secondary)' }}>Cư dân đăng ký tại Cổng cư dân → phương tiện ở trạng thái <b>Chờ duyệt</b> → ban quản lý chọn <b>Duyệt</b> hoặc <b>Từ chối</b> → bảo vệ chỉ tra cứu được phương tiện đã duyệt.</div>
         </div>
       </div>
 
       {error && <div style={{ padding: '.75rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.85rem' }}><AlertTriangle className="w-4 h-4" style={{ verticalAlign: '-.15em', marginRight: '.35rem' }} />{error}</div>}
 
       {/* Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '1rem' }}>
         {[
           { label: 'Tổng xe đăng ký', value: vehicles.length, icon: <Car className="w-4 h-4" />, color: 'var(--primary-color)' },
           { label: 'Ô tô', value: carsCount, icon: <Car className="w-4 h-4" />, color: '#3b82f6' },
           { label: 'Xe máy', value: motoCount, icon: <Bike className="w-4 h-4" />, color: '#ec4899' },
-          { label: 'Xe cần duyệt', value: vehicles.filter(v => v.status === 'PENDING').length, icon: <Clock className="w-4 h-4" />, color: '#f59e0b' },
+          { label: 'Chờ ban quản lý duyệt', value: vehicles.filter(v => v.status === 'PENDING').length, icon: <Clock className="w-4 h-4" />, color: '#f59e0b' },
+          { label: 'Đã duyệt', value: vehicles.filter(v => v.status === 'APPROVED').length, icon: <ShieldCheck className="w-4 h-4" />, color: '#10b981' },
+          { label: 'Từ chối', value: vehicles.filter(v => v.status === 'REJECTED').length, icon: <ShieldAlert className="w-4 h-4" />, color: '#f43f5e' },
         ].map(s => (
           <div key={s.label} style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -324,7 +379,7 @@ export function VehicleManagementPage() {
         <select className="form-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ padding: '0.5rem', fontSize: '0.825rem', minWidth: 160 }}>
           <option value="">Tất cả trạng thái</option>
           <option value="APPROVED">Đã duyệt</option>
-          <option value="PENDING">Chờ duyệt</option>
+          <option value="PENDING">Chờ ban quản lý duyệt</option>
           <option value="REJECTED">Từ chối</option>
         </select>
 
@@ -350,6 +405,9 @@ export function VehicleManagementPage() {
               key={veh.id} veh={veh}
               onEdit={() => { setSelected(veh); setModal('edit'); }}
               onDelete={() => { setSelected(veh); setModal('delete'); }}
+              onApprove={() => void updateVehicleStatus(veh, 'APPROVED')}
+              onReject={() => void updateVehicleStatus(veh, 'REJECTED')}
+              saving={savingId === veh.id}
             />
           ))
         )}
