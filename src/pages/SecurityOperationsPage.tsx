@@ -5,6 +5,22 @@ import { ApiError } from '../api/client';
 
 const initialVerify: VerifyAccessInput = { subjectType: 'RESIDENT', subjectName: '', identifier: '', apartmentCode: '', accessMethod: 'MANUAL', direction: 'IN', decision: 'ALLOWED', note: '' };
 const initialIncident: CreateIncidentInput = { title: '', incidentType: 'UNUSUAL_ACCESS', severity: 'MEDIUM', location: '', description: '' };
+const courierCompanies = [
+  'SPX Express (Shopee)',
+  'Giao Hàng Nhanh (GHN)',
+  'Giao Hàng Tiết Kiệm (GHTK)',
+  'Viettel Post',
+  'J&T Express',
+  'VNPost / EMS',
+  'Ninja Van',
+  'BEST Express',
+  'GrabExpress',
+  'Ahamove',
+  'Lazada Logistics (LEX)',
+  'Nhất Tín Express',
+  'DHL Express',
+  'FedEx',
+] as const;
 
 function errorText(error: unknown) { return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.'; }
 function timeText(value: string) { return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }); }
@@ -36,6 +52,8 @@ export function SecurityOperationsPage() {
   const [incidents, setIncidents] = useState<SecurityIncident[]>([]);
   const [deliveries, setDeliveries] = useState<SecurityVisitor[]>([]);
   const [deliveryForm, setDeliveryForm] = useState<SecurityDeliveryInput>({ apartmentCode: '', shipperName: '', shipperPhone: '', orderCode: null });
+  const [deliveryCompany, setDeliveryCompany] = useState('');
+  const [customDeliveryCompany, setCustomDeliveryCompany] = useState('');
   const [verifyForm, setVerifyForm] = useState(initialVerify);
   const [incidentForm, setIncidentForm] = useState(initialIncident);
   const [query, setQuery] = useState('');
@@ -189,6 +207,8 @@ export function SecurityOperationsPage() {
       const created = await accessApi.createDelivery({ ...deliveryForm, apartmentCode: deliveryForm.apartmentCode.trim(), shipperName: deliveryForm.shipperName.trim(), shipperPhone: deliveryForm.shipperPhone.trim(), orderCode: deliveryForm.orderCode?.trim() || null });
       setDeliveries(current => [created, ...current]);
       setDeliveryForm({ apartmentCode: '', shipperName: '', shipperPhone: '', orderCode: null });
+      setDeliveryCompany('');
+      setCustomDeliveryCompany('');
       setMessage('Đã lập phiếu giao hàng. Cư dân đã nhận thông báo xác nhận.');
     } catch (err) { setError(errorText(err)); }
     finally { setDeliverySaving(false); }
@@ -247,7 +267,8 @@ export function SecurityOperationsPage() {
       <p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '1rem' }}>Shipper có thể đến bất kỳ lúc nào. Bảo vệ lập phiếu tại đây; cư dân xác nhận để shipper vào. Nếu cư dân không thấy thông báo hoặc không nghe máy, bấm “Tạm nhận tại chốt” để shipper giao hàng và rời đi.</p>
       <form onSubmit={createDelivery} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr)) auto', gap: '.65rem', alignItems: 'end' }}>
         <label className="form-group" style={{ marginBottom: 0 }}>Căn hộ<input className="form-input" required value={deliveryForm.apartmentCode} onChange={event => setDeliveryForm({ ...deliveryForm, apartmentCode: event.target.value })} placeholder="A-101" /></label>
-        <label className="form-group" style={{ marginBottom: 0 }}>Shipper / đơn vị<input className="form-input" required value={deliveryForm.shipperName} onChange={event => setDeliveryForm({ ...deliveryForm, shipperName: event.target.value })} placeholder="Shopee Express" /></label>
+        <label className="form-group" style={{ marginBottom: 0 }}>Đơn vị giao hàng<select className="form-input" required value={deliveryCompany} onChange={event => { const company = event.target.value; setDeliveryCompany(company); setDeliveryForm(current => ({ ...current, shipperName: company === 'OTHER' ? '' : company })); }}><option value="">Chọn đơn vị</option>{courierCompanies.map(company => <option key={company} value={company}>{company}</option>)}<option value="OTHER">Khác</option></select></label>
+        {deliveryCompany === 'OTHER' && <label className="form-group" style={{ marginBottom: 0 }}>Tên đơn vị khác<input className="form-input" required value={customDeliveryCompany} onChange={event => { const company = event.target.value; setCustomDeliveryCompany(company); setDeliveryForm(current => ({ ...current, shipperName: company })); }} placeholder="Nhập tên đơn vị giao hàng" /></label>}
         <label className="form-group" style={{ marginBottom: 0 }}>Số điện thoại<input className="form-input" required value={deliveryForm.shipperPhone} onChange={event => setDeliveryForm({ ...deliveryForm, shipperPhone: event.target.value })} placeholder="09…" /></label>
         <label className="form-group" style={{ marginBottom: 0 }}>Mã đơn (nếu có)<input className="form-input" value={deliveryForm.orderCode ?? ''} onChange={event => setDeliveryForm({ ...deliveryForm, orderCode: event.target.value })} placeholder="Không bắt buộc" /></label>
         <button className="btn btn-primary" type="submit" disabled={deliverySaving}>{deliverySaving ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Lập phiếu</button>
