@@ -20,10 +20,24 @@ export function AuthenticatedImage({ src, alt, onError, ...props }: Authenticate
       return () => { disposed = true; };
     }
 
+    // URL ngoai he thong khong duoc gui kem access token. Ngoai viec tranh lo
+    // token sang domain khac, cach nay van giu tuong thich voi o nhap URL anh
+    // trong cac form quan tri.
+    let resolved: URL;
+    try {
+      resolved = new URL(src, window.location.href);
+    } catch {
+      return () => { disposed = true; };
+    }
+    if (resolved.origin !== window.location.origin) {
+      setObjectUrl(resolved.href);
+      return () => { disposed = true; };
+    }
+
     const load = async () => {
       try {
         const token = tokens.access();
-        const response = await fetch(src, {
+        const response = await fetch(resolved.href, {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
         if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
