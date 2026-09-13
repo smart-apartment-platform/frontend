@@ -1,7 +1,5 @@
 import { apiFetch } from './client';
 import { tatCaTrang, type Trang } from './trang';
-import { tokens } from './tokens';
-import { ApiError } from './client';
 
 export type VerificationStatus =
   | 'NOT_VERIFIED'
@@ -26,6 +24,7 @@ interface ResidentResponse {
   verificationStatus: VerificationStatus;
   dateOfBirth: string | null;   // YYYY-MM-DD
   nationality: string | null;
+  hometown: string | null;
   address: string | null;
   issueDate: string | null;     // YYYY-MM-DD
   expiryDate: string | null;    // YYYY-MM-DD
@@ -58,6 +57,7 @@ export interface Resident {
   verificationStatus: VerificationStatus;
   dateOfBirth: string | null;
   nationality: string | null;
+  hometown: string | null;
   address: string | null;
   issueDate: string | null;
   expiryDate: string | null;
@@ -81,6 +81,7 @@ function toResident(r: ResidentResponse): Resident {
     verificationStatus: r.verificationStatus,
     dateOfBirth: r.dateOfBirth,
     nationality: r.nationality,
+    hometown: r.hometown,
     address: r.address,
     issueDate: r.issueDate,
     expiryDate: r.expiryDate,
@@ -88,7 +89,7 @@ function toResident(r: ResidentResponse): Resident {
   };
 }
 
-export type ResidentInput = Omit<Resident, 'id' | 'userId' | 'verificationStatus' | 'dateOfBirth' | 'nationality' | 'address' | 'issueDate' | 'expiryDate' | 'verifiedAt'>;
+export type ResidentInput = Omit<Resident, 'id' | 'userId' | 'verificationStatus' | 'dateOfBirth' | 'nationality' | 'hometown' | 'address' | 'issueDate' | 'expiryDate' | 'verifiedAt'>;
 
 /** Chuỗi rỗng bỏ hẳn khỏi payload: backend đánh @Email/@Pattern, gửi "" sẽ trượt validate. */
 function toPayload(input: Partial<ResidentInput>) {
@@ -106,13 +107,14 @@ function toPayload(input: Partial<ResidentInput>) {
   };
 }
 
-/** Kết quả OCR từ FPT.AI, trả về để cư dân kiểm tra trước khi xác nhận. */
+/** Kết quả OCR trả về để cư dân kiểm tra trước khi xác nhận. */
 export interface CccdOcrResult {
   citizenId: string | null;
   fullName: string | null;
   dateOfBirth: string | null;   // YYYY-MM-DD
   gender: string | null;
   nationality: string | null;
+  hometown: string | null;
   address: string | null;
   issueDate: string | null;     // YYYY-MM-DD
   expiryDate: string | null;    // YYYY-MM-DD
@@ -125,6 +127,7 @@ export interface ConfirmCccdRequest {
   dateOfBirth: string | null;
   gender: string | null;
   nationality: string | null;
+  hometown: string | null;
   address: string | null;
   issueDate: string | null;
   expiryDate: string | null;
@@ -170,31 +173,20 @@ export const residentsApi = {
     }),
 
   /**
-   * Bước 1 xác thực CCCD: upload ảnh để OCR.
-   * Backend gọi FPT.AI và trả về kết quả để cư dân kiểm tra.
+   * Bước 1 xác thực CCCD: upload đủ ảnh mặt trước và mặt sau để OCR.
+   * Mặt trước lấy thông tin định danh; mặt sau lấy ngày cấp/ngày hết hạn.
+   * Backend gọi dịch vụ OCR và trả về kết quả đã gộp để cư dân kiểm tra.
    * CHƯA lưu chính thức vào hồ sơ.
    * Gọi: POST /api/v1/residence/residents/me/verify-cccd (multipart/form-data)
    */
-  verifyCccd: async (image: File): Promise<CccdOcrResult> => {
+  verifyCccd: async (frontImage: File, backImage: File): Promise<CccdOcrResult> => {
     const formData = new FormData();
-    formData.append('image', image);
-
-    const headers: Record<string, string> = {};
-    const token = tokens.access();
-    if (token) headers.Authorization = `Bearer ${token}`;
-
-    const res = await fetch('/api/v1/residence/residents/me/verify-cccd', {
+    formData.append('frontImage', frontImage);
+    formData.append('backImage', backImage);
+    return apiFetch<CccdOcrResult>('/residence/residents/me/verify-cccd', {
       method: 'POST',
-      headers,
       body: formData,
     });
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new ApiError(res.status, data.detail || 'OCR CCCD thất bại');
-    }
-
-    return res.json() as Promise<CccdOcrResult>;
   },
 
   /**

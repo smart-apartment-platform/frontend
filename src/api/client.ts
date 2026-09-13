@@ -94,25 +94,29 @@ export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> 
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const token = tokens.access();
     if (!anonymous && token) headers.Authorization = `Bearer ${token}`;
+    const isFormData = body instanceof FormData;
+    if (isFormData) delete headers['Content-Type'];
     return fetch(`${BASE}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // Để browser tự thêm multipart boundary cho FormData. Tự set boundary
+      // ở đây sẽ làm backend không đọc được hai file CCCD.
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     });
   };
 
   let res = await send();
 
-  // 401 có thể là token hết hạn (gia hạn được) hoặc đã bị thu hồi khi đăng xuất
-  // (không gia hạn được). Thử đúng một lần rồi mới kết luận.
-  if (res.status === 401 && !anonymous && tokens.refresh()) {
-    if (await refreshOnce()) {
-      res = await send();
-    } else {
-      tokens.clear();
-      onSessionLost();
-      throw await readError(res);
-    }
+  // 401 có thể là token hết hạn (gia hạn được) hoặc đã bị thu hồi khi đăng xuất.
+  // Thử đúng một lần. Nếu request sau refresh vẫn 401 (ví dụ identity-service vừa
+  // đổi khóa JWT khi restart), phải dọn phiên ngay thay vì giữ user cũ trên màn hình.
+  if (res.status === 401 && !anonymous && tokens.refresh() && await refreshOnce()) {
+    res = await send();
+  }
+
+  if (res.status === 401 && !anonymous) {
+    tokens.clear();
+    onSessionLost();
   }
 
   if (!res.ok) throw await readError(res);

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type Camera } from '../mocks/api';
+import { camerasApi, type Camera, type CameraInput } from '../api/cameras';
+import { ApiError } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import {
   Video, Search, Plus, Trash2, X, Save, RefreshCw, AlertTriangle,
@@ -14,6 +15,10 @@ const STATUS_CFG = {
   OFFLINE: { label: 'Mất kết nối', color: '#f43f5e', icon: WifiOff },
   MAINTENANCE: { label: 'Đang bảo trì', color: '#f59e0b', icon: Settings2 },
 } as const;
+
+function errorText(error: unknown) {
+  return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
+}
 
 /* ─── Modal portal ─── */
 function Modal({ title, onClose, children, width = 520 }: { title?: string; onClose: () => void; children: React.ReactNode; width?: number }) {
@@ -43,7 +48,7 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
 /* ─── Form Modal ─── */
 function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () => void; onSave: (c: Camera) => void }) {
   const isEdit = !!cam;
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<CameraInput>({
     name: cam?.name ?? '',
     location: cam?.location ?? '',
     status: cam?.status ?? 'ONLINE' as Camera['status'],
@@ -52,16 +57,19 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
     brand: cam?.brand ?? 'Hikvision',
   });
   const [saving, setSaving] = useState(false);
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const [error, setError] = useState('');
+  const set = (key: keyof CameraInput, value: string) => setForm(current => ({ ...current, [key]: value } as CameraInput));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setError('');
     try {
-      const result = isEdit ? await api.updateCamera(cam!.id, form) : await api.createCamera(form);
+      const result = isEdit ? await camerasApi.update(cam!.id, form) : await camerasApi.create(form);
       onSave(result);
       onClose();
-    } finally { setSaving(false); }
+    } catch (err) { setError(errorText(err)); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -78,11 +86,11 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
             <div key={f.k} className="form-group" style={{ marginBottom: 0, gridColumn: f.span ? `span ${f.span}` : undefined }}>
               <label className="form-label">{f.l} {f.r && <span style={{ color: 'var(--danger-color)' }}>*</span>}</label>
               {f.select ? (
-                <select className="form-input" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required>
+                <select className="form-input" value={(form as any)[f.k]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required>
                   {f.select.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
                 </select>
               ) : (
-                <input className="form-input" type="text" placeholder={f.p} value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required={!!f.r} />
+                <input className="form-input" type="text" placeholder={f.p} value={form[f.k as keyof CameraInput]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required={!!f.r} />
               )}
             </div>
           ))}
@@ -103,6 +111,7 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
             </div>
           </div>
         </div>
+        {error && <div style={{ margin: '0 1.5rem 1rem', padding: '.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.82rem' }}><AlertTriangle className="w-4 h-4" style={{ verticalAlign: '-.15em', marginRight: '.35rem' }} />{error}</div>}
         <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -117,7 +126,8 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
 /* ─── Delete Confirm ─── */
 function DeleteModal({ cam, onClose, onConfirm }: { cam: Camera; onClose: () => void; onConfirm: () => void }) {
   const [deleting, setDeleting] = useState(false);
-  const handle = async () => { setDeleting(true); await api.deleteCamera(cam.id); onConfirm(); onClose(); };
+  const [error, setError] = useState('');
+  const handle = async () => { setDeleting(true); setError(''); try { await camerasApi.remove(cam.id); onConfirm(); onClose(); } catch (err) { setError(errorText(err)); } finally { setDeleting(false); } };
   return (
     <Modal title="Xác nhận gỡ Camera" onClose={onClose} width={420}>
       <div style={{ padding: '1.5rem' }}>
@@ -130,6 +140,7 @@ function DeleteModal({ cam, onClose, onConfirm }: { cam: Camera; onClose: () => 
             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Hệ thống sẽ mất kết nối với camera này.</p>
           </div>
         </div>
+        {error && <p style={{ color: 'var(--danger-color)', fontSize: '.82rem' }}>{error}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
           <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
@@ -147,6 +158,7 @@ export function CameraManagementPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [error, setError] = useState('');
   const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
   const [selected, setSelected] = useState<Camera | null>(null);
   const { toast, showToast } = useToast();
@@ -154,9 +166,10 @@ export function CameraManagementPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const data = await api.getCameras();
-    setCameras(data);
-    setLoading(false);
+    setError('');
+    try { setCameras(await camerasApi.list()); }
+    catch (err) { setError(errorText(err)); }
+    finally { setLoading(false); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -184,6 +197,7 @@ export function CameraManagementPage() {
 
   const onlineCount = cameras.filter(c => c.status === 'ONLINE').length;
   const offlineCount = cameras.filter(c => c.status === 'OFFLINE').length;
+  const maintenanceCount = cameras.filter(c => c.status === 'MAINTENANCE').length;
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minHeight: 'calc(100vh - 4rem)' }}>
@@ -193,6 +207,8 @@ export function CameraManagementPage() {
         </div>
       )}
 
+      {error && <div role="alert" style={{ padding: '.75rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.85rem', display: 'flex', alignItems: 'center', gap: '.5rem' }}><AlertTriangle className="w-4 h-4" />{error}</div>}
+
       {modal === 'create' && <CameraFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <CameraFormModal cam={selected} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'delete' && selected && <DeleteModal cam={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
@@ -201,11 +217,11 @@ export function CameraManagementPage() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Hệ thống Camera An Ninh</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Giám sát trực tuyến CCTV toàn khu vực</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Theo dõi trạng thái cấu hình camera an ninh trong khu vực</p>
         </div>
         <div style={{ display: 'flex', gap: '0.625rem' }}>
           <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={handleRefresh}>
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới feed
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới danh sách
           </button>
           <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} onClick={() => setModal('create')}>
             <Plus className="w-4 h-4" /> Thêm Camera
@@ -227,15 +243,9 @@ export function CameraManagementPage() {
           <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#f43f5e', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Mất tín hiệu</div>
           <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#f43f5e' }}>{offlineCount}</div>
         </div>
-        <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981' }} />
-            <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>CCTV Server: OK</span>
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#3b82f6' }} />
-            <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>Storage: 78%</span>
-          </div>
+        <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#f59e0b', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Đang bảo trì</div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#f59e0b' }}>{maintenanceCount}</div>
         </div>
       </div>
 
@@ -257,7 +267,7 @@ export function CameraManagementPage() {
         <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Đang xem: {filtered.length} luồng</span>
       </div>
 
-      {/* Grid: Live CCTV Feed Look */}
+      {/* Grid: trạng thái và cấu hình camera */}
       {loading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
           {Array.from({ length: 6 }).map((_, i) => (
@@ -285,12 +295,10 @@ export function CameraManagementPage() {
               }}>
                 {/* The "Video Feed" area */}
                 <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundImage: isOnline ? 'radial-gradient(circle at center, #1e293b 0%, #0f172a 100%)' : 'none', backgroundSize: '4px 4px' }}>
-                  {/* Fake scanline effect */}
-                  {isOnline && <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(rgba(255,255,255,0) 50%, rgba(0,0,0,0.05) 50%)', backgroundSize: '100% 4px', pointerEvents: 'none', opacity: 0.5 }} />}
-                  
                   {isOnline ? (
-                    <div style={{ opacity: 0.2, color: 'white' }}>
+                    <div style={{ opacity: 0.75, color: 'rgba(255,255,255,0.8)', textAlign: 'center' }}>
                       <Video className="w-16 h-16" />
+                      <div style={{ fontSize: '0.72rem', marginTop: '0.35rem' }}>Đã cấu hình · Chưa có luồng trực tiếp</div>
                     </div>
                   ) : (
                     <div style={{ textAlign: 'center', color: '#f43f5e' }}>
@@ -307,18 +315,10 @@ export function CameraManagementPage() {
                         <MapPin className="w-3 h-3" /> {cam.location}
                       </div>
                     </div>
-                    {isOnline && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', background: 'rgba(0,0,0,0.6)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
-                        {/* Blinking red dot */}
-                        <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444', animation: 'pulse 1.5s infinite' }} />
-                        <span style={{ color: '#ef4444', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '1px' }}>REC</span>
-                        <style>{`@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.2; } 100% { opacity: 1; } }`}</style>
-                      </div>
-                    )}
                   </div>
 
                   {/* Overlay Settings Button (appears on hover) */}
-                  <div style={{ position: 'absolute', top: '0.75rem', right: isOnline ? '3.5rem' : '0.75rem', display: 'flex', gap: '0.25rem' }}>
+                  <div style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', display: 'flex', gap: '0.25rem' }}>
                      <button className="btn-icon" style={{ background: 'rgba(0,0,0,0.5)', color: 'white', border: 'none', padding: '0.35rem' }} onClick={() => { setSelected(cam); setModal('edit'); }}>
                        <Settings className="w-4 h-4" />
                      </button>
