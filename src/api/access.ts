@@ -42,6 +42,7 @@ export interface SecurityVehicle {
   apartmentCode: string;
   status: string;
   createdAt: string;
+  licensePlateColor: 'WHITE' | 'YELLOW' | 'BLUE' | 'RED' | null;
 }
 
 export interface SecurityVisitor {
