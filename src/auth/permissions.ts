@@ -21,7 +21,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/resident/notifications': ['RESIDENT'],
   '/resident/facilities': ['RESIDENT'],
   '/resident/assistant': ['RESIDENT'],
-  // Camera và quản lý phương tiện giữ nguyên màn hình hiện tại; chưa mở rộng logic ở đây.
+  // Camera là nghiệp vụ của bảo vệ; quản lý phương tiện thuộc ban quản lý.
   '/cameras': ['SECURITY'],
   '/security': ['SECURITY'],
   '/operations': ['MANAGER'],

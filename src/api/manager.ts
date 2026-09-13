@@ -46,6 +46,20 @@ export interface ManagerRequest {
   status: ManagerRequestStatus;
 }
 
+export type ManagerBookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+export interface ManagerBooking {
+  id: string;
+  facilityId: string;
+  userId: string;
+  facility: string;
+  apartmentCode: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  status: ManagerBookingStatus;
+  createdAt: string;
+}
+
 export type NotificationAudience = 'GENERAL' | 'PERSONAL';
 export interface ManagerNotificationInput {
   audience: NotificationAudience;
@@ -65,6 +79,9 @@ export const managerApi = {
   requests: () => apiFetch<ManagerRequest[]>('/residence/resident/admin/requests'),
   updateRequestStatus: (id: string, status: ManagerRequestStatus) =>
     apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}`, { method: 'PATCH', body: { status } }),
+  bookings: () => apiFetch<ManagerBooking[]>('/residence/resident/admin/bookings'),
+  updateBookingStatus: (id: string, status: ManagerBookingStatus) =>
+    apiFetch<ManagerBooking>(`/residence/resident/admin/bookings/${id}`, { method: 'PATCH', body: { status } }),
   createNotification: (input: ManagerNotificationInput) =>
     apiFetch('/residence/resident/admin/notifications', { method: 'POST', body: input }),
 };
