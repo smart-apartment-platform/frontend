@@ -27,10 +27,11 @@ export interface ManagerVisitor {
   name: string;
   phone: string;
   apartmentCode: string;
-  date: string;
+  date: string | null;
   purpose: string;
   status: ManagerVisitorStatus;
   code: string;
+  orderCode: string | null;
   createdAt: string;
 }
 
