@@ -21,6 +21,29 @@ export interface AccessEvent {
   occurredAt: string;
 }
 
+export interface SecurityResident {
+  id: string;
+  fullName: string;
+  idCard: string;
+  block: string;
+  apartmentCode: string;
+  phone: string | null;
+  status: string;
+  verificationStatus: string;
+}
+
+export interface SecurityVehicle {
+  id: string;
+  licensePlate: string;
+  vehicleType: string;
+  brand: string | null;
+  color: string | null;
+  ownerName: string;
+  apartmentCode: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface VerifyAccessInput {
   subjectType: string;
   subjectName: string;
@@ -55,6 +78,8 @@ export interface CreateIncidentInput {
 export const accessApi = {
   dashboard: () => apiFetch<SecurityDashboard>('/access/security/dashboard'),
   events: (query = '') => apiFetch<AccessEvent[]>(`/access/security/access-events${query ? `?query=${encodeURIComponent(query)}` : ''}`),
+  residents: (query: string) => apiFetch<SecurityResident[]>(`/access/security/residents?query=${encodeURIComponent(query)}`),
+  vehicles: (query: string) => apiFetch<SecurityVehicle[]>(`/access/security/vehicles?query=${encodeURIComponent(query)}`),
   verify: (input: VerifyAccessInput) => apiFetch<AccessEvent>('/access/security/access-events/verify', { method: 'POST', body: input }),
   incidents: () => apiFetch<SecurityIncident[]>('/access/security/incidents'),
   createIncident: (input: CreateIncidentInput) => apiFetch<SecurityIncident>('/access/security/incidents', { method: 'POST', body: input }),
