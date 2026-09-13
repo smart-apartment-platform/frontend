@@ -2,12 +2,14 @@ import { apiFetch } from './client';
 
 export type VehicleType = 'CAR' | 'MOTORBIKE' | 'BICYCLE';
 export type VehicleStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type LicensePlateColor = 'WHITE' | 'YELLOW' | 'BLUE' | 'RED';
 
 /** Mô hình màn hình quản lý phương tiện, được ánh xạ từ AdminVehicle của residence-service. */
 export interface Vehicle {
   id: string;
   userId: string;
   licensePlate: string | null;
+  licensePlateColor: LicensePlateColor | null;
   type: VehicleType;
   brand: string;
   color: string;
@@ -24,6 +26,7 @@ export interface VehicleInput {
   color: string;
   licensePlate: string | null;
   status: VehicleStatus;
+  licensePlateColor: LicensePlateColor | null;
 }
 
 interface AdminVehicleResponse {
@@ -37,6 +40,7 @@ interface AdminVehicleResponse {
   licensePlate: string | null;
   status: VehicleStatus;
   createdAt: string;
+  licensePlateColor: LicensePlateColor | null;
 }
 
 function toVehicle(value: AdminVehicleResponse): Vehicle {
@@ -44,6 +48,7 @@ function toVehicle(value: AdminVehicleResponse): Vehicle {
     id: value.id,
     userId: value.userId,
     licensePlate: value.licensePlate,
+    licensePlateColor: value.licensePlateColor ?? (value.licensePlate ? 'WHITE' : null),
     type: value.vehicleType,
     brand: value.brand ?? '',
     color: value.color ?? '',
@@ -68,6 +73,12 @@ export const vehiclesApi = {
     toVehicle(await apiFetch<AdminVehicleResponse>(`/residence/resident/admin/vehicles/${id}`, {
       method: 'PATCH',
       body: input,
+    })),
+
+  updateStatus: async (id: string, status: VehicleStatus, reason?: string): Promise<Vehicle> =>
+    toVehicle(await apiFetch<AdminVehicleResponse>(`/residence/resident/admin/vehicles/${id}/status`, {
+      method: 'PATCH',
+      body: { status, reason },
     })),
 
   remove: (id: string): Promise<void> =>
