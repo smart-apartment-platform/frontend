@@ -3,7 +3,8 @@ import { apiFetch } from './client';
 export interface ResidentOverview { apartmentCode: string; visitorsToday: number; openRequests: number; unreadNotifications: number; householdMemberCount: number; vehicleCount: number }
 export interface ResidentApartment { id: string; code: string; block: string; floor: number; areaSqm: number; bedrooms: number; bathrooms: number; status: string; monthlyFee: number; note: string | null; moveInDate: string | null }
 export interface HouseholdMember { id: string; fullName: string; relation: string; dob: string; phone: string | null; job: string | null }
-export interface ResidentVehicle { id: string; vehicleType: string; brand: string | null; licensePlate: string | null; status: string }
+export type LicensePlateColor = 'WHITE' | 'YELLOW' | 'BLUE' | 'RED';
+export interface ResidentVehicle { id: string; vehicleType: string; brand: string | null; color: string | null; licensePlate: string | null; licensePlateColor: LicensePlateColor | null; status: string }
 export interface ResidentApartmentView { apartment: ResidentApartment; members: HouseholdMember[]; vehicles: ResidentVehicle[] }
 export type VisitorStatus = 'PENDING' | 'APPROVED' | 'USED' | 'CANCELLED' | 'REJECTED' | 'HELD_AT_CHECKPOINT' | 'DELIVERED';
 export interface ResidentVisitor { id: string; name: string; phone: string; date: string | null; purpose: string; status: VisitorStatus; code: string; orderCode: string | null; createdAt: string }
@@ -20,7 +21,8 @@ export interface BookingInput { date: string; startTime: string; endTime: string
 export const residentPortalApi = {
   overview: () => apiFetch<ResidentOverview>('/residence/resident/overview'),
   apartment: () => apiFetch<ResidentApartmentView>('/residence/resident/apartment'),
-  createVehicle: (input: { vehicleType: string; brand: string; licensePlate: string | null }) => apiFetch<ResidentVehicle>('/residence/resident/vehicles', { method: 'POST', body: input }),
+  createVehicle: (input: { vehicleType: string; brand: string; color: string; licensePlate: string | null; licensePlateColor: LicensePlateColor | null }) => apiFetch<ResidentVehicle>('/residence/resident/vehicles', { method: 'POST', body: input }),
+  updateVehicle: (id: string, input: { vehicleType: string; brand: string; color: string; licensePlate: string | null; licensePlateColor: LicensePlateColor | null }) => apiFetch<ResidentVehicle>(`/residence/resident/vehicles/${id}`, { method: 'PATCH', body: input }),
   deleteVehicle: (id: string) => apiFetch<void>(`/residence/resident/vehicles/${id}`, { method: 'DELETE' }),
   visitors: () => apiFetch<ResidentVisitor[]>('/residence/resident/visitors'),
   createVisitor: (input: VisitorInput) => apiFetch<ResidentVisitor>('/residence/resident/visitors', { method: 'POST', body: input }),
