@@ -73,7 +73,7 @@ function VehicleListItem({ veh, onEdit, onDelete }: { veh: Vehicle; onEdit: () =
         minWidth: 140, textAlign: 'center', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.1)'
       }}>
         <div style={{ fontSize: '1.25rem', fontWeight: 900, fontFamily: 'monospace', color: '#111', letterSpacing: '2px', lineHeight: 1 }}>
-          {veh.licensePlate}
+          {veh.licensePlate ?? 'Không có biển số'}
         </div>
       </div>
 
@@ -133,11 +133,13 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const owner = eligibleResidents.find(resident => resident.userId === form.userId);
+  const plateRequired = form.vehicleType !== 'BICYCLE';
   const set = <K extends keyof VehicleInput,>(key: K, value: VehicleInput[K]) => setForm(current => ({ ...current, [key]: value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.userId) { setError('Vui lòng chọn cư dân sở hữu phương tiện.'); return; }
+    if (plateRequired && !(form.licensePlate ?? '').trim()) { setError('Ô tô và xe máy phải có biển số xe.'); return; }
     setSaving(true);
     setError('');
     try {
@@ -152,8 +154,8 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
     <Modal title={isEdit ? 'Chỉnh sửa phương tiện' : 'Thêm phương tiện mới'} onClose={onClose} width={560}>
       <form onSubmit={handleSubmit}>
         <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
-          <label className="form-group" style={{ marginBottom: 0 }}>Biển số xe <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" placeholder="29A-123.45" value={form.licensePlate} onChange={e => set('licensePlate', e.target.value)} required /></label>
-          <label className="form-group" style={{ marginBottom: 0 }}>Loại xe <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.vehicleType} onChange={e => set('vehicleType', e.target.value as VehicleInput['vehicleType'])} required><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option><option value="BICYCLE">Xe đạp</option></select></label>
+          {plateRequired ? <label className="form-group" style={{ marginBottom: 0 }}>Biển số xe <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" placeholder={form.vehicleType === 'MOTORBIKE' ? '59A1-123.45' : '30A-123.45'} value={form.licensePlate ?? ''} onChange={e => set('licensePlate', e.target.value)} required /></label> : <div style={{ padding: '.75rem 0', color: 'var(--text-muted)', fontSize: '.78rem' }}>Xe đạp không cần biển số.</div>}
+          <label className="form-group" style={{ marginBottom: 0 }}>Loại xe <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.vehicleType} onChange={e => { const vehicleType = e.target.value as VehicleInput['vehicleType']; setForm(current => ({ ...current, vehicleType, licensePlate: vehicleType === 'BICYCLE' ? null : current.licensePlate })); }} required><option value="CAR">Ô tô</option><option value="MOTORBIKE">Xe máy</option><option value="BICYCLE">Xe đạp</option></select></label>
           <label className="form-group" style={{ marginBottom: 0 }}>Hãng xe<input className="form-input" placeholder="Honda, Toyota…" value={form.brand} onChange={e => set('brand', e.target.value)} /></label>
           <label className="form-group" style={{ marginBottom: 0 }}>Màu sắc<input className="form-input" placeholder="Đen, Trắng…" value={form.color} onChange={e => set('color', e.target.value)} /></label>
           <label className="form-group" style={{ marginBottom: 0, gridColumn: '1 / 3' }}>Cư dân sở hữu <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" value={form.userId} onChange={e => set('userId', e.target.value)} required><option value="">Chọn cư dân…</option>{eligibleResidents.map(resident => <option key={resident.userId} value={resident.userId!}>{resident.name} · Căn hộ {resident.apartment}</option>)}</select></label>
@@ -187,7 +189,7 @@ function DeleteModal({ veh, onClose, onConfirm }: { veh: Vehicle; onClose: () =>
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <p style={{ fontWeight: 500, marginBottom: '0.375rem' }}>Xóa xe mang biển số <b style={{ color: 'var(--danger-color)' }}>"{veh.licensePlate}"</b>?</p>
+            <p style={{ fontWeight: 500, marginBottom: '0.375rem' }}>Xóa phương tiện <b style={{ color: 'var(--danger-color)' }}>&quot;{veh.licensePlate ?? 'xe đạp không có biển số'}&quot;</b>?</p>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Hành động này không thể hoàn tác.</p>
           </div>
         </div>
@@ -233,7 +235,7 @@ export function VehicleManagementPage() {
   const handleRefresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
 
   const filtered = vehicles.filter(v =>
-    (v.licensePlate.toLowerCase().includes(search.toLowerCase()) || v.ownerName.toLowerCase().includes(search.toLowerCase()) || v.apartment.toLowerCase().includes(search.toLowerCase())) &&
+    ((v.licensePlate ?? '').toLowerCase().includes(search.toLowerCase()) || v.ownerName.toLowerCase().includes(search.toLowerCase()) || v.apartment.toLowerCase().includes(search.toLowerCase())) &&
     (typeFilter ? v.type === typeFilter : true) &&
     (statusFilter ? v.status === statusFilter : true)
   );

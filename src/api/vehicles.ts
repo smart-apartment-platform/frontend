@@ -7,7 +7,7 @@ export type VehicleStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export interface Vehicle {
   id: string;
   userId: string;
-  licensePlate: string;
+  licensePlate: string | null;
   type: VehicleType;
   brand: string;
   color: string;
@@ -22,7 +22,7 @@ export interface VehicleInput {
   vehicleType: VehicleType;
   brand: string;
   color: string;
-  licensePlate: string;
+  licensePlate: string | null;
   status: VehicleStatus;
 }
 
@@ -34,7 +34,7 @@ interface AdminVehicleResponse {
   vehicleType: VehicleType;
   brand: string | null;
   color: string | null;
-  licensePlate: string;
+  licensePlate: string | null;
   status: VehicleStatus;
   createdAt: string;
 }
