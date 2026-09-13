@@ -194,7 +194,7 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
           <div style={{ padding: '0 1.5rem 1rem' }}>
             <div style={{ background: 'var(--surface-color)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--surface-border)' }}>
               <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.875rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <CheckCircle2 className="w-4 h-4 text-primary" /> Thông tin xác thực CCCD (FPT.AI)
+                <CheckCircle2 className="w-4 h-4 text-primary" /> Thông tin xác thực CCCD
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.85rem' }}>
                 <div><span style={{ color: 'var(--text-muted)' }}>Trạng thái: </span>
