@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -55,6 +55,10 @@ export function Layout() {
     { path: '/resident/notifications', icon: Bell, label: 'Thông báo' },
     { path: '/resident/facilities', icon: CalendarDays, label: 'Tiện ích' },
     { path: '/resident/assistant', icon: Bot, label: 'Trợ lý AI' },
+    { path: '/dashboard', icon: LayoutDashboard, label: 'Bảng điều khiển' },
+    // Bảng riêng của cư dân, KHÔNG dùng chung với /dashboard: hai vai nhìn hai thứ
+    // khác hẳn nhau (cả tòa nhà so với một căn hộ). `canSee` lo phần chỉ RESIDENT mới thấy.
+    { path: '/tong-quan', icon: LayoutDashboard, label: 'Tổng quan' },
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/operations', icon: ClipboardList, label: 'Điều hành ban quản lý' },
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
@@ -66,6 +70,10 @@ export function Layout() {
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
     { path: '/quet-mat', icon: ScanFace, label: 'Quét mặt tại cổng' },
     { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
+    // Đứng cuối vì đây là mục CÁ NHÂN, không phải nghiệp vụ quản lý. Với RESIDENT thì
+    // menu trái chỉ còn "Phí của tôi" nên để hồ sơ ở đây cho đỡ trống; `canSee` trả true
+    // cho mọi vai trò vì ROUTE_ROLES['/profile'] rỗng.
+    { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
   ].filter(item => canSee(item.path, user?.roles ?? []));
 
   // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
