@@ -651,7 +651,7 @@ export function QuetMatPage() {
 
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.775rem', color: 'var(--text-muted)' }}>
             <ScanFace className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>Mỗi lượt vào/ra được máy chủ ghi một lần trong 30 giây, nên cùng một người đứng lâu trước camera cũng chỉ vào sổ một dòng.</span>
+            <span>Đứng trước camera bao lâu cũng chỉ vào sổ <strong>một dòng</strong> — máy chủ tính theo lượt đi qua, không theo khung hình. Rời khỏi camera một lúc rồi quay lại mới tính lượt mới. Riêng trường hợp bị từ chối rồi sau đó được cho qua thì ghi cả hai, vì đó là hai việc khác nhau.</span>
           </div>
         </div>
       </div>
