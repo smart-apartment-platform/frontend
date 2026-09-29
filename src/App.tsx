@@ -12,6 +12,7 @@ import { ApartmentManagementPage } from './pages/ApartmentManagementPage';
 import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { BillingManagementPage } from './pages/BillingManagementPage';
 import { CameraManagementPage } from './pages/CameraManagementPage';
+import { QuetMatPage } from './pages/QuetMatPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import DashboardPage from './pages/DashboardPage';
@@ -47,6 +48,7 @@ function App() {
         {/* Ngoài RequireRole: chỉ cần đăng nhập là xác nhận được giao dịch MoMo. */}
         <Route path="billing/return" element={<BillingReturnPage />} />
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
+        <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
       </Route>
 
