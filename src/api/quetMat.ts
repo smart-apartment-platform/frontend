@@ -22,6 +22,22 @@ export interface FaceResult {
   reason: string | null;
   /** Chỉ khác null khi `decision === 'PENDING'`; dùng được đúng MỘT lần. */
   pendingId: string | null;
+  /**
+   * Tên, căn hộ và trạng thái cư dân. Backend CHỈ tra cho lượt PENDING (kiosk bắn
+   * 2 khung/giây, tra mọi khung thì quá tốn) — ALLOWED/DENIED luôn null.
+   *
+   * Ba trường này có thể vắng mặt (`undefined`) ở bản backend cũ, và null ngay cả
+   * ở PENDING khi tra tên hỏng — fail-soft có chủ ý, thiếu tên vẫn phải chốt được
+   * bằng ảnh khuôn mặt.
+   */
+  subjectName?: string | null;
+  apartmentCode?: string | null;
+  /**
+   * Backend cố ý TRẢ CẢ cư dân đã chuyển đi thay vì lọc bỏ, vì người đã chuyển đi
+   * mà đang đứng trước cổng chính là ca bảo vệ cần biết nhất — giao diện phải
+   * hiện rõ `MOVED_OUT`, đừng để chìm sau cái tên.
+   */
+  residentStatus?: 'ACTIVE' | 'MOVED_OUT' | null;
 }
 
 export const quetMatApi = {
