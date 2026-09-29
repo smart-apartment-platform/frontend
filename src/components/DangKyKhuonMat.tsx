@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   ScanFace, Video, VideoOff, Camera, Trash2, RefreshCw,
-  CheckCircle2, XCircle, AlertTriangle, Gauge,
+  CheckCircle2, XCircle, AlertTriangle, Gauge, Sun,
+  ArrowLeft, ArrowRight, UserRound,
+  type LucideIcon,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import {
@@ -9,23 +11,75 @@ import {
   FaceEnrollError,
   ANH_TOI_THIEU,
   ANH_TOI_DA,
+  NGUONG_DO_SANG,
+  NGUONG_YAW_GIUA_MIN,
+  NGUONG_YAW_GIUA_MAX,
+  NGUONG_YAW_TRAI,
+  NGUONG_YAW_PHAI,
   type FaceEnrollResult,
   type FaceRejected,
+  type GocMat,
 } from '../api/faces';
+
+/** Ba góc luồng hướng dẫn bắt buộc phải có — KHÁC `GocMat` vì `CHUA_DU` không bao giờ được nhận. */
+type GocCanChup = 'GIUA' | 'TRAI' | 'PHAI';
+
+interface Buoc {
+  goc: GocCanChup;
+  nhan: string;
+  huongDan: string;
+  Icon: LucideIcon;
+}
+
+/** Thứ tự chụp: nhìn thẳng trước cho dễ, rồi mới quay trái/phải. */
+const CAC_BUOC: Buoc[] = [
+  { goc: 'GIUA', nhan: 'Nhìn thẳng', huongDan: 'Nhìn thẳng vào camera, giữ khuôn mặt ở giữa khung hình.', Icon: UserRound },
+  { goc: 'TRAI', nhan: 'Quay sang TRÁI', huongDan: 'Giữ nguyên người, quay đầu sang bên TRÁI của bạn.', Icon: ArrowLeft },
+  { goc: 'PHAI', nhan: 'Quay sang PHẢI', huongDan: 'Giữ nguyên người, quay đầu sang bên PHẢI của bạn.', Icon: ArrowRight },
+];
+
+/** Nhịp đo độ sáng. Đủ nhanh để thấy tức thì, đủ thưa để không đốt CPU. */
+const CHU_KY_DO_SANG_MS = 250;
+/**
+ * Chỉ đo VÙNG GIỮA khung hình (50% chiều rộng × 50% chiều cao).
+ *
+ * Nền trắng sáng sau lưng kéo trung bình toàn ảnh lên cao trong khi mặt vẫn tối —
+ * đo cả khung sẽ báo "đủ sáng" cho đúng những tấm backend loại vì quá tối.
+ */
+const TY_LE_VUNG_DO_SANG = 0.5;
+/** Canvas đo cố tình bé: 64×48 điểm ảnh là quá đủ cho một con số trung bình, mà rất rẻ. */
+const RONG_CANVAS_DO = 64;
+const CAO_CANVAS_DO = 48;
 
 /** Một tấm ảnh vừa chụp, còn nằm trong trình duyệt — chưa gửi lên máy chủ. */
 interface AnhChup {
   id: number;
+  /** Bước nào sinh ra tấm này. Mỗi góc giữ đúng một ảnh, chụp lại là thay tấm cũ. */
+  goc: GocCanChup;
   blob: Blob;
   /** Object URL cho thumbnail. PHẢI revoke khi xóa ảnh và khi rời trang, nếu không rò bộ nhớ. */
   url: string;
+  /** Số yaw thô lúc ảnh được nhận — giữ lại để còn hiệu chỉnh ngưỡng góc. */
+  yaw: number | null;
+}
+
+/** Kết quả soi thử tấm ảnh vừa chụp cho bước đang làm. */
+interface PhanHoiChup {
+  goc: GocCanChup;
+  dat: boolean;
+  thongBao: string;
+  yaw: number | null;
+  angle: GocMat | null;
+  brightness: number | null;
+  quality: number | null;
 }
 
 /**
  * Đăng ký khuôn mặt cho cư dân bằng webcam của máy.
  *
- * Luồng: xem trạng thái đã đăng ký → bật webcam → chụp 3–5 ảnh → gửi lên
- * residence-service (nó chuyển tiếp sang ai-service để trích đặc trưng).
+ * Luồng: xem trạng thái đã đăng ký → bật webcam → chụp có hướng dẫn ba góc
+ * (thẳng → trái → phải), mỗi tấm soi thử qua `/faces/check` trước khi nhận →
+ * gửi lên residence-service (nó chuyển tiếp sang ai-service để trích đặc trưng).
  *
  * Camera là tài nguyên độc quyền của máy: mọi đường thoát (tắt xem trước, rời trang,
  * lỗi giữa chừng) đều phải stop() từng track, nếu không đèn webcam sáng mãi.
@@ -41,6 +95,14 @@ export function DangKyKhuonMat() {
   const [loiCamera, setLoiCamera] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // --- Độ sáng đo ngay trong trình duyệt (null = chưa đo được khung nào) ---
+  const [doSang, setDoSang] = useState<number | null>(null);
+
+  // --- Luồng chụp có hướng dẫn ---
+  const [buocHienTai, setBuocHienTai] = useState(0);
+  const [dangKiemTra, setDangKiemTra] = useState(false);
+  const [phanHoi, setPhanHoi] = useState<PhanHoiChup | null>(null);
 
   // --- Ảnh đã chụp ---
   const [anhDaChup, setAnhDaChup] = useState<AnhChup[]>([]);
@@ -70,8 +132,9 @@ export function DangKyKhuonMat() {
     return () => { huy = true; };
   }, []);
 
-  // Bật/tắt webcam. Cleanup chạy cả khi tắt xem trước lẫn khi component bị gỡ bỏ
-  // (chuyển tab, rời trang) — đó là chỗ duy nhất tắt được camera chắc chắn.
+  // Bật/tắt webcam + vòng đo độ sáng. Cleanup chạy cả khi tắt xem trước lẫn khi component
+  // bị gỡ bỏ (chuyển tab, rời trang) — đó là chỗ duy nhất tắt được camera chắc chắn,
+  // nên cũng là chỗ duy nhất dừng được vòng đo chắc chắn.
   useEffect(() => {
     if (!moCamera) return;
 
@@ -79,6 +142,29 @@ export function DangKyKhuonMat() {
     const video = videoRef.current;
     let stream: MediaStream | null = null;
     let huy = false;
+
+    // Canvas đo nằm ngoài DOM: không ai nhìn thấy nó, và không đụng vào canvas chụp ảnh
+    // (canvas chụp bị đổi kích thước theo video mỗi lần bấm chụp).
+    const canvasDo = document.createElement('canvas');
+    canvasDo.width = RONG_CANVAS_DO;
+    canvasDo.height = CAO_CANVAS_DO;
+    const ctxDo = canvasDo.getContext('2d', { willReadFrequently: true });
+
+    const dongHoDoSang = setInterval(() => {
+      if (!video || !ctxDo || !video.videoWidth) return;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const rong = vw * TY_LE_VUNG_DO_SANG;
+      const cao = vh * TY_LE_VUNG_DO_SANG;
+      // Cắt đúng ô giữa khung hình rồi thu nhỏ về canvas 64×48.
+      ctxDo.drawImage(video, (vw - rong) / 2, (vh - cao) / 2, rong, cao, 0, 0, RONG_CANVAS_DO, CAO_CANVAS_DO);
+      const { data } = ctxDo.getImageData(0, 0, RONG_CANVAS_DO, CAO_CANVAS_DO);
+      let tong = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        tong += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+      setDoSang(tong / (data.length / 4) / 255);
+    }, CHU_KY_DO_SANG_MS);
 
     (async () => {
       // Trình duyệt chỉ cấp getUserMedia cho localhost hoặc HTTPS; ngoài đó
@@ -106,8 +192,10 @@ export function DangKyKhuonMat() {
 
     return () => {
       huy = true;
+      clearInterval(dongHoDoSang);
       stream?.getTracks().forEach(t => t.stop());
       if (video) video.srcObject = null;
+      setDoSang(null);
     };
   }, [moCamera]);
 
@@ -128,11 +216,61 @@ export function DangKyKhuonMat() {
     setThongBaoXoa('');
   };
 
+  // Ảnh xếp ĐÚNG THỨ TỰ BƯỚC: chỉ số `rejected[].index` của backend nhờ đó trỏ đúng bước nào hỏng.
+  const anhTheoBuoc = CAC_BUOC.map(b => anhDaChup.find(a => a.goc === b.goc) ?? null);
+  const anhTheoThuTu = anhTheoBuoc.filter((a): a is AnhChup => a !== null);
+  const soAnh = anhTheoThuTu.length;
+  // Yaw chính diện CỦA CHÍNH người này, đo được sau khi bước "nhìn thẳng" đạt. Ảnh thật cho
+  // thấy chính diện ra 0.4901 chứ không phải 0.5000 — mỗi người lệch một kiểu, nên hai bước
+  // sau hiện thêm độ lệch tương đối để còn hiệu chỉnh ngưỡng. CHỈ để xem, không dùng để quyết.
+  const yawChinhDien = anhDaChup.find(a => a.goc === 'GIUA')?.yaw ?? null;
+
+  const quaToi = doSang !== null && doSang < NGUONG_DO_SANG;
+
+  /** Soi thử tấm vừa chụp; chỉ nhận khi ảnh dùng được VÀ đúng góc bước đang hướng dẫn. */
+  const kiemTraRoiNhan = async (blob: Blob, goc: GocCanChup) => {
+    try {
+      const kq = await facesApi.check(blob);
+      const so = { yaw: kq.yaw, angle: kq.angle, brightness: kq.brightness, quality: kq.quality };
+
+      // `ok` chỉ nói về chất lượng ảnh, không nói gì về góc — đó là việc của giao diện.
+      if (!kq.ok) {
+        setPhanHoi({ goc, dat: false, thongBao: kq.reason ?? 'Ảnh không dùng được. Hãy chụp lại.', ...so });
+        return;
+      }
+      if (kq.angle !== goc) {
+        setPhanHoi({ goc, dat: false, thongBao: goiYGoc(goc, kq.angle), ...so });
+        return;
+      }
+
+      // Nhận: thay luôn tấm cũ của đúng góc này (trường hợp chụp lại một bước đã xong).
+      const url = URL.createObjectURL(blob);
+      const cu = anhRef.current.find(a => a.goc === goc);
+      if (cu) URL.revokeObjectURL(cu.url);
+      const id = demId.current++;
+      setAnhDaChup(ds => [...ds.filter(a => a.goc !== goc), { id, goc, blob, url, yaw: kq.yaw }]);
+      setPhanHoi({ goc, dat: true, thongBao: 'Đã nhận ảnh của bước này.', ...so });
+      xoaKetQuaCu();
+
+      // Nhảy tới bước còn thiếu đầu tiên; nếu đủ cả ba thì ở nguyên để người dùng tự chọn.
+      const daCo = new Set<GocCanChup>(anhRef.current.map(a => a.goc));
+      daCo.add(goc);
+      const tiep = CAC_BUOC.findIndex(b => !daCo.has(b.goc));
+      if (tiep >= 0) setBuocHienTai(tiep);
+    } catch (err) {
+      setPhanHoi({ goc, dat: false, thongBao: doiLoi(err), yaw: null, angle: null, brightness: null, quality: null });
+    } finally {
+      setDangKiemTra(false);
+    }
+  };
+
   const chupAnh = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
-    if (anhDaChup.length >= ANH_TOI_DA) return;
+    // Đang chờ /check thì không cho chụp tiếp — hai request chồng nhau sẽ trả về lộn xộn.
+    if (dangKiemTra) return;
+    if (quaToi) return;
     // videoWidth chỉ khác 0 khi khung hình đầu tiên đã về — bấm quá sớm sẽ ra ảnh đen.
     if (!video.videoWidth) {
       setLoiCamera('Camera chưa sẵn sàng. Đợi khung hình hiện lên rồi bấm chụp.');
@@ -140,24 +278,35 @@ export function DangKyKhuonMat() {
     }
     setLoiCamera('');
 
+    const goc = CAC_BUOC[buocHienTai].goc;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
+    setDangKiemTra(true);
+    setPhanHoi(null);
     canvas.toBlob(blob => {
-      if (!blob) return;
-      const id = demId.current++;
-      setAnhDaChup(ds => [...ds, { id, blob, url: URL.createObjectURL(blob) }]);
-      xoaKetQuaCu();
+      if (!blob) {
+        setDangKiemTra(false);
+        return;
+      }
+      void kiemTraRoiNhan(blob, goc);
     }, 'image/jpeg', 0.92);
+  };
+
+  const chonBuoc = (i: number) => {
+    setBuocHienTai(i);
+    setPhanHoi(null);
+    setLoiCamera('');
   };
 
   const xoaAnh = (id: number) => {
     const anh = anhDaChup.find(a => a.id === id);
     if (anh) URL.revokeObjectURL(anh.url);
     setAnhDaChup(ds => ds.filter(a => a.id !== id));
+    if (anh) chonBuoc(CAC_BUOC.findIndex(b => b.goc === anh.goc));
     xoaKetQuaCu();
   };
 
@@ -168,17 +317,19 @@ export function DangKyKhuonMat() {
     setAnhBiLoai([]);
     setThongBaoXoa('');
     try {
-      const kq = await facesApi.enroll(anhDaChup.map(a => a.blob));
+      const kq = await facesApi.enroll(anhTheoThuTu.map(a => a.blob));
       setKetQuaGui(kq);
       setTrangThai(kq);
       setAnhBiLoai(kq.rejected);
       // Đăng ký đã lưu xong, ảnh tạm hết việc — dọn luôn cho khỏi gửi lại nhầm.
       anhDaChup.forEach(a => URL.revokeObjectURL(a.url));
       setAnhDaChup([]);
+      setPhanHoi(null);
+      setBuocHienTai(0);
     } catch (err) {
       setLoiGui(doiLoi(err));
-      // Giữ nguyên ảnh: 422 KHÔNG đụng đến đăng ký cũ, và người dùng cần xóa đúng
-      // mấy tấm bị loại rồi chụp lại chứ không phải làm lại từ đầu.
+      // Giữ nguyên ảnh: 422 KHÔNG đụng đến đăng ký cũ, và người dùng cần chụp lại đúng
+      // mấy góc bị loại chứ không phải làm lại từ đầu.
       if (err instanceof FaceEnrollError) setAnhBiLoai(err.rejected);
     } finally {
       setDangGui(false);
@@ -201,10 +352,11 @@ export function DangKyKhuonMat() {
     }
   };
 
-  const soAnh = anhDaChup.length;
-  const duAnh = soAnh >= ANH_TOI_THIEU;
+  const duBaGoc = soAnh === CAC_BUOC.length;
   const daDangKy = (trangThai?.enrolled ?? 0) > 0;
   const lyDoLoai = new Map(anhBiLoai.map(r => [r.index, r.reason]));
+  const buoc = CAC_BUOC[buocHienTai];
+  const IconBuoc = buoc.Icon;
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
@@ -305,7 +457,7 @@ export function DangKyKhuonMat() {
       </div>
 
       {/* ---------------------------------------------------------------- */}
-      {/* Chụp ảnh bằng webcam                                              */}
+      {/* Chụp ảnh bằng webcam — ba bước có hướng dẫn                       */}
       {/* ---------------------------------------------------------------- */}
       <div className="solid-panel" style={{ padding: '1.5rem' }}>
         <h3 style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -313,9 +465,10 @@ export function DangKyKhuonMat() {
         </h3>
 
         <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-          Cần tối thiểu <strong style={{ color: 'var(--text-secondary)' }}>{ANH_TOI_THIEU} ảnh</strong> đạt yêu cầu
-          (tối đa {ANH_TOI_DA}). Chụp ở vài góc và biểu cảm hơi khác nhau — nhìn thẳng, hơi nghiêng
-          trái, hơi nghiêng phải — nơi đủ sáng và chỉ có một mình bạn trong khung hình.
+          Làm lần lượt <strong style={{ color: 'var(--text-secondary)' }}>{CAC_BUOC.length} bước</strong>: nhìn thẳng,
+          quay trái, quay phải — mỗi bước một ảnh, đúng {ANH_TOI_THIEU} ảnh tối thiểu hệ thống cần
+          (hệ thống nhận tối đa {ANH_TOI_DA}). Mỗi tấm được máy chủ soi thử ngay, chỉ ảnh đạt mới
+          được nhận. Hãy đứng nơi đủ sáng và chỉ có một mình bạn trong khung hình.
         </p>
 
         {/* Khung xem trước */}
@@ -330,13 +483,38 @@ export function DangKyKhuonMat() {
           marginBottom: '1rem',
         }}>
           {moCamera ? (
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
+            <>
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+              {/* Nhắc việc đang phải làm, ngay trên khung hình cho khỏi phải nhìn đi chỗ khác */}
+              <div style={{
+                position: 'absolute', top: 10, left: 10, right: 10,
+                display: 'flex', alignItems: 'center', gap: '0.6rem',
+                background: 'rgba(0,0,0,0.6)', color: '#fff',
+                padding: '0.55rem 0.8rem', borderRadius: 'var(--radius-md)',
+              }}>
+                <IconBuoc className="w-6 h-6" style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.25 }}>
+                  Bước {buocHienTai + 1}/{CAC_BUOC.length} — {buoc.nhan}
+                </span>
+              </div>
+              {/* Vùng đo độ sáng: đúng 50% chính giữa, vẽ ra cho người dùng biết phải đưa mặt vào đâu */}
+              <div style={{
+                position: 'absolute',
+                left: `${(1 - TY_LE_VUNG_DO_SANG) * 50}%`,
+                top: `${(1 - TY_LE_VUNG_DO_SANG) * 50}%`,
+                width: `${TY_LE_VUNG_DO_SANG * 100}%`,
+                height: `${TY_LE_VUNG_DO_SANG * 100}%`,
+                border: `2px dashed ${quaToi ? 'var(--danger-color)' : 'rgba(255,255,255,0.45)'}`,
+                borderRadius: 'var(--radius-lg)',
+                pointerEvents: 'none',
+              }} />
+            </>
           ) : (
             <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.6)', padding: '1rem' }}>
               <VideoOff className="w-10 h-10" style={{ margin: '0 auto 0.75rem' }} />
@@ -347,6 +525,51 @@ export function DangKyKhuonMat() {
 
         {/* Canvas chỉ dùng để lấy khung hình, không cho người dùng thấy */}
         <canvas ref={canvasRef} style={{ display: 'none' }} />
+
+        {/* Hướng dẫn chữ to của bước đang làm */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: '0.75rem',
+          border: '1px solid var(--primary-color)', background: 'var(--primary-light)',
+          borderRadius: 'var(--radius-md)', padding: '0.85rem', marginBottom: '1rem',
+        }}>
+          <IconBuoc className="w-8 h-8" style={{ flexShrink: 0, color: 'var(--primary-color)' }} />
+          <div>
+            <p style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              {buoc.nhan}
+            </p>
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {buoc.huongDan}
+            </p>
+          </div>
+        </div>
+
+        {/* Độ sáng đo tại chỗ — hiện TRƯỚC khi bấm chụp, không phải sau khi gửi */}
+        {moCamera && (
+          <div style={{ marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', fontSize: '0.8rem' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)' }}>
+                <Sun className="w-4 h-4" /> Độ sáng vùng giữa khung hình
+              </span>
+              <span style={{ fontWeight: 600, color: quaToi ? 'var(--danger-color)' : 'var(--success-color)' }}>
+                {doSang === null ? '—' : doSang.toFixed(2)} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>/ ngưỡng {NGUONG_DO_SANG}</span>
+              </span>
+            </div>
+            <div style={{ position: 'relative', height: 8, borderRadius: 'var(--radius-full)', background: 'var(--input-bg)', overflow: 'hidden' }}>
+              <div style={{
+                width: `${Math.min(100, (doSang ?? 0) * 100)}%`, height: '100%',
+                background: quaToi ? 'var(--danger-color)' : 'var(--success-color)',
+                transition: 'width 0.2s linear',
+              }} />
+              {/* Vạch ngưỡng: nhìn là biết còn thiếu bao nhiêu */}
+              <div style={{ position: 'absolute', left: `${NGUONG_DO_SANG * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--text-secondary)' }} />
+            </div>
+            {quaToi && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.6rem', background: 'var(--warning-light)', color: 'var(--warning-color)', border: '1px solid var(--warning-color)', borderRadius: 'var(--radius-md)', padding: '0.7rem', fontSize: '0.85rem', lineHeight: 1.5 }}>
+                <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} /> Quá tối — bật thêm đèn hoặc quay về phía nguồn sáng.
+              </div>
+            )}
+          </div>
+        )}
 
         {loiCamera && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: '0.75rem', fontSize: '0.85rem' }}>
@@ -368,51 +591,113 @@ export function DangKyKhuonMat() {
             className="btn btn-primary"
             style={{ flex: 1 }}
             onClick={chupAnh}
-            disabled={!moCamera || soAnh >= ANH_TOI_DA}
+            disabled={!moCamera || dangKiemTra || quaToi}
           >
-            <Camera className="w-4 h-4" /> Chụp ảnh
+            {dangKiemTra
+              ? <><RefreshCw className="w-4 h-4 spin" /> Đang kiểm tra…</>
+              : <><Camera className="w-4 h-4" /> Chụp bước {buocHienTai + 1}</>}
           </button>
         </div>
 
-        {/* Ảnh đã chụp */}
+        {/* Kết quả soi thử tấm vừa chụp */}
+        {phanHoi && (
+          <div
+            className="fade-in"
+            style={{
+              borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: '1rem', fontSize: '0.85rem',
+              background: phanHoi.dat ? 'var(--success-light)' : 'var(--danger-light)',
+              color: phanHoi.dat ? 'var(--success-color)' : 'var(--danger-color)',
+              border: `1px solid ${phanHoi.dat ? 'var(--success-color)' : 'var(--danger-color)'}`,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', lineHeight: 1.5 }}>
+              {phanHoi.dat
+                ? <CheckCircle2 className="w-4 h-4" style={{ flexShrink: 0 }} />
+                : <XCircle className="w-4 h-4" style={{ flexShrink: 0 }} />}
+              {phanHoi.thongBao}
+            </div>
+            {/* Còn cách mốc bao xa: người dùng nhìn số nhích dần là biết phải quay thêm bao nhiêu */}
+            {!phanHoi.dat && laSo(phanHoi.yaw) && (
+              <p style={{ margin: '0.45rem 0 0', fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                {moTaKhoangCachYaw(phanHoi.goc, phanHoi.yaw, yawChinhDien)}
+              </p>
+            )}
+            {/* Số thô để hiệu chỉnh ngưỡng góc — ngưỡng hiện còn là tạm, đừng ẩn đi */}
+            <p style={{ margin: '0.45rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+              yaw {soTho(phanHoi.yaw)} · angle {phanHoi.angle ?? '—'} · brightness {soTho(phanHoi.brightness)} · quality {soTho(phanHoi.quality)}
+            </p>
+          </div>
+        )}
+
+        {/* Ba bước: bấm vào bước bất kỳ để chụp lại bước đó */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-            Ảnh đã chụp: {soAnh}/{ANH_TOI_DA}
+            Đã đạt: {soAnh}/{CAC_BUOC.length} góc
           </span>
-          {!duAnh && (
+          {!duBaGoc && (
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              còn thiếu {ANH_TOI_THIEU - soAnh} ảnh
+              còn thiếu {CAC_BUOC.length - soAnh} góc
             </span>
           )}
         </div>
 
-        {soAnh > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-            {anhDaChup.map((anh, i) => {
-              const lyDo = lyDoLoai.get(i);
-              return (
-                <div key={anh.id} style={{ position: 'relative' }}>
-                  <img
-                    src={anh.url}
-                    alt={`Ảnh khuôn mặt ${i + 1}`}
-                    title={lyDo}
-                    style={{
-                      width: 96, height: 96, objectFit: 'cover',
-                      borderRadius: 'var(--radius-md)',
-                      border: lyDo ? '2px solid var(--danger-color)' : '1px solid var(--surface-border)',
-                    }}
-                  />
-                  <span style={{
-                    position: 'absolute', bottom: 4, left: 4,
-                    background: 'rgba(0,0,0,0.6)', color: '#fff',
-                    fontSize: '0.7rem', padding: '0.1rem 0.4rem',
-                    borderRadius: 'var(--radius-full)',
-                  }}>
-                    Ảnh {i + 1}
+        <div style={{ display: 'grid', gap: '0.6rem', marginBottom: '1rem' }}>
+          {CAC_BUOC.map((b, i) => {
+            const anh = anhTheoBuoc[i];
+            const dangLam = i === buocHienTai;
+            const lyDo = anh ? lyDoLoai.get(anhTheoThuTu.indexOf(anh)) : undefined;
+            const IconGoc = b.Icon;
+            return (
+              <div key={b.goc} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => chonBuoc(i)}
+                  style={{
+                    width: '100%', justifyContent: 'flex-start', gap: '0.75rem',
+                    padding: '0.6rem 0.75rem', textAlign: 'left',
+                    border: `1px solid ${lyDo ? 'var(--danger-color)' : dangLam ? 'var(--primary-color)' : 'var(--surface-border)'}`,
+                    background: dangLam ? 'var(--primary-light)' : 'transparent',
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
+                  {anh ? (
+                    <img
+                      src={anh.url}
+                      alt={`Ảnh góc ${b.nhan}`}
+                      style={{
+                        width: 52, height: 52, objectFit: 'cover', flexShrink: 0,
+                        borderRadius: 'var(--radius-md)',
+                        border: lyDo ? '2px solid var(--danger-color)' : '1px solid var(--surface-border)',
+                      }}
+                    />
+                  ) : (
+                    <span style={{
+                      width: 52, height: 52, flexShrink: 0, display: 'grid', placeItems: 'center',
+                      borderRadius: 'var(--radius-md)', border: '1px dashed var(--surface-border)',
+                      color: 'var(--text-muted)',
+                    }}>
+                      <IconGoc className="w-6 h-6" />
+                    </span>
+                  )}
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Bước {i + 1} · {b.nhan}
+                    </span>
+                    <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                      {anh
+                        ? `Đã đạt — yaw ${soTho(anh.yaw)}${dangLam ? ' · bấm Chụp để làm lại' : ' · bấm để chụp lại'}`
+                        : dangLam ? 'Đang làm bước này' : 'Chưa chụp'}
+                    </span>
                   </span>
+                  {anh
+                    ? <CheckCircle2 className="w-5 h-5" style={{ flexShrink: 0, color: 'var(--success-color)' }} />
+                    : <span style={{ width: 20, flexShrink: 0 }} />}
+                </button>
+                {anh && (
                   <button
                     className="btn-icon"
-                    title={`Xóa ảnh ${i + 1}`}
+                    title={`Xóa ảnh bước ${i + 1}`}
                     onClick={() => xoaAnh(anh.id)}
                     style={{
                       position: 'absolute', top: -6, right: -6,
@@ -422,11 +707,11 @@ export function DangKyKhuonMat() {
                   >
                     <XCircle className="w-4 h-4" />
                   </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                )}
+              </div>
+            );
+          })}
+        </div>
 
         {/* Kết quả gửi */}
         {loiGui && (
@@ -438,7 +723,7 @@ export function DangKyKhuonMat() {
               {daDangKy
                 ? 'Đăng ký cũ của bạn VẪN CÒN NGUYÊN, không mất gì cả.'
                 : 'Chưa có ảnh nào được lưu.'}
-              {anhBiLoai.length > 0 && ' Hãy xóa những ảnh bị đánh dấu đỏ rồi chụp lại.'}
+              {anhBiLoai.length > 0 && ' Hãy chụp lại những bước bị đánh dấu đỏ.'}
             </p>
           </div>
         )}
@@ -464,7 +749,10 @@ export function DangKyKhuonMat() {
             <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'grid', gap: '0.35rem' }}>
               {anhBiLoai.map(r => (
                 <li key={r.index} style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                  <strong style={{ color: 'var(--danger-color)' }}>Ảnh {r.index + 1}</strong>: {r.reason}
+                  {/* Ảnh gửi đi theo đúng thứ tự bước nên `index` trỏ thẳng về bước tương ứng. */}
+                  <strong style={{ color: 'var(--danger-color)' }}>
+                    Bước {r.index + 1}{CAC_BUOC[r.index] ? ` · ${CAC_BUOC[r.index].nhan}` : ''}
+                  </strong>: {r.reason}
                 </li>
               ))}
             </ul>
@@ -475,7 +763,7 @@ export function DangKyKhuonMat() {
           id="btn-gui-khuon-mat"
           className="btn btn-primary w-full"
           onClick={guiDangKy}
-          disabled={!duAnh || dangGui}
+          disabled={!duBaGoc || soAnh < ANH_TOI_THIEU || dangGui}
         >
           {dangGui ? (
             <><RefreshCw className="w-4 h-4 spin" /> Đang gửi {soAnh} ảnh…</>
@@ -496,6 +784,61 @@ function ThongTin({ label, value }: { label: string; value: string }) {
       <span style={{ color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
     </div>
   );
+}
+
+/**
+ * "0.552 → cần ≥ 0.60 (lệch +0.062 so với chính diện của bạn)".
+ *
+ * Mốc lấy từ hằng số ngưỡng — phải khớp ai-service. Độ lệch so với chính diện chỉ hiện ở
+ * hai bước quay đầu và CHỈ để xem: đạt hay không vẫn theo `angle` backend trả về.
+ */
+function moTaKhoangCachYaw(goc: GocCanChup, yaw: number, yawChinhDien: number | null | undefined): string {
+  const moc =
+    goc === 'TRAI' ? `cần ≥ ${NGUONG_YAW_TRAI.toFixed(2)}`
+    : goc === 'PHAI' ? `cần ≤ ${NGUONG_YAW_PHAI.toFixed(2)}`
+    : `cần ${NGUONG_YAW_GIUA_MIN.toFixed(2)}–${NGUONG_YAW_GIUA_MAX.toFixed(2)}`;
+  let dong = `${yaw.toFixed(3)} → ${moc}`;
+  // Bước GIUA có thể đã đạt mà vẫn không có yaw (ảnh hỏng) — khi đó bỏ hẳn phần độ lệch.
+  if (goc !== 'GIUA' && laSo(yawChinhDien)) {
+    const lech = yaw - yawChinhDien;
+    dong += ` (lệch ${lech >= 0 ? '+' : ''}${lech.toFixed(3)} so với chính diện của bạn)`;
+  }
+  return dong;
+}
+
+/**
+ * Backend trả `null` cho CẢ BỐN số đo (`yaw`/`angle`/`brightness`/`quality`) khi không thấy
+ * mặt HOẶC khi ảnh hỏng không đọc được. Lọc qua đây trước khi tính hay in, để không bao giờ
+ * nổ `undefined.toFixed` và không bao giờ hiện "NaN".
+ */
+function laSo(v: number | null | undefined): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+/** Số đo thô của ai-service, in nguyên để còn hiệu chỉnh ngưỡng; "—" khi không đo được. */
+function soTho(v: number | null | undefined): string {
+  return laSo(v) ? v.toFixed(3) : '—';
+}
+
+/**
+ * Câu nhắc khi ảnh dùng được nhưng góc chưa khớp bước đang hướng dẫn.
+ *
+ * `angle` KHÔNG ảnh hưởng `ok` của máy chủ — quyết định nhận hay không là ở giao diện,
+ * nên lời nhắc cũng viết ở đây.
+ */
+function goiYGoc(canGoc: GocCanChup, nhanDuoc: GocMat | null): string {
+  if (canGoc === 'GIUA') {
+    if (nhanDuoc === 'CHUA_DU') return 'Bạn đang quay đầu nhẹ — hãy nhìn thẳng vào camera rồi chụp lại.';
+    if (nhanDuoc === 'TRAI') return 'Bạn đang quay sang trái — hãy nhìn thẳng vào camera rồi chụp lại.';
+    if (nhanDuoc === 'PHAI') return 'Bạn đang quay sang phải — hãy nhìn thẳng vào camera rồi chụp lại.';
+    return 'Chưa đọc được góc mặt. Hãy nhìn thẳng vào camera rồi chụp lại.';
+  }
+  const ben = canGoc === 'TRAI' ? 'trái' : 'phải';
+  const nguoc = canGoc === 'TRAI' ? 'phải' : 'trái';
+  if (nhanDuoc === 'CHUA_DU') return `Quay thêm sang ${ben} một chút rồi chụp lại.`;
+  if (nhanDuoc === 'GIUA') return `Bạn vẫn đang nhìn thẳng — hãy quay đầu sang ${ben}.`;
+  if (nhanDuoc === 'TRAI' || nhanDuoc === 'PHAI') return `Bạn đang quay sang ${nguoc} — cần quay sang ${ben}.`;
+  return `Chưa đọc được góc mặt. Hãy quay đầu sang ${ben} rồi chụp lại.`;
 }
 
 /** Đổi lỗi của getUserMedia thành câu tiếng Việt nói rõ người dùng phải làm gì. */
