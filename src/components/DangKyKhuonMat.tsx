@@ -113,6 +113,12 @@ export function DangKyKhuonMat() {
   const [loiGui, setLoiGui] = useState('');
   const [ketQuaGui, setKetQuaGui] = useState<FaceEnrollResult | null>(null);
   const [anhBiLoai, setAnhBiLoai] = useState<FaceRejected[]>([]);
+  /**
+   * Thu gọn sau khi đăng ký xong: tắt camera và giấu toàn bộ phần chụp.
+   * Đăng ký xong là hết việc — để camera chạy tiếp thì đèn webcam sáng mãi và
+   * màn hình còn nguyên ba bước rỗng trông như chưa làm gì.
+   */
+  const [daThuGon, setDaThuGon] = useState(false);
 
   // --- Xóa đăng ký (DELETE) ---
   const [hoiXoa, setHoiXoa] = useState(false);
@@ -326,6 +332,10 @@ export function DangKyKhuonMat() {
       setAnhDaChup([]);
       setPhanHoi(null);
       setBuocHienTai(0);
+      // Tắt camera trước khi thu gọn: effect camera dọn theo `moCamera`, nên đặt
+      // false ở đây là stream được stop và đèn webcam tắt.
+      setMoCamera(false);
+      setDaThuGon(true);
     } catch (err) {
       setLoiGui(doiLoi(err));
       // Giữ nguyên ảnh: 422 KHÔNG đụng đến đăng ký cũ, và người dùng cần chụp lại đúng
@@ -334,6 +344,14 @@ export function DangKyKhuonMat() {
     } finally {
       setDangGui(false);
     }
+  };
+
+  /** Mở lại phần chụp sau khi đã thu gọn. Camera vẫn tắt, người dùng tự bật lại. */
+  const moLaiChup = () => {
+    setDaThuGon(false);
+    setKetQuaGui(null);
+    setAnhBiLoai([]);
+    setLoiGui('');
   };
 
   const xoaDangKy = async () => {
@@ -464,6 +482,7 @@ export function DangKyKhuonMat() {
           <Camera className="w-4 h-4" /> Chụp ảnh khuôn mặt
         </h3>
 
+        {!daThuGon && (<>
         <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
           Làm lần lượt <strong style={{ color: 'var(--text-secondary)' }}>{CAC_BUOC.length} bước</strong>: nhìn thẳng,
           quay trái, quay phải — mỗi bước một ảnh, đúng {ANH_TOI_THIEU} ảnh tối thiểu hệ thống cần
@@ -712,6 +731,7 @@ export function DangKyKhuonMat() {
             );
           })}
         </div>
+        </>)}
 
         {/* Kết quả gửi */}
         {loiGui && (
@@ -759,6 +779,11 @@ export function DangKyKhuonMat() {
           </div>
         )}
 
+        {daThuGon ? (
+          <button className="btn btn-secondary w-full" onClick={moLaiChup}>
+            <ScanFace className="w-4 h-4" /> Đăng ký lại khuôn mặt
+          </button>
+        ) : (
         <button
           id="btn-gui-khuon-mat"
           className="btn btn-primary w-full"
@@ -771,6 +796,7 @@ export function DangKyKhuonMat() {
             <><ScanFace className="w-4 h-4" /> {daDangKy ? 'Đăng ký lại' : 'Gửi đăng ký'} ({soAnh} ảnh)</>
           )}
         </button>
+        )}
       </div>
     </div>
   );
