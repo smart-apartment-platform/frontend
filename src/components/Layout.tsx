@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, LayoutDashboard } from 'lucide-react';
+import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, LayoutDashboard, ScanFace } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -59,6 +59,7 @@ export function Layout() {
     { path: '/billing', icon: Receipt, label: 'Phí & Hóa đơn' },
     { path: '/phi-cua-toi', icon: Receipt, label: 'Phí của tôi' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
+    { path: '/quet-mat', icon: ScanFace, label: 'Quét mặt tại cổng' },
     // Đứng cuối vì đây là mục CÁ NHÂN, không phải nghiệp vụ quản lý. Với RESIDENT thì
     // menu trái chỉ còn "Phí của tôi" nên để hồ sơ ở đây cho đỡ trống; `canSee` trả true
     // cho mọi vai trò vì ROUTE_ROLES['/profile'] rỗng.

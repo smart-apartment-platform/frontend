@@ -16,6 +16,9 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/billing': ['ADMIN', 'MANAGER'],
   '/phi-cua-toi': ['RESIDENT'],
   '/cameras': ['ADMIN', 'MANAGER', 'SECURITY'],
+  // Chỉ SECURITY: gateway đặt /api/v1/access/** là hasRole("SECURITY"), cư dân và
+  // cả ADMIN/MANAGER đều bị 403. Cho họ thấy menu chỉ tổ dẫn vào màn hình chết.
+  '/quet-mat': ['SECURITY'],
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập
 };
 
