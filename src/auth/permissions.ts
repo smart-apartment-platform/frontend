@@ -1,21 +1,33 @@
 /**
  * Vai trò nào thấy màn hình nào.
  *
- * Bảng này PHẢN CHIẾU luật đang chạy ở api-gateway (SecurityConfig), không thay thế nó.
+ * Bảng này là luật hiển thị/chặn route ở frontend; gateway vẫn là lớp phân quyền bắt buộc.
  * Ẩn menu chỉ để giao diện gọn; chặn thật vẫn nằm ở gateway — người dùng gõ thẳng URL
  * thì trang mở ra nhưng mọi lời gọi API sẽ nhận 403.
  */
 export const ROUTE_ROLES: Record<string, string[]> = {
+  '/admin': ['ADMIN'],
   '/dashboard': ['ADMIN', 'MANAGER'],
   '/tong-quan': ['RESIDENT'],
   '/accounts': ['ADMIN'],
   '/residents': ['ADMIN', 'MANAGER'],
   '/apartments': ['ADMIN', 'MANAGER'],
   '/households': ['ADMIN', 'MANAGER'],
-  '/vehicles': ['ADMIN', 'MANAGER'],
+  '/vehicles': ['MANAGER'],
   '/billing': ['ADMIN', 'MANAGER'],
   '/phi-cua-toi': ['RESIDENT'],
-  '/cameras': ['ADMIN', 'MANAGER', 'SECURITY'],
+  '/resident': ['RESIDENT'],
+  '/resident/apartment': ['RESIDENT'],
+  '/resident/visitors': ['RESIDENT'],
+  '/resident/requests': ['RESIDENT'],
+  '/resident/notifications': ['RESIDENT'],
+  '/resident/facilities': ['RESIDENT'],
+  '/resident/assistant': ['RESIDENT'],
+  // Camera là nghiệp vụ của bảo vệ; quản lý phương tiện thuộc ban quản lý.
+  '/cameras': ['SECURITY'],
+  '/security': ['SECURITY'],
+  '/operations': ['MANAGER'],
+  '/facilities': ['ADMIN', 'MANAGER'],
   // Chỉ SECURITY: gateway đặt /api/v1/access/** là hasRole("SECURITY"), cư dân và
   // cả ADMIN/MANAGER đều bị 403. Cho họ thấy menu chỉ tổ dẫn vào màn hình chết.
   '/quet-mat': ['SECURITY'],
@@ -36,6 +48,6 @@ export function canSee(path: string, roles: string[]): boolean {
  * RESIDENT vào thẳng bảng tổng quan thay vì rơi giữa màn hóa đơn.
  */
 export function landingPath(roles: string[]): string {
-  const order = ['/dashboard', '/accounts', '/residents', '/tong-quan', '/phi-cua-toi', '/billing', '/cameras'];
+  const order = ['/admin', '/dashboard', '/accounts', '/operations', '/security', '/resident', '/tong-quan', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
   return order.find(p => canSee(p, roles)) ?? '/profile';
 }

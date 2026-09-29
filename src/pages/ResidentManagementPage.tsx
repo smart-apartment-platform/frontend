@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { residentsApi, type Resident } from '../api/residents';
+import { apartmentsApi, type Apartment } from '../api/apartments';
 import { filesApi } from '../api/files';
 import { ApiError } from '../api/client';
+import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { useToast } from '../hooks/useToast';
 import {
   Search, Plus, Users, Home, Edit, Trash2, X, Save, AlertTriangle, RefreshCw,
@@ -84,8 +86,30 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
   });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [apartments, setApartments] = useState<Apartment[]>([]);
+  const [apartmentsLoading, setApartmentsLoading] = useState(true);
   const [loi, setLoi] = useState('');
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    let mounted = true;
+    apartmentsApi.list()
+      .then(data => { if (mounted) setApartments(data); })
+      .catch(err => { if (mounted) setLoi(`Không tải được danh sách tòa/căn hộ: ${doiLoi(err)}`); })
+      .finally(() => { if (mounted) setApartmentsLoading(false); });
+    return () => { mounted = false; };
+  }, []);
+
+  const blockOptions = Array.from(new Set([
+    ...apartments.map(apartment => apartment.block),
+    ...(form.block ? [form.block] : []),
+  ])).filter(Boolean).sort();
+  const apartmentOptions = apartments.filter(apartment => apartment.block === form.block);
+  const currentApartmentIsMissing = !!form.apartment && !apartmentOptions.some(apartment => apartment.number === form.apartment);
+
+  function apartmentStatus(status: Apartment['status']) {
+    return status === 'OCCUPIED' ? 'Đang có người' : status === 'MAINTENANCE' ? 'Bảo trì' : 'Còn trống';
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,7 +135,7 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
             <div style={{ position: 'relative' }}>
               <label style={{ cursor: 'pointer', display: 'block' }}>
                 {form.avatar ? (
-                  <img src={form.avatar} alt="avatar" style={{ width: 80, height: 80, borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--surface-border)' }} />
+                  <AuthenticatedImage src={form.avatar} alt="avatar" style={{ width: 80, height: 80, borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--surface-border)' }} />
                 ) : (
                   <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--surface-color)', border: '2px dashed var(--surface-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
                     <CameraIcon className="w-8 h-8" />
@@ -153,11 +177,36 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Tòa nhà <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-            <input className="form-input" type="text" value={form.block} onChange={e => set('block', e.target.value)} required />
+            <select
+              className="form-input"
+              value={form.block}
+              onChange={e => setForm(current => ({ ...current, block: e.target.value, apartment: '' }))}
+              required
+              disabled={apartmentsLoading || !blockOptions.length}
+            >
+              <option value="">{apartmentsLoading ? 'Đang tải danh sách tòa…' : 'Chọn tòa nhà'}</option>
+              {blockOptions.map(block => <option key={block} value={block}>Tòa {block}</option>)}
+            </select>
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Căn hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-            <input className="form-input" type="text" value={form.apartment} onChange={e => set('apartment', e.target.value)} required />
+            <select
+              className="form-input"
+              value={form.apartment}
+              onChange={e => set('apartment', e.target.value)}
+              required
+              disabled={apartmentsLoading || !form.block || (!apartmentOptions.length && !currentApartmentIsMissing)}
+            >
+              <option value="">
+                {apartmentsLoading ? 'Đang tải danh sách căn hộ…' : form.block ? 'Chọn căn hộ' : 'Chọn tòa nhà trước'}
+              </option>
+              {apartmentOptions.map(apartment => (
+                <option key={apartment.id} value={apartment.number}>
+                  {apartment.number} · {apartmentStatus(apartment.status)}
+                </option>
+              ))}
+              {currentApartmentIsMissing && <option value={form.apartment}>{form.apartment} · Đang lưu</option>}
+            </select>
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Số điện thoại <span style={{ color: 'var(--danger-color)' }}>*</span></label>
@@ -194,7 +243,7 @@ function ResidentFormModal({ resident, onClose, onSave }: { resident?: Resident;
           <div style={{ padding: '0 1.5rem 1rem' }}>
             <div style={{ background: 'var(--surface-color)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--surface-border)' }}>
               <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.875rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <CheckCircle2 className="w-4 h-4 text-primary" /> Thông tin xác thực CCCD (FPT.AI)
+                <CheckCircle2 className="w-4 h-4 text-primary" /> Thông tin xác thực CCCD
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.85rem' }}>
                 <div><span style={{ color: 'var(--text-muted)' }}>Trạng thái: </span>
@@ -421,7 +470,7 @@ export function ResidentManagementPage() {
                 {/* Card Top */}
                 <div style={{ padding: '1.5rem 1.5rem 0', display: 'flex', gap: '1.25rem', position: 'relative', zIndex: 1 }}>
                   {r.avatar ? (
-                    <img src={r.avatar} alt={r.name} style={{ width: 72, height: 72, borderRadius: '24px', objectFit: 'cover', boxShadow: 'var(--shadow-md)', border: '2px solid var(--surface-solid)' }} />
+                    <AuthenticatedImage src={r.avatar} alt={r.name} style={{ width: 72, height: 72, borderRadius: '24px', objectFit: 'cover', boxShadow: 'var(--shadow-md)', border: '2px solid var(--surface-solid)' }} />
                   ) : (
                     <div style={{ width: 72, height: 72, borderRadius: '24px', background: `linear-gradient(135deg, ${themeColor}22 0%, ${themeColor}11 100%)`, color: themeColor, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.75rem', fontWeight: 800, boxShadow: 'var(--shadow-md)', border: '2px solid var(--surface-solid)' }}>
                       {r.name.charAt(0)}
@@ -433,7 +482,7 @@ export function ResidentManagementPage() {
                         <h3 style={{ fontSize: '1.125rem', fontWeight: 800, margin: '0 0 0.25rem', lineHeight: 1.2 }}>{r.name}</h3>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600 }}>
                           <Home className="w-3.5 h-3.5" style={{ color: 'var(--primary-color)' }} /> Tòa {r.block} - Căn {r.apartment}
-                          {r.verificationStatus === 'VERIFIED' && <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--success-color)' }} title="Đã xác thực CCCD" />}
+                          {r.verificationStatus === 'VERIFIED' && <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--success-color)' }} aria-label="Đã xác thực CCCD" />}
                         </div>
                       </div>
                       <StatusBadge status={r.status} />

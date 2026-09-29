@@ -14,12 +14,24 @@ import { BillingManagementPage } from './pages/BillingManagementPage';
 import { CameraManagementPage } from './pages/CameraManagementPage';
 import { QuetMatPage } from './pages/QuetMatPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
+import { FacilityManagementPage } from './pages/FacilityManagementPage';
+import { SecurityOperationsPage } from './pages/SecurityOperationsPage';
+import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import DashboardPage from './pages/DashboardPage';
-import ResidentDashboardPage from './pages/ResidentDashboardPage';
+// Doi ten khi import: ResidentPortalPage cua main cung xuat mot component ten
+// ResidentDashboardPage. Hai trang khac nhau, giu ca hai nen phai tach ten.
+import BangTongQuanCuDan from './pages/ResidentDashboardPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
+import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { ResidentFacilityPage } from './pages/ResidentFacilityPage';
+import {
+  ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentRequestPage,
+  ResidentNotificationPage,
+} from './pages/ResidentPortalPage';
 
-/** Trang gốc tùy vai trò: ADMIN vào /accounts, cư dân vào /phi-cua-toi... */
+/** Trang gốc tùy vai trò: ADMIN vào tổng quan hệ thống, cư dân vào portal của mình. */
 function HomeRedirect() {
   const { user } = useAuth();
   return <Navigate to={landingPath(user?.roles ?? [])} replace />;
@@ -37,19 +49,30 @@ function App() {
         <Route path="profile" element={<ProfilePage />} />
 
         {/* Các mục nghiệp vụ: chặn thêm theo vai trò, phản chiếu luật của gateway */}
+        <Route path="admin" element={<RequireRole><AdminDashboardPage /></RequireRole>} />
         <Route path="dashboard" element={<RequireRole><DashboardPage /></RequireRole>} />
         <Route path="accounts" element={<RequireRole><AccountManagementPage /></RequireRole>} />
         <Route path="residents" element={<RequireRole><ResidentManagementPage /></RequireRole>} />
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
-        <Route path="tong-quan" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
+        <Route path="tong-quan" element={<RequireRole><BangTongQuanCuDan /></RequireRole>} />
         <Route path="phi-cua-toi" element={<RequireRole><ResidentBillingPage /></RequireRole>} />
+        <Route path="resident" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
+        <Route path="resident/apartment" element={<RequireRole><ResidentApartmentPage /></RequireRole>} />
+        <Route path="resident/visitors" element={<RequireRole><ResidentVisitorPage /></RequireRole>} />
+        <Route path="resident/requests" element={<RequireRole><ResidentRequestPage /></RequireRole>} />
+        <Route path="resident/notifications" element={<RequireRole><ResidentNotificationPage /></RequireRole>} />
+        <Route path="resident/facilities" element={<RequireRole><ResidentFacilityPage /></RequireRole>} />
+        <Route path="resident/assistant" element={<RequireRole><ResidentAssistantPage /></RequireRole>} />
         {/* Ngoài RequireRole: chỉ cần đăng nhập là xác nhận được giao dịch MoMo. */}
         <Route path="billing/return" element={<BillingReturnPage />} />
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
+        <Route path="security" element={<RequireRole><SecurityOperationsPage /></RequireRole>} />
+        <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
         <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
+        <Route path="facilities" element={<RequireRole><FacilityManagementPage /></RequireRole>} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

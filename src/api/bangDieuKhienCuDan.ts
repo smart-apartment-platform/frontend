@@ -74,7 +74,7 @@ export async function napSoLieuCuDan(): Promise<SoLieuCuDan> {
 
   return {
     canHo: { duLieu: ghepCanHo(hoSo.apartmentCode, hoSo.block, dsCanHo), that: true },
-    phi: { duLieu: gomPhi(hoaDon.totalDue, hoaDon.page.items), that: true },
+    phi: { duLieu: gomPhi(hoaDon.tongConNo, hoaDon.trang.items), that: true },
     thongBao: { duLieu: tb, that: false },
     yeuCau: { duLieu: yc, that: false },
   };

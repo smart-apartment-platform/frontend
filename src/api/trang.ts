@@ -1,9 +1,9 @@
 /**
- * Định dạng phân trang dùng chung cho mọi endpoint liệt kê — khớp `PageResponse<T>` của backend.
+ * Định dạng phân trang dùng chung cho mọi endpoint liệt kê — khớp `Trang<T>` của backend.
  *
  * `total` là **tổng số bản ghi** thỏa điều kiện, không phải số bản ghi của trang hiện tại.
  */
-export interface PageResponse<T> {
+export interface Trang<T> {
   items: T[];
   page: number;
   size: number;
@@ -20,7 +20,7 @@ export interface PageResponse<T> {
  * bỏ được vòng lặp này.
  */
 export async function tatCaTrang<T>(
-  nap: (page: number, size: number) => Promise<PageResponse<T>>,
+  nap: (page: number, size: number) => Promise<Trang<T>>,
 ): Promise<T[]> {
   const SIZE = 200;
   const dau = await nap(0, SIZE);
