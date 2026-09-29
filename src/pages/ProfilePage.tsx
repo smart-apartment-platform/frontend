@@ -18,7 +18,7 @@ import { DangKyKhuonMat } from '../components/DangKyKhuonMat';
 /**
  * Hồ sơ của người đang đăng nhập — đọc và ghi thẳng vào identity-service.
  * Với cư dân (role RESIDENT), hiển thị thêm tab "Xác thực CCCD" kết nối với
- * residence-service thông qua FPT.AI OCR.
+ * residence-service thông qua dịch vụ OCR nội bộ.
  */
 export function ProfilePage() {
   const { user, updateUser } = useAuth();
@@ -45,9 +45,12 @@ export function ProfilePage() {
   const [loiOcr, setLoiOcr] = useState('');
   const [dangXacNhan, setDangXacNhan] = useState(false);
   const [loiXacNhan, setLoiXacNhan] = useState('');
-  const [anhXemTruoc, setAnhXemTruoc] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [fileChon, setFileChon] = useState<File | null>(null);
+  const [anhMatTruoc, setAnhMatTruoc] = useState<string | null>(null);
+  const [anhMatSau, setAnhMatSau] = useState<string | null>(null);
+  const fileMatTruocRef = useRef<HTMLInputElement>(null);
+  const fileMatSauRef = useRef<HTMLInputElement>(null);
+  const [fileMatTruoc, setFileMatTruoc] = useState<File | null>(null);
+  const [fileMatSau, setFileMatSau] = useState<File | null>(null);
 
   const isResident = user?.roles.includes('RESIDENT') ?? false;
 
@@ -107,24 +110,62 @@ export function ProfilePage() {
   };
 
   // --- CCCD handlers ---
-  const chonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const chonFile = (e: React.ChangeEvent<HTMLInputElement>, mat: 'front' | 'back') => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setFileChon(file);
+
+    if (!file.type.startsWith('image/')) {
+      setLoiOcr('Chỉ chấp nhận file hình ảnh JPG, PNG hoặc WebP.');
+      e.currentTarget.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setLoiOcr('Mỗi ảnh CCCD không được lớn hơn 5 MB.');
+      e.currentTarget.value = '';
+      return;
+    }
+
     setKetQuaOcr(null);
     setLoiOcr('');
     const url = URL.createObjectURL(file);
-    setAnhXemTruoc(url);
+    if (mat === 'front') {
+      if (anhMatTruoc) URL.revokeObjectURL(anhMatTruoc);
+      setFileMatTruoc(file);
+      setAnhMatTruoc(url);
+    } else {
+      if (anhMatSau) URL.revokeObjectURL(anhMatSau);
+      setFileMatSau(file);
+      setAnhMatSau(url);
+    }
+  };
+
+  const lamLaiCccd = () => {
+    if (anhMatTruoc) URL.revokeObjectURL(anhMatTruoc);
+    if (anhMatSau) URL.revokeObjectURL(anhMatSau);
+    setKetQuaOcr(null);
+    setFileMatTruoc(null);
+    setFileMatSau(null);
+    setAnhMatTruoc(null);
+    setAnhMatSau(null);
+    setLoiOcr('');
+    setLoiXacNhan('');
+    if (fileMatTruocRef.current) fileMatTruocRef.current.value = '';
+    if (fileMatSauRef.current) fileMatSauRef.current.value = '';
   };
 
   const guiOcrCccd = async () => {
-    if (!fileChon) return;
+    if (!fileMatTruoc || !fileMatSau) {
+      setLoiOcr('Vui lòng chọn đủ ảnh mặt trước và mặt sau CCCD.');
+      return;
+    }
     setDangOcr(true);
     setLoiOcr('');
     setKetQuaOcr(null);
     try {
-      const result = await residentsApi.verifyCccd(fileChon);
-      setKetQuaOcr(result);
+      const result = await residentsApi.verifyCccd(fileMatTruoc, fileMatSau);
+      // Chỉ chuẩn hóa lỗi trình bày do OCR (khoảng trắng/dấu câu), không tự
+      // đoán lại tên địa danh để tránh ghi sai dữ liệu CCCD.
+      setKetQuaOcr(chuanHoaKetQuaOcr(result));
       // Cập nhật trạng thái local sang PENDING
       if (hoSoCuDan) setHoSoCuDan({ ...hoSoCuDan, verificationStatus: 'PENDING_VERIFICATION' });
     } catch (err) {
@@ -133,6 +174,15 @@ export function ProfilePage() {
     } finally {
       setDangOcr(false);
     }
+  };
+
+  const suaVanBanOcr = (field: 'hometown' | 'address', value: string) => {
+    setKetQuaOcr(prev => prev ? { ...prev, [field]: value } : prev);
+  };
+
+  const boSungMatSauCccd = () => {
+    lamLaiCccd();
+    setHoSoCuDan(prev => prev ? { ...prev, verificationStatus: 'NOT_VERIFIED' } : prev);
   };
 
   const xacNhanThongTin = async () => {
@@ -146,14 +196,14 @@ export function ProfilePage() {
         dateOfBirth: ketQuaOcr.dateOfBirth ?? null,
         gender: ketQuaOcr.gender ?? null,
         nationality: ketQuaOcr.nationality ?? null,
+        hometown: ketQuaOcr.hometown ?? null,
         address: ketQuaOcr.address ?? null,
         issueDate: ketQuaOcr.issueDate ?? null,
         expiryDate: ketQuaOcr.expiryDate ?? null,
       });
       setHoSoCuDan(capNhat);
       setKetQuaOcr(null);
-      setFileChon(null);
-      setAnhXemTruoc(null);
+      lamLaiCccd();
       setThanhCong('Xác thực CCCD thành công!');
       setTimeout(() => setThanhCong(''), 4000);
     } catch (err) {
@@ -383,7 +433,7 @@ export function ProfilePage() {
 
                   {/* Thông tin CCCD đã xác thực hoặc form upload */}
                   {hoSoCuDan.verificationStatus === 'VERIFIED' ? (
-                    <ThongTinCccdDaXacThuc profile={hoSoCuDan} />
+                    <ThongTinCccdDaXacThuc profile={hoSoCuDan} onReverify={!hoSoCuDan.issueDate ? boSungMatSauCccd : undefined} />
                   ) : (
                     <div className="solid-panel" style={{ padding: '1.5rem' }}>
                       <h3 style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -395,47 +445,46 @@ export function ProfilePage() {
                         <>
                           <div
                             id="cccd-upload-zone"
-                            onClick={() => fileInputRef.current?.click()}
-                            style={{
-                              border: '2px dashed var(--surface-border)',
-                              borderRadius: 'var(--radius-lg)',
-                              padding: '2rem',
-                              textAlign: 'center',
-                              cursor: 'pointer',
-                              transition: 'all 0.2s',
-                              background: anhXemTruoc ? 'transparent' : 'var(--surface-hover)',
-                              marginBottom: '1rem',
-                            }}
-                            onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--primary-color)')}
-                            onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--surface-border)')}
+                            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.9rem', marginBottom: '1rem' }}
                           >
-                            {anhXemTruoc ? (
-                              <img src={anhXemTruoc} alt="Ảnh CCCD" style={{ maxHeight: 200, maxWidth: '100%', borderRadius: 'var(--radius-md)', objectFit: 'contain' }} />
-                            ) : (
-                              <>
-                                <Upload className="w-10 h-10" style={{ margin: '0 auto 0.75rem', color: 'var(--text-muted)' }} />
-                                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                                  Bấm để chọn ảnh CCCD
-                                </p>
-                                <p style={{ margin: '0.25rem 0 0', color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                                  JPG, PNG, WebP — tối đa 5 MB
-                                </p>
-                              </>
-                            )}
+                            <CccdImagePicker
+                              id="cccd-front-upload-zone"
+                              label="Mặt trước CCCD"
+                              hint="Thông tin cá nhân, quê quán, nơi thường trú"
+                              preview={anhMatTruoc}
+                              onClick={() => fileMatTruocRef.current?.click()}
+                            />
+                            <CccdImagePicker
+                              id="cccd-back-upload-zone"
+                              label="Mặt sau CCCD"
+                              hint="Ngày cấp và ngày hết hạn"
+                              preview={anhMatSau}
+                              onClick={() => fileMatSauRef.current?.click()}
+                            />
                           </div>
                           <input
-                            ref={fileInputRef}
+                            ref={fileMatTruocRef}
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
+                            capture="environment"
                             style={{ display: 'none' }}
-                            onChange={chonFile}
-                            id="cccd-file-input"
+                            onChange={e => chonFile(e, 'front')}
+                            id="cccd-front-file-input"
+                          />
+                          <input
+                            ref={fileMatSauRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            capture="environment"
+                            style={{ display: 'none' }}
+                            onChange={e => chonFile(e, 'back')}
+                            id="cccd-back-file-input"
                           />
 
-                          {fileChon && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                              <Eye className="w-4 h-4" />
-                              {fileChon.name} ({(fileChon.size / 1024).toFixed(0)} KB)
+                          {(fileMatTruoc || fileMatSau) && (
+                            <div style={{ display: 'grid', gap: '0.35rem', marginBottom: '0.75rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                              {fileMatTruoc && <div><Eye className="w-4 h-4" style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />Mặt trước: {fileMatTruoc.name} ({(fileMatTruoc.size / 1024).toFixed(0)} KB)</div>}
+                              {fileMatSau && <div><Eye className="w-4 h-4" style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />Mặt sau: {fileMatSau.name} ({(fileMatSau.size / 1024).toFixed(0)} KB)</div>}
                             </div>
                           )}
 
@@ -449,7 +498,7 @@ export function ProfilePage() {
                             id="btn-gui-ocr"
                             className="btn btn-primary w-full"
                             onClick={guiOcrCccd}
-                            disabled={!fileChon || dangOcr}
+                            disabled={!fileMatTruoc || !fileMatSau || dangOcr}
                           >
                             {dangOcr ? (
                               <><RefreshCw className="w-4 h-4 spin" /> Đang nhận diện CCCD…</>
@@ -466,13 +515,17 @@ export function ProfilePage() {
                           <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <Eye className="w-4 h-4" /> Kiểm tra thông tin trước khi xác nhận
                           </p>
+                          <div style={{ background: 'var(--primary-light)', color: 'var(--text-secondary)', borderRadius: 'var(--radius-md)', padding: '0.75rem 0.9rem', marginBottom: '1rem', fontSize: '0.8rem', lineHeight: 1.45 }}>
+                            OCR có thể nhận diện sai một vài ký tự. Bạn có thể sửa trực tiếp quê quán và nơi thường trú trước khi xác nhận.
+                          </div>
                           <div style={{ display: 'grid', gap: '0.6rem', marginBottom: '1.25rem' }}>
                             <ThongTinDong label="Số CCCD" value={ketQuaOcr.citizenId} />
                             <ThongTinDong label="Họ và tên" value={ketQuaOcr.fullName} />
                             <ThongTinDong label="Ngày sinh" value={formatDate(ketQuaOcr.dateOfBirth)} />
                             <ThongTinDong label="Giới tính" value={mapGioiTinh(ketQuaOcr.gender)} />
                             <ThongTinDong label="Quốc tịch" value={ketQuaOcr.nationality} />
-                            <ThongTinDong label="Địa chỉ" value={ketQuaOcr.address} />
+                            <TruongVanBanOcr label="Quê quán" value={ketQuaOcr.hometown} onChange={value => suaVanBanOcr('hometown', value)} />
+                            <TruongVanBanOcr label="Nơi thường trú" value={ketQuaOcr.address} onChange={value => suaVanBanOcr('address', value)} />
                             <ThongTinDong label="Ngày cấp" value={formatDate(ketQuaOcr.issueDate)} />
                             <ThongTinDong label="Ngày hết hạn" value={formatDate(ketQuaOcr.expiryDate)} />
                           </div>
@@ -486,8 +539,16 @@ export function ProfilePage() {
                           <div style={{ display: 'flex', gap: '0.75rem' }}>
                             <button
                               className="btn btn-secondary"
+                              onClick={guiOcrCccd}
+                              disabled={!fileMatTruoc || !fileMatSau || dangOcr || dangXacNhan}
+                            >
+                              <RefreshCw className="w-4 h-4" /> Quét lại
+                            </button>
+                            <button
+                              className="btn btn-secondary"
                               style={{ flex: 1 }}
-                              onClick={() => { setKetQuaOcr(null); setFileChon(null); setAnhXemTruoc(null); setLoiOcr(''); }}
+                              onClick={lamLaiCccd}
+                              disabled={dangOcr || dangXacNhan}
                             >
                               Chụp lại
                             </button>
@@ -585,8 +646,84 @@ function ThongTinDong({ label, value }: { label: string; value?: string | null }
   );
 }
 
+/** Ô chọn và xem trước một mặt của CCCD. */
+function CccdImagePicker({
+  id,
+  label,
+  hint,
+  preview,
+  onClick,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  preview: string | null;
+  onClick: () => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onClick(); }}
+      style={{
+        border: `2px dashed ${preview ? 'var(--primary-color)' : 'var(--surface-border)'}`,
+        borderRadius: 'var(--radius-lg)',
+        minHeight: 190,
+        padding: '1rem',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        textAlign: 'center',
+        cursor: 'pointer',
+        transition: 'all 0.2s',
+        background: preview ? 'transparent' : 'var(--surface-hover)',
+      }}
+      onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--primary-color)')}
+      onMouseLeave={e => (e.currentTarget.style.borderColor = preview ? 'var(--primary-color)' : 'var(--surface-border)')}
+    >
+      {preview ? (
+        <img src={preview} alt={`Ảnh ${label}`} style={{ maxHeight: 155, maxWidth: '100%', borderRadius: 'var(--radius-md)', objectFit: 'contain' }} />
+      ) : (
+        <Upload className="w-9 h-9" style={{ marginBottom: '0.65rem', color: 'var(--text-muted)' }} />
+      )}
+      <strong style={{ marginTop: preview ? '0.65rem' : 0, color: 'var(--text-primary)', fontSize: '0.875rem' }}>{label}</strong>
+      <span style={{ marginTop: '0.25rem', color: 'var(--text-muted)', fontSize: '0.75rem', lineHeight: 1.4 }}>{hint}</span>
+      <span style={{ marginTop: '0.35rem', color: 'var(--primary-color)', fontSize: '0.75rem', fontWeight: 600 }}>{preview ? 'Bấm để đổi ảnh' : 'Bấm để chọn ảnh'}</span>
+    </div>
+  );
+}
+
+/** Trường văn bản OCR có thể chỉnh sửa trước khi gửi xác nhận. */
+function TruongVanBanOcr({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value?: string | null;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr)', alignItems: 'start', gap: '0.5rem', fontSize: '0.875rem' }}>
+      <span style={{ color: 'var(--text-muted)', paddingTop: '0.65rem' }}>{label}:</span>
+      <textarea
+        className="form-input"
+        rows={2}
+        value={value ?? ''}
+        onChange={e => onChange(e.target.value)}
+        placeholder="Chưa nhận diện được"
+        aria-label={label}
+        style={{ minHeight: 42, resize: 'vertical', lineHeight: 1.45 }}
+      />
+    </label>
+  );
+}
+
 /** Panel thông tin CCCD đã xác thực thành công. */
-function ThongTinCccdDaXacThuc({ profile }: { profile: ResidentProfile }) {
+function ThongTinCccdDaXacThuc({ profile, onReverify }: { profile: ResidentProfile; onReverify?: () => void }) {
   return (
     <div className="solid-panel" style={{ padding: '1.5rem' }}>
       <h3 style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -597,10 +734,16 @@ function ThongTinCccdDaXacThuc({ profile }: { profile: ResidentProfile }) {
         <ThongTinDong label="Ngày sinh" value={formatDate(profile.dateOfBirth)} />
         <ThongTinDong label="Giới tính" value={mapGioiTinh(profile.gender)} />
         <ThongTinDong label="Quốc tịch" value={profile.nationality} />
-        <ThongTinDong label="Địa chỉ" value={profile.address} />
+        <ThongTinDong label="Quê quán" value={profile.hometown} />
+        <ThongTinDong label="Nơi thường trú" value={profile.address} />
         <ThongTinDong label="Ngày cấp" value={formatDate(profile.issueDate)} />
         {profile.expiryDate && <ThongTinDong label="Ngày hết hạn" value={formatDate(profile.expiryDate)} />}
       </div>
+      {onReverify && (
+        <button className="btn btn-secondary" style={{ marginTop: '1.25rem', width: '100%' }} onClick={onReverify}>
+          <RefreshCw className="w-4 h-4" /> Bổ sung ảnh hai mặt CCCD
+        </button>
+      )}
     </div>
   );
 }
@@ -616,6 +759,30 @@ function formatDate(d: string | null | undefined): string | null {
   } catch {
     return d;
   }
+}
+
+/**
+ * Sửa các lỗi trình bày thường gặp khi OCR trả về nhiều box chữ.
+ * Không sửa chính tả/tên địa danh vì không có đủ dữ liệu để tự suy đoán.
+ */
+function chuanHoaVanBanOcr(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const cleaned = value
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\.(?=[A-Za-zÀ-ỹ])/g, '. ')
+    .replace(/([a-zà-ỹ])(\d)/g, '$1 $2')
+    .trim();
+  return cleaned || null;
+}
+
+function chuanHoaKetQuaOcr(result: CccdOcrResult): CccdOcrResult {
+  return {
+    ...result,
+    hometown: chuanHoaVanBanOcr(result.hometown),
+    address: chuanHoaVanBanOcr(result.address),
+  };
 }
 
 function mapGioiTinh(g: string | null | undefined): string | null {

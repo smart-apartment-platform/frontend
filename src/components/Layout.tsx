@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, LayoutDashboard, ScanFace } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -46,20 +46,30 @@ export function Layout() {
   };
 
   const navItems = [
+    { path: '/admin', icon: Activity, label: 'Tổng quan hệ thống' },
+    { path: '/resident', icon: Home, label: 'Tổng quan cư dân' },
+    { path: '/resident/apartment', icon: Building2, label: 'Căn hộ của tôi' },
+    { path: '/phi-cua-toi', icon: Receipt, label: 'Phí & Hóa đơn' },
+    { path: '/resident/visitors', icon: Users, label: 'Khách thăm' },
+    { path: '/resident/requests', icon: Wrench, label: 'Yêu cầu dịch vụ' },
+    { path: '/resident/notifications', icon: Bell, label: 'Thông báo' },
+    { path: '/resident/facilities', icon: CalendarDays, label: 'Tiện ích' },
+    { path: '/resident/assistant', icon: Bot, label: 'Trợ lý AI' },
     { path: '/dashboard', icon: LayoutDashboard, label: 'Bảng điều khiển' },
     // Bảng riêng của cư dân, KHÔNG dùng chung với /dashboard: hai vai nhìn hai thứ
-    // khác hẳn nhau (cả tòa nhà so với một căn hộ), giống cách /billing tách khỏi
-    // /phi-cua-toi. `canSee` lo phần chỉ RESIDENT mới thấy.
+    // khác hẳn nhau (cả tòa nhà so với một căn hộ). `canSee` lo phần chỉ RESIDENT mới thấy.
     { path: '/tong-quan', icon: LayoutDashboard, label: 'Tổng quan' },
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
+    { path: '/operations', icon: ClipboardList, label: 'Điều hành ban quản lý' },
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
     { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
     { path: '/households', icon: Users, label: 'Quản lý hộ gia đình' },
     { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
-    { path: '/billing', icon: Receipt, label: 'Phí & Hóa đơn' },
-    { path: '/phi-cua-toi', icon: Receipt, label: 'Phí của tôi' },
+    { path: '/billing', icon: Receipt, label: 'Quản lý thu phí' },
+    { path: '/security', icon: ShieldAlert, label: 'Kiểm soát ra vào' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
     { path: '/quet-mat', icon: ScanFace, label: 'Quét mặt tại cổng' },
+    { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
     // Đứng cuối vì đây là mục CÁ NHÂN, không phải nghiệp vụ quản lý. Với RESIDENT thì
     // menu trái chỉ còn "Phí của tôi" nên để hồ sơ ở đây cho đỡ trống; `canSee` trả true
     // cho mọi vai trò vì ROUTE_ROLES['/profile'] rỗng.
