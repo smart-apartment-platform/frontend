@@ -18,6 +18,10 @@ import { FacilityManagementPage } from './pages/FacilityManagementPage';
 import { SecurityOperationsPage } from './pages/SecurityOperationsPage';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import BillingReturnPage from './pages/BillingReturnPage';
+import DashboardPage from './pages/DashboardPage';
+// Doi ten khi import: ResidentPortalPage cua main cung xuat mot component ten
+// ResidentDashboardPage. Hai trang khac nhau, giu ca hai nen phai tach ten.
+import BangTongQuanCuDan from './pages/ResidentDashboardPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
 import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
@@ -46,11 +50,13 @@ function App() {
 
         {/* Các mục nghiệp vụ: chặn thêm theo vai trò, phản chiếu luật của gateway */}
         <Route path="admin" element={<RequireRole><AdminDashboardPage /></RequireRole>} />
+        <Route path="dashboard" element={<RequireRole><DashboardPage /></RequireRole>} />
         <Route path="accounts" element={<RequireRole><AccountManagementPage /></RequireRole>} />
         <Route path="residents" element={<RequireRole><ResidentManagementPage /></RequireRole>} />
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
+        <Route path="tong-quan" element={<RequireRole><BangTongQuanCuDan /></RequireRole>} />
         <Route path="phi-cua-toi" element={<RequireRole><ResidentBillingPage /></RequireRole>} />
         <Route path="resident" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
         <Route path="resident/apartment" element={<RequireRole><ResidentApartmentPage /></RequireRole>} />

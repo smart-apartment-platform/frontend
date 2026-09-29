@@ -7,6 +7,8 @@
  */
 export const ROUTE_ROLES: Record<string, string[]> = {
   '/admin': ['ADMIN'],
+  '/dashboard': ['ADMIN', 'MANAGER'],
+  '/tong-quan': ['RESIDENT'],
   '/accounts': ['ADMIN'],
   '/residents': ['ADMIN', 'MANAGER'],
   '/apartments': ['ADMIN', 'MANAGER'],
@@ -41,10 +43,11 @@ export function canSee(path: string, roles: string[]): boolean {
 /**
  * Trang đầu tiên vai trò này vào được — dùng khi điều hướng sau đăng nhập.
  *
- * `/phi-cua-toi` đứng TRƯỚC `/billing`: ADMIN/MANAGER đã dừng lại ở `/accounts` hoặc
- * `/residents` từ trước đó trong danh sách, nên chỉ RESIDENT thật sự chạm tới mục này.
+ * `/tong-quan` và `/phi-cua-toi` đứng TRƯỚC `/billing`: ADMIN/MANAGER đã dừng lại ở
+ * `/dashboard` từ đầu danh sách, nên chỉ RESIDENT thật sự chạm tới hai mục này — và
+ * RESIDENT vào thẳng bảng tổng quan thay vì rơi giữa màn hóa đơn.
  */
 export function landingPath(roles: string[]): string {
-  const order = ['/admin', '/accounts', '/operations', '/security', '/resident', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
+  const order = ['/admin', '/dashboard', '/accounts', '/operations', '/security', '/resident', '/tong-quan', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
   return order.find(p => canSee(p, roles)) ?? '/profile';
 }
