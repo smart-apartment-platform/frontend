@@ -20,6 +20,12 @@ const BE_RONG_TOI_DA = 1280;
 /** Số dòng nhật ký giữ lại trên màn hình. */
 const SO_DONG_NHAT_KY = 30;
 
+/**
+ * Nới biên quanh bbox trước khi cắt. Cắt sát viền mặt thì mất tóc và cằm, bảo vệ
+ * rất khó đối chiếu với người đang đứng trước mặt.
+ */
+const NOI_BIEN = 0.25;
+
 const MAU: Record<FaceDecision, string> = {
   ALLOWED: '#10b981',
   PENDING: '#f59e0b',
@@ -43,6 +49,21 @@ interface DongNhatKy {
   reason: string | null;
 }
 
+/** Tên, căn hộ và trạng thái đã tra được của một cư dân, nhớ lại để dùng về sau. */
+interface TenCuDan {
+  ten: string | null;
+  canHo: string | null;
+  trangThai: 'ACTIVE' | 'MOVED_OUT' | null;
+}
+
+/** Một lượt chờ bảo vệ chốt, kèm ảnh khuôn mặt cắt từ ĐÚNG khung hình đã gửi. */
+interface MucChoChot {
+  pendingId: string;
+  ket: FaceResult;
+  /** Data URL (không phải object URL) nên không có gì phải thu hồi khi bỏ mục. */
+  anhMat: string | null;
+}
+
 /** Kết quả của khung hình mới nhất, kèm kích thước ẢNH đã gửi để quy đổi bbox. */
 interface KhungKetQua {
   anhW: number;
@@ -63,6 +84,39 @@ function moTaLoiCamera(e: unknown): string {
   return 'Không mở được camera trên máy này.';
 }
 
+/**
+ * Cắt khuôn mặt ra khỏi canvas đang giữ khung hình vừa gửi lên.
+ *
+ * bbox tính theo PIXEL CỦA ẢNH ĐÃ GỬI, mà canvas này chính là ảnh đó, nên cắt
+ * thẳng theo pixel — không phải quy đổi tỉ lệ như lúc vẽ khung lên lớp phủ.
+ *
+ * Trả data URL để mục chờ chốt giữ được ảnh mà không phải thu hồi object URL,
+ * null khi bbox hỏng hoặc nằm trọn ngoài ảnh.
+ */
+function catMat(nguon: HTMLCanvasElement, bbox: number[]): string | null {
+  const [x, y, w, h] = bbox;
+  if (x === undefined || y === undefined || w === undefined || h === undefined) return null;
+  if (w <= 0 || h <= 0) return null;
+
+  // Kẹp trong biên ảnh: mặt sát mép khung thì phần nới thêm rơi ra ngoài, để
+  // toạ độ âm thì drawImage cho ra ảnh lệch chứ không báo lỗi.
+  const x0 = Math.max(0, Math.round(x - w * NOI_BIEN));
+  const y0 = Math.max(0, Math.round(y - h * NOI_BIEN));
+  const x1 = Math.min(nguon.width, Math.round(x + w * (1 + NOI_BIEN)));
+  const y1 = Math.min(nguon.height, Math.round(y + h * (1 + NOI_BIEN)));
+  const rong = x1 - x0;
+  const cao = y1 - y0;
+  if (rong <= 0 || cao <= 0) return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = rong;
+  canvas.height = cao;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(nguon, x0, y0, rong, cao, 0, 0, rong, cao);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
 export function QuetMatPage() {
   const [gate, setGate] = useState('CONG_CHINH');
   const [direction, setDirection] = useState<Direction>('IN');
@@ -74,7 +128,12 @@ export function QuetMatPage() {
   const [loiChot, setLoiChot] = useState<string | null>(null);
 
   const [khungKetQua, setKhungKetQua] = useState<KhungKetQua>(KHUNG_RONG);
-  const [dangCho, setDangCho] = useState<FaceResult[]>([]);
+  const [dangCho, setDangCho] = useState<MucChoChot[]>([]);
+  /**
+   * Tên đã tra được, nhớ theo residentId. Backend cố ý KHÔNG tra tên cho
+   * ALLOWED/DENIED, nên đây là đường duy nhất để nhật ký hiện tên người.
+   */
+  const [tenDaBiet, setTenDaBiet] = useState<Record<string, TenCuDan>>({});
   const [nhatKy, setNhatKy] = useState<DongNhatKy[]>([]);
   const [dangChot, setDangChot] = useState<string | null>(null);
 
@@ -203,6 +262,21 @@ export function QuetMatPage() {
     []
   );
 
+  /** Nhớ tên vừa tra được để các dòng nhật ký của cùng người hiện tên, không hiện id. */
+  const ghiNhoTen = useCallback((mats: FaceResult[]) => {
+    const them: Record<string, TenCuDan> = {};
+    for (const m of mats) {
+      if (!m.residentId) continue;
+      if (!m.subjectName && !m.apartmentCode && !m.residentStatus) continue;
+      them[m.residentId] = {
+        ten: m.subjectName ?? null,
+        canHo: m.apartmentCode ?? null,
+        trangThai: m.residentStatus ?? null,
+      };
+    }
+    if (Object.keys(them).length > 0) setTenDaBiet(cu => ({ ...cu, ...them }));
+  }, []);
+
   const themNhatKy = useCallback((mats: FaceResult[]) => {
     if (mats.length === 0) return;
     const gio = new Date().toLocaleTimeString('vi-VN');
@@ -231,10 +305,21 @@ export function QuetMatPage() {
       setCanhBao(null);
       setKhungKetQua({ anhW: khung.w, anhH: khung.h, mats });
       themNhatKy(mats);
+      ghiNhoTen(mats);
+
+      // Chỉ cắt ảnh khi thật sự có lượt chờ — cắt mọi khung thì nặng vô ích.
+      // Canvas chụp vẫn đang giữ ĐÚNG khung hình vừa gửi (cờ "đang bay" chặn nhịp
+      // sau chụp đè lên), nên không chụp lại: người đã cử động thì ảnh mới không
+      // còn là ảnh đã sinh ra điểm số này.
+      const nguon = canvasChupRef.current;
+      const moi: MucChoChot[] = [];
+      for (const m of mats) {
+        if (m.decision !== 'PENDING' || !m.pendingId) continue;
+        moi.push({ pendingId: m.pendingId, ket: m, anhMat: nguon ? catMat(nguon, m.bbox) : null });
+      }
 
       // Khử trùng theo pendingId: cùng một người đứng trước camera sẽ rơi vào nhiều
       // khung hình liên tiếp, nhưng backend chỉ mở một lượt chờ cho mỗi lần.
-      const moi = mats.filter(m => m.decision === 'PENDING' && m.pendingId);
       if (moi.length > 0) {
         setDangCho(cu => {
           const daCo = new Set(cu.map(p => p.pendingId));
@@ -262,7 +347,7 @@ export function QuetMatPage() {
     } finally {
       dangBayRef.current = false;
     }
-  }, [chupKhung, gate, direction, themNhatKy]);
+  }, [chupKhung, gate, direction, themNhatKy, ghiNhoTen]);
 
   /* ── Vòng quét: dừng hẳn khi tắt hoặc khi rời trang ── */
   useEffect(() => {
@@ -289,6 +374,7 @@ export function QuetMatPage() {
       const kq = await quetMatApi.confirm(pendingId, allow);
       setDangCho(cu => cu.filter(p => p.pendingId !== pendingId));
       themNhatKy([kq]);
+      ghiNhoTen([kq]);
       showToast(allow ? 'Đã cho vào và ghi nhật ký.' : 'Đã từ chối và ghi nhật ký.');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
@@ -437,26 +523,74 @@ export function QuetMatPage() {
                 Chưa có lượt nào cần bảo vệ quyết định.
               </div>
             ) : (
-              <div style={{ maxHeight: 300, overflowY: 'auto' }}>
-                {dangCho.map(p => (
-                  <div key={p.pendingId} style={{ padding: '0.875rem 1rem', borderBottom: '1px solid var(--surface-border)', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.825rem', fontWeight: 600, fontFamily: 'monospace' }}>
-                        {p.residentId ? p.residentId.slice(0, 8) : 'Không rõ cư dân'}
-                      </span>
-                      <span style={{ fontSize: '0.8rem', color: MAU.PENDING, fontWeight: 700 }}>
-                        {(p.similarity * 100).toFixed(0)}%
-                      </span>
+              // Thẻ cao hơn hẳn từ khi có ảnh mặt: giữ 300px thì không thấy trọn một thẻ.
+              <div style={{ maxHeight: 440, overflowY: 'auto' }}>
+                {dangCho.map(p => {
+                  // Tên của chính lượt này; thiếu thì lấy tên đã tra được lần trước
+                  // của cùng cư dân — backend fail-soft nên lần này có thể trả null.
+                  const daNho = p.ket.residentId ? tenDaBiet[p.ket.residentId] : undefined;
+                  const ten = p.ket.subjectName ?? daNho?.ten ?? null;
+                  const canHo = p.ket.apartmentCode ?? daNho?.canHo ?? null;
+                  const daChuyenDi = (p.ket.residentStatus ?? daNho?.trangThai ?? null) === 'MOVED_OUT';
+                  return (
+                  <div key={p.pendingId} style={{ padding: '0.875rem 1rem', borderBottom: '1px solid var(--surface-border)', display: 'flex', flexDirection: 'column', gap: '0.625rem', background: daChuyenDi ? 'rgba(244,63,94,0.08)' : undefined }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                      {p.anhMat ? (
+                        <img
+                          src={p.anhMat}
+                          alt="Khuôn mặt máy vừa bắt được"
+                          // Khung dọc + contain: mặt cao hơn rộng, để `cover` trong ô
+                          // vuông thì đúng phần biên vừa nới ra lại bị cắt mất.
+                          style={{ width: 104, height: 128, flexShrink: 0, objectFit: 'contain', borderRadius: 'var(--radius-md)', border: `2px solid ${MAU.PENDING}`, background: '#0b0f14' }}
+                        />
+                      ) : (
+                        <div style={{ width: 104, height: 128, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.35rem', textAlign: 'center', borderRadius: 'var(--radius-md)', border: '1px dashed var(--surface-border)', color: 'var(--text-muted)', fontSize: '0.7rem' }}>
+                          <ScanFace className="w-5 h-5" />
+                          Không giữ được ảnh
+                        </div>
+                      )}
+
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
+                          {/* Cho xuống dòng thay vì cắt bớt: cột hẹp mà ép một hàng thì
+                              hoặc mất tên, hoặc mất đúng cái nhãn cần thấy nhất. */}
+                          <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem', minWidth: 0 }}>
+                            <span
+                              title={p.ket.residentId ?? undefined}
+                              style={{ fontSize: ten ? '0.9rem' : '0.825rem', fontWeight: 700, fontFamily: ten ? undefined : 'monospace', wordBreak: 'break-word' }}
+                            >
+                              {ten ?? (p.ket.residentId ? p.ket.residentId.slice(0, 8) : 'Không rõ cư dân')}
+                            </span>
+                            {daChuyenDi && (
+                              <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.1rem 0.35rem', borderRadius: 4, background: MAU.DENIED, color: '#0b0f14', fontSize: '0.65rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                                <AlertTriangle className="w-3 h-3" /> ĐÃ CHUYỂN ĐI
+                              </span>
+                            )}
+                          </div>
+                          <span style={{ fontSize: '0.8rem', color: MAU.PENDING, fontWeight: 700, flexShrink: 0 }}>
+                            {(p.ket.similarity * 100).toFixed(0)}%
+                          </span>
+                        </div>
+                        {canHo && (
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Căn hộ {canHo}</div>
+                        )}
+                        {!ten && (
+                          <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)' }}>
+                            {p.ket.residentId ? 'Chưa tra được tên — đối chiếu bằng ảnh bên cạnh.' : 'Máy chưa khớp được với cư dân nào.'}
+                          </div>
+                        )}
+                        {p.ket.reason && (
+                          <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>{p.ket.reason}</div>
+                        )}
+                      </div>
                     </div>
-                    {p.reason && (
-                      <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>{p.reason}</div>
-                    )}
+
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <button
                         className="btn btn-primary"
                         style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
                         disabled={dangChot === p.pendingId}
-                        onClick={() => void chot(p.pendingId!, true)}
+                        onClick={() => void chot(p.pendingId, true)}
                       >
                         {dangChot === p.pendingId ? <Loader2 className="w-4 h-4 spin" /> : <Check className="w-4 h-4" />} Cho vào
                       </button>
@@ -464,13 +598,14 @@ export function QuetMatPage() {
                         className="btn btn-secondary"
                         style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.8rem', color: '#f43f5e' }}
                         disabled={dangChot === p.pendingId}
-                        onClick={() => void chot(p.pendingId!, false)}
+                        onClick={() => void chot(p.pendingId, false)}
                       >
                         <Ban className="w-4 h-4" /> Từ chối
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -487,18 +622,29 @@ export function QuetMatPage() {
               </div>
             ) : (
               <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-                {nhatKy.map(n => (
+                {nhatKy.map(n => {
+                  // Backend không tra tên cho ALLOWED/DENIED, nên tên chỉ có khi một
+                  // lượt PENDING trước đó của cùng người đã tra được.
+                  const ten = n.residentId ? tenDaBiet[n.residentId]?.ten ?? null : null;
+                  return (
                   <div key={n.stt} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', padding: '0.55rem 1rem', borderBottom: '1px solid var(--surface-border)', fontSize: '0.8rem' }}>
                     {n.decision === 'ALLOWED' && <CheckCircle2 className="w-4 h-4" style={{ color: MAU.ALLOWED, flexShrink: 0 }} />}
                     {n.decision === 'PENDING' && <Clock className="w-4 h-4" style={{ color: MAU.PENDING, flexShrink: 0 }} />}
                     {n.decision === 'DENIED' && <XCircle className="w-4 h-4" style={{ color: MAU.DENIED, flexShrink: 0 }} />}
-                    <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{n.gio}</span>
-                    <span style={{ fontWeight: 700, color: MAU[n.decision] }}>{NHAN[n.decision]}</span>
-                    <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{n.gio}</span>
+                    <span style={{ fontWeight: 700, color: MAU[n.decision], flexShrink: 0 }}>{NHAN[n.decision]}</span>
+                    <span
+                      title={n.residentId ?? undefined}
+                      style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-secondary)', fontFamily: ten ? undefined : 'monospace' }}
+                    >
+                      {ten ?? (n.residentId ? n.residentId.slice(0, 8) : 'Không rõ')}
+                    </span>
+                    <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                       {(n.similarity * 100).toFixed(0)}%
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
