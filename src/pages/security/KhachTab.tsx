@@ -39,6 +39,7 @@ export function KhachTab() {
   const [result, setResult] = useState<(GateScanResult & { direction: 'IN' | 'OUT'; kind: 'allowed' | 'denied' | 'error'; code: string; at: Date }) | null>(null);
   const [scanning, setScanning] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
+  const [cameraReset, setCameraReset] = useState(0);
   const [walkIn, setWalkIn] = useState(emptyWalkIn);
   const [creating, setCreating] = useState(false);
   const [walkIns, setWalkIns] = useState<Visitor[]>([]);
@@ -89,7 +90,9 @@ export function KhachTab() {
       setResult({ ...r, direction: dir, kind: r.allowed ? 'allowed' : 'denied', code: norm, at: new Date() });
       if ((r.allowed && dir === 'IN') || (dir === 'IN' && r.reason === 'ma da duoc su dung')) setEnteredThisSession(s => new Set(s).add(norm));
       await load();
-    } catch (err) { setResult({ allowed: false, reason: errorText(err), fullName: null, apartmentCode: null, direction: dir, kind: 'error', code: norm, at: new Date() }); }
+    } catch (err) {
+      setCameraReset(n => n + 1);
+      setResult({ allowed: false, reason: errorText(err), fullName: null, apartmentCode: null, direction: dir, kind: 'error', code: norm, at: new Date() }); }
     finally { setScanning(false); }
   }
 
@@ -156,7 +159,7 @@ export function KhachTab() {
         <button type="button" className="btn btn-secondary" onClick={() => setCameraOn(on => !on)}>
           {cameraOn ? <><CameraOff className="w-4 h-4" /> Tắt camera</> : <><Camera className="w-4 h-4" /> Mở camera quét QR</>}
         </button>
-        {cameraOn && <QuetQrCamera paused={scanning} onCode={qr => void scan(qr, direction)} />}
+        {cameraOn && <QuetQrCamera paused={scanning} direction={direction} resetKey={cameraReset} onCode={qr => void scan(qr, direction)} />}
       </div>
       {result && <div role="status" style={{ marginTop: '1rem', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: `2px solid ${resultColor}`, display: 'flex', alignItems: 'center', gap: '1rem' }}>
         {result.kind === 'allowed' ? <CheckCircle2 className="w-8 h-8" style={{ color: resultColor, flexShrink: 0 }} />

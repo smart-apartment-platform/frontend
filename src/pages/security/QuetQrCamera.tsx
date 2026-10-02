@@ -9,13 +9,16 @@ import jsQR from 'jsqr';
  */
 const MAX_WIDTH = 640;
 
-export function QuetQrCamera({ onCode, paused }: { onCode: (code: string) => void; paused: boolean }) {
+export function QuetQrCamera({ onCode, paused, direction, resetKey }: { onCode: (code: string) => void; paused: boolean; direction: string; resetKey: number }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastRef = useRef('');
   const onCodeRef = useRef(onCode);
   const pausedRef = useRef(paused);
-  useEffect(() => { onCodeRef.current = onCode; pausedRef.current = paused; });
+  const directionRef = useRef(direction);
+  useEffect(() => { onCodeRef.current = onCode; pausedRef.current = paused; directionRef.current = direction; });
+  // KhachTab tăng resetKey khi một lần quét kết thúc bằng lỗi: cho phép quét lại cùng mã.
+  useEffect(() => { lastRef.current = ''; }, [resetKey]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -43,8 +46,9 @@ export function QuetQrCamera({ onCode, paused }: { onCode: (code: string) => voi
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
           const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
           if (!found?.data) return;
-          if (found.data === lastRef.current) return;
-          lastRef.current = found.data;
+          const key = `${directionRef.current}:${found.data}`;
+          if (key === lastRef.current) return;
+          lastRef.current = key;
           onCodeRef.current(found.data);
         }, 250);
       })
