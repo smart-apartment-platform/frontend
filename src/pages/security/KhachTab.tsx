@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Camera, CameraOff, CheckCircle2, LogIn, LogOut, Phone, RefreshCw, ShieldX, UserPlus, Users2, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { AlertTriangle, Camera, CameraOff, CheckCircle2, LogIn, LogOut, Phone, RefreshCw, ShieldX, UserPlus, Users2, XCircle } from 'lucide-react';
 import { QuetQrCamera } from './QuetQrCamera';
 import { accessApi, type GateScanResult, type InsideVisitor } from '../../api/access';
 import { visitorsApi, type Visitor } from '../../api/visitors';
@@ -36,7 +36,7 @@ export function KhachTab() {
   const { refreshKey, notify } = useSecurityOutlet();
   const [code, setCode] = useState('');
   const [direction, setDirection] = useState<'IN' | 'OUT'>('IN');
-  const [result, setResult] = useState<(GateScanResult & { direction: 'IN' | 'OUT' }) | null>(null);
+  const [result, setResult] = useState<(GateScanResult & { direction: 'IN' | 'OUT'; kind: 'allowed' | 'denied' | 'error'; code: string; at: Date }) | null>(null);
   const [scanning, setScanning] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [walkIn, setWalkIn] = useState(emptyWalkIn);
@@ -49,7 +49,9 @@ export function KhachTab() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState('');
 
+  const loadSeq = useRef(0);
   const load = useCallback(async (quiet = false) => {
+    const seq = ++loadSeq.current;
     try {
       const { from, to } = dayRange();
       const [w, t, i, ev] = await Promise.all([
@@ -58,6 +60,7 @@ export function KhachTab() {
         accessApi.gateInside(),
         accessApi.events(),
       ]);
+      if (seq !== loadSeq.current) return; // đã có lần nạp mới hơn, bỏ kết quả cũ
       setWalkIns(w); setToday(t); setInside(i);
       // events() chỉ trả 100 sự kiện mới nhất; mã vào quá xa được bù bằng enteredThisSession khi quét báo "đã dùng".
       setEnteredCodes(new Set(ev
@@ -70,7 +73,7 @@ export function KhachTab() {
   useEffect(() => { void load(); }, [refreshKey]);
   // Khách vãng lai đứng chờ ở quầy: hỏi lại mỗi 5 giây khi tab đang mở.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ đặt hẹn giờ một lần
-  useEffect(() => { const t = window.setInterval(() => void load(true), 5_000); return () => window.clearInterval(t); }, []);
+  useEffect(() => { const t = window.setInterval(() => { if (!document.hidden) void load(true); }, 5_000); return () => window.clearInterval(t); }, []);
 
   const insideCodes = useMemo(() => new Set(inside.map(v => v.code)), [inside]);
   const pending = walkIns.filter(v => !hidden.has(v.id) && (
@@ -80,13 +83,13 @@ export function KhachTab() {
 
   async function scan(rawCode: string, dir: 'IN' | 'OUT') {
     setScanning(true); setResult(null);
+    const norm = rawCode.replace(/[\s-]/g, '').toUpperCase();
     try {
       const r = await accessApi.gateScan(rawCode, dir);
-      setResult({ ...r, direction: dir });
-      const norm = rawCode.replace(/[\s-]/g, '').toUpperCase();
+      setResult({ ...r, direction: dir, kind: r.allowed ? 'allowed' : 'denied', code: norm, at: new Date() });
       if ((r.allowed && dir === 'IN') || (dir === 'IN' && r.reason === 'ma da duoc su dung')) setEnteredThisSession(s => new Set(s).add(norm));
       await load();
-    } catch (err) { setResult({ allowed: false, reason: errorText(err), fullName: null, apartmentCode: null, direction: dir }); }
+    } catch (err) { setResult({ allowed: false, reason: errorText(err), fullName: null, apartmentCode: null, direction: dir, kind: 'error', code: norm, at: new Date() }); }
     finally { setScanning(false); }
   }
 
@@ -133,40 +136,48 @@ export function KhachTab() {
     void act(v, () => visitorsApi.decide(v.id, { decision: 'TU_CHOI', reason, note }), 'Đã ghi nhận cư dân từ chối.');
   }
 
-  const resultText = result && (result.allowed
+  const resultText = result && (result.kind === 'allowed'
     ? (result.direction === 'IN' ? 'CHO VÀO' : 'ĐÃ GHI RA')
-    : 'TỪ CHỐI');
+    : result.kind === 'error' ? 'LỖI – THỬ LẠI' : 'TỪ CHỐI');
+  const resultColor = result?.kind === 'allowed' ? 'var(--success-color)' : result?.kind === 'error' ? 'var(--warning-color)' : 'var(--danger-color)';
 
   return <div style={{ display: 'grid', gap: '1.25rem' }}>
     <section className="glass-panel" style={panelStyle}>
       <h2 style={h2Style}><LogIn className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Quét mã khách</h2>
-      <form onSubmit={submitCode} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: '.65rem', alignItems: 'end', marginTop: '.75rem' }}>
+      <form onSubmit={submitCode} style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', alignItems: 'end', marginTop: '.75rem' }}>
         <div role="group" aria-label="Chiều" style={{ display: 'flex', gap: '.35rem' }}>
           <button type="button" className={`btn ${direction === 'IN' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setDirection('IN')}><LogIn className="w-4 h-4" /> Vào</button>
           <button type="button" className={`btn ${direction === 'OUT' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setDirection('OUT')}><LogOut className="w-4 h-4" /> Ra</button>
         </div>
-        <label className="form-group" style={{ marginBottom: 0 }}>Mã khách<input className="form-input" value={code} onChange={e => setCode(e.target.value)} placeholder="Gõ mã 12 ký tự, có hay không có gạch đều được" autoComplete="off" /></label>
+        <label className="form-group" style={{ marginBottom: 0, flex: '1 1 220px' }}>Mã khách<input className="form-input" value={code} onChange={e => setCode(e.target.value)} placeholder="Gõ mã 12 ký tự, có hay không có gạch đều được" autoComplete="off" /></label>
         <button className="btn btn-primary" type="submit" disabled={scanning}>{scanning ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Kiểm tra</button>
       </form>
       <div style={{ marginTop: '.75rem' }}>
         <button type="button" className="btn btn-secondary" onClick={() => setCameraOn(on => !on)}>
           {cameraOn ? <><CameraOff className="w-4 h-4" /> Tắt camera</> : <><Camera className="w-4 h-4" /> Mở camera quét QR</>}
         </button>
-        {cameraOn && <QuetQrCamera onCode={qr => void scan(qr, direction)} />}
+        {cameraOn && <QuetQrCamera paused={scanning} onCode={qr => void scan(qr, direction)} />}
       </div>
-      {result && <div role="status" style={{ marginTop: '1rem', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: `2px solid ${result.allowed ? 'var(--success-color)' : 'var(--danger-color)'}`, display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        {result.allowed ? <CheckCircle2 className="w-8 h-8" style={{ color: 'var(--success-color)' }} /> : <ShieldX className="w-8 h-8" style={{ color: 'var(--danger-color)' }} />}
-        <div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: result.allowed ? 'var(--success-color)' : 'var(--danger-color)' }}>{resultText}</div>
-          <div>{result.fullName ?? 'Không rõ tên'}{result.apartmentCode ? ` · Căn ${result.apartmentCode}` : ''}</div>
-          {!result.allowed && result.reason && <div style={{ color: 'var(--text-muted)' }}>{LY_DO_QUET[result.reason] ?? result.reason}</div>}
+      {result && <div role="status" style={{ marginTop: '1rem', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: `2px solid ${resultColor}`, display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        {result.kind === 'allowed' ? <CheckCircle2 className="w-8 h-8" style={{ color: resultColor, flexShrink: 0 }} />
+          : result.kind === 'error' ? <AlertTriangle className="w-8 h-8" style={{ color: resultColor, flexShrink: 0 }} />
+          : <ShieldX className="w-8 h-8" style={{ color: resultColor, flexShrink: 0 }} />}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: resultColor }}>{resultText}</div>
+          {result.kind === 'error'
+            ? <div>{result.reason}</div>
+            : <>
+              <div>{result.fullName ?? 'Không rõ tên'}{result.apartmentCode ? ` · Căn ${result.apartmentCode}` : ''}</div>
+              {result.kind === 'denied' && result.reason && <div style={{ color: 'var(--text-muted)' }}>{LY_DO_QUET[result.reason] ?? result.reason}</div>}
+            </>}
+          <small style={{ color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>Mã {result.code ? `${result.code.slice(0, 4)}…` : '(trống)'} · {result.at.toLocaleTimeString('vi-VN')}</small>
         </div>
       </div>}
     </section>
 
     <section className="glass-panel" style={panelStyle}>
       <h2 style={h2Style}><UserPlus className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Tạo khách vãng lai</h2>
-      <form onSubmit={createWalkIn} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr)) auto', gap: '.65rem', alignItems: 'end', marginTop: '.75rem' }}>
+      <form onSubmit={createWalkIn} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.65rem', alignItems: 'end', marginTop: '.75rem' }}>
         <label className="form-group" style={{ marginBottom: 0 }}>Họ tên<input className="form-input" required maxLength={100} value={walkIn.fullName} onChange={e => setWalkIn({ ...walkIn, fullName: e.target.value })} /></label>
         <label className="form-group" style={{ marginBottom: 0 }}>Số điện thoại<input className="form-input" maxLength={20} value={walkIn.phone} onChange={e => setWalkIn({ ...walkIn, phone: e.target.value })} placeholder="09…" /></label>
         <label className="form-group" style={{ marginBottom: 0 }}>Căn hộ<input className="form-input" required maxLength={20} value={walkIn.apartmentCode} onChange={e => setWalkIn({ ...walkIn, apartmentCode: e.target.value })} placeholder="A1-101" /></label>

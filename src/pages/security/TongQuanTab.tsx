@@ -18,7 +18,7 @@ export function TongQuanTab() {
     } catch (err) { notify(errorText(err), 'error'); }
   }, [notify]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey, notify đổi mỗi lần render layout
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại mỗi khi refreshKey của layout đổi
   useEffect(() => { void load(); }, [refreshKey]);
 
   const openIncidents = incidents.filter(i => i.status === 'OPEN' || i.status === 'INVESTIGATING');
