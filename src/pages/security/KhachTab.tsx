@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckCircle2, LogIn, LogOut, Phone, RefreshCw, ShieldX, UserPlus, Users2, XCircle } from 'lucide-react';
+import { Camera, CameraOff, CheckCircle2, LogIn, LogOut, Phone, RefreshCw, ShieldX, UserPlus, Users2, XCircle } from 'lucide-react';
+import { QuetQrCamera } from './QuetQrCamera';
 import { accessApi, type GateScanResult, type InsideVisitor } from '../../api/access';
 import { visitorsApi, type Visitor } from '../../api/visitors';
 import { ApiError } from '../../api/client';
@@ -37,6 +38,7 @@ export function KhachTab() {
   const [direction, setDirection] = useState<'IN' | 'OUT'>('IN');
   const [result, setResult] = useState<(GateScanResult & { direction: 'IN' | 'OUT' }) | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
   const [walkIn, setWalkIn] = useState(emptyWalkIn);
   const [creating, setCreating] = useState(false);
   const [walkIns, setWalkIns] = useState<Visitor[]>([]);
@@ -146,7 +148,12 @@ export function KhachTab() {
         <label className="form-group" style={{ marginBottom: 0 }}>Mã khách<input className="form-input" value={code} onChange={e => setCode(e.target.value)} placeholder="Gõ mã 12 ký tự, có hay không có gạch đều được" autoComplete="off" /></label>
         <button className="btn btn-primary" type="submit" disabled={scanning}>{scanning ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Kiểm tra</button>
       </form>
-      {/* camera: Task 6 */}
+      <div style={{ marginTop: '.75rem' }}>
+        <button type="button" className="btn btn-secondary" onClick={() => setCameraOn(on => !on)}>
+          {cameraOn ? <><CameraOff className="w-4 h-4" /> Tắt camera</> : <><Camera className="w-4 h-4" /> Mở camera quét QR</>}
+        </button>
+        {cameraOn && <QuetQrCamera onCode={qr => void scan(qr, direction)} />}
+      </div>
       {result && <div role="status" style={{ marginTop: '1rem', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: `2px solid ${result.allowed ? 'var(--success-color)' : 'var(--danger-color)'}`, display: 'flex', alignItems: 'center', gap: '1rem' }}>
         {result.allowed ? <CheckCircle2 className="w-8 h-8" style={{ color: 'var(--success-color)' }} /> : <ShieldX className="w-8 h-8" style={{ color: 'var(--danger-color)' }} />}
         <div>
