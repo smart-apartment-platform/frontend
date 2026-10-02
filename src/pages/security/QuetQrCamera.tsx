@@ -2,22 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 
 /**
- * Mở camera sau (nếu có), đọc QR ~4 lần/giây. Gọi onCode MỘT lần cho mỗi mã; cùng mã đọc
- * lại trong 3 giây bị bỏ qua để một lần giơ điện thoại không thành nhiều lượt quét.
+ * Mở camera sau (nếu có), đọc QR ~4 lần/giây. Trong một phiên camera, mỗi mã chỉ báo MỘT lần
+ * (báo lại khi đọc được mã KHÁC, hoặc sau khi tắt/mở camera) để một lần giơ điện thoại không
+ * thành nhiều lượt quét. Bỏ qua khung hình khi `paused` (đang chờ kết quả quét trước).
  * Tắt hẳn camera khi rời component (cùng cách QuetMatPage).
  */
-export function QuetQrCamera({ onCode }: { onCode: (code: string) => void }) {
+const MAX_WIDTH = 640;
+
+export function QuetQrCamera({ onCode, paused }: { onCode: (code: string) => void; paused: boolean }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const lastRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
+  const lastRef = useRef('');
   const onCodeRef = useRef(onCode);
-  useEffect(() => { onCodeRef.current = onCode; });
+  const pausedRef = useRef(paused);
+  useEffect(() => { onCodeRef.current = onCode; pausedRef.current = paused; });
   const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     let stream: MediaStream | null = null;
     let timer = 0;
+    lastRef.current = '';
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('Trình duyệt không cho mở camera (cần localhost hoặc HTTPS). Hãy gõ mã.');
@@ -30,16 +35,16 @@ export function QuetQrCamera({ onCode }: { onCode: (code: string) => void }) {
         if (videoRef.current) { videoRef.current.srcObject = s; void videoRef.current.play(); }
         timer = window.setInterval(() => {
           const video = videoRef.current, canvas = canvasRef.current;
-          if (!video || !canvas || video.readyState < 2) return;
-          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+          if (pausedRef.current || !video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+          const scale = Math.min(1, MAX_WIDTH / video.videoWidth);
+          canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
           if (!ctx) return;
-          ctx.drawImage(video, 0, 0);
-          const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
           if (!found?.data) return;
-          const now = Date.now();
-          if (found.data === lastRef.current.code && now - lastRef.current.at < 3000) return;
-          lastRef.current = { code: found.data, at: now };
+          if (found.data === lastRef.current) return;
+          lastRef.current = found.data;
           onCodeRef.current(found.data);
         }, 250);
       })

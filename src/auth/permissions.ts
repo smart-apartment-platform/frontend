@@ -15,6 +15,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/households': ['ADMIN', 'MANAGER'],
   '/vehicles': ['MANAGER'],
   '/billing': ['ADMIN', 'MANAGER'],
+  // Trang MoMo trả về: LoginPage cũng dùng canSee, nên phải vào được với mọi vai trò đã đăng nhập.
+  '/billing/return': [],
   '/phi-cua-toi': ['RESIDENT'],
   '/resident': ['RESIDENT'],
   '/resident/apartment': ['RESIDENT'],
