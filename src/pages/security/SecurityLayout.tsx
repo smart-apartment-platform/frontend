@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { CheckCircle2, RefreshCw } from 'lucide-react';
 import type { SecurityOutlet } from './shared';
 
@@ -12,16 +12,17 @@ export function SecurityLayout() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [notice, setNotice] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
 
+  const { pathname } = useLocation();
+  useEffect(() => { setNotice(null); }, [pathname]);
+
   useEffect(() => {
     if (!autoRefresh) return;
-    const timer = window.setInterval(() => setRefreshKey(k => k + 1), 30_000);
+    const timer = window.setInterval(() => { setNotice(null); setRefreshKey(k => k + 1); }, 30_000);
     return () => window.clearInterval(timer);
   }, [autoRefresh]);
 
-  const context: SecurityOutlet = {
-    refreshKey,
-    notify: (text, kind = 'ok') => setNotice(text ? { text, kind } : null),
-  };
+  const notify = useCallback<SecurityOutlet['notify']>((text, kind = 'ok') => setNotice(text ? { text, kind } : null), []);
+  const context = useMemo<SecurityOutlet>(() => ({ refreshKey, notify }), [refreshKey, notify]);
 
   return <div className="fade-in" style={{ display: 'grid', gap: '1.25rem' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>

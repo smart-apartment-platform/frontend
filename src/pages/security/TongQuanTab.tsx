@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { accessApi, type SecurityIncident, type SecurityVisitor } from '../../api/access';
-import { Stat, errorText, h2Style, panelStyle, statusText, timeText, useSecurityOutlet } from './shared';
+import { Stat } from './Stat';
+import { errorText, h2Style, panelStyle, statusText, timeText, useSecurityOutlet } from './shared';
 
 export function TongQuanTab() {
   const { refreshKey, notify } = useSecurityOutlet();
