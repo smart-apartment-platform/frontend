@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -44,6 +44,20 @@ export function Layout() {
       localStorage.setItem('theme', 'dark');
     }
   };
+
+  type NavChild = { path: string; label: string; icon: typeof Users };
+  const securityChildren: NavChild[] = [
+    { path: '/security', label: 'Tổng quan', icon: LayoutGrid },
+    { path: '/security/khach', label: 'Khách thăm', icon: Users2 },
+    { path: '/security/giao-hang', label: 'Giao hàng', icon: Package },
+    { path: '/security/tra-cuu', label: 'Tra cứu & xác minh', icon: ScanSearch },
+    { path: '/security/su-co', label: 'Sự cố', icon: AlertTriangle },
+    { path: '/security/lich-su', label: 'Lịch sử ra/vào', icon: History },
+  ];
+  const inSecurity = location.pathname === '/security' || location.pathname.startsWith('/security/');
+  const [securityOpen, setSecurityOpen] = useState(inSecurity);
+  // Vào /security/* bằng đường khác (link, F5, quay lại) thì nhóm tự mở.
+  useEffect(() => { if (inSecurity) setSecurityOpen(true); }, [inSecurity]);
 
   const navItems = [
     { path: '/admin', icon: Activity, label: 'Tổng quan hệ thống' },
@@ -102,7 +116,34 @@ export function Layout() {
           <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.05em', paddingLeft: '0.5rem' }}>
             Menu Chính
           </div>
-          {navItems.map((item) => (
+          {navItems.map((item) => item.path === '/security' ? (
+            <div key={item.path}>
+              <Link
+                to="/security"
+                aria-expanded={securityOpen}
+                onClick={() => { if (inSecurity && securityOpen) setSecurityOpen(false); else setSecurityOpen(true); }}
+                className={`nav-item ${inSecurity ? 'active' : ''}`}
+              >
+                <item.icon className="w-5 h-5" />
+                {item.label}
+                {securityOpen ? <ChevronDown className="w-4 h-4 nav-chevron" /> : <ChevronRight className="w-4 h-4 nav-chevron" />}
+              </Link>
+              {securityOpen && (
+                <div className="nav-sub">
+                  {securityChildren.map(child => (
+                    <Link
+                      key={child.path}
+                      to={child.path}
+                      className={`nav-item nav-sub-item ${location.pathname === child.path ? 'active' : ''}`}
+                    >
+                      <child.icon className="w-4 h-4" />
+                      {child.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
             <Link
               key={item.path}
               to={item.path}

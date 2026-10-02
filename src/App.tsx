@@ -15,7 +15,13 @@ import { CameraManagementPage } from './pages/CameraManagementPage';
 import { QuetMatPage } from './pages/QuetMatPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 import { FacilityManagementPage } from './pages/FacilityManagementPage';
-import { SecurityOperationsPage } from './pages/SecurityOperationsPage';
+import { SecurityLayout } from './pages/security/SecurityLayout';
+import { TongQuanTab } from './pages/security/TongQuanTab';
+import { KhachTab } from './pages/security/KhachTab';
+import { GiaoHangTab } from './pages/security/GiaoHangTab';
+import { TraCuuTab } from './pages/security/TraCuuTab';
+import { SuCoTab } from './pages/security/SuCoTab';
+import { LichSuTab } from './pages/security/LichSuTab';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import DashboardPage from './pages/DashboardPage';
@@ -68,7 +74,14 @@ function App() {
         {/* Ngoài RequireRole: chỉ cần đăng nhập là xác nhận được giao dịch MoMo. */}
         <Route path="billing/return" element={<BillingReturnPage />} />
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
-        <Route path="security" element={<RequireRole><SecurityOperationsPage /></RequireRole>} />
+        <Route path="security" element={<RequireRole><SecurityLayout /></RequireRole>}>
+          <Route index element={<TongQuanTab />} />
+          <Route path="khach" element={<KhachTab />} />
+          <Route path="giao-hang" element={<GiaoHangTab />} />
+          <Route path="tra-cuu" element={<TraCuuTab />} />
+          <Route path="su-co" element={<SuCoTab />} />
+          <Route path="lich-su" element={<LichSuTab />} />
+        </Route>
         <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
         <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
