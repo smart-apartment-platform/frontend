@@ -101,6 +101,10 @@ export interface CreateIncidentInput {
   description: string;
 }
 
+/** POST /access/security/gate/scan — tu choi KHONG phai loi HTTP, luon 200 kem ly do. */
+export interface GateScanResult { allowed: boolean; reason: string | null; fullName: string | null; apartmentCode: string | null }
+export interface InsideVisitor { code: string; fullName: string; apartmentCode: string | null; enteredAt: string; validTo: string | null; overdue: boolean }
+
 export const accessApi = {
   dashboard: () => apiFetch<SecurityDashboard>('/access/security/dashboard'),
   events: (query = '') => apiFetch<AccessEvent[]>(`/access/security/access-events${query ? `?query=${encodeURIComponent(query)}` : ''}`),
@@ -114,4 +118,6 @@ export const accessApi = {
   incidents: () => apiFetch<SecurityIncident[]>('/access/security/incidents'),
   createIncident: (input: CreateIncidentInput) => apiFetch<SecurityIncident>('/access/security/incidents', { method: 'POST', body: input }),
   updateIncident: (id: string, status: SecurityIncident['status']) => apiFetch<SecurityIncident>(`/access/security/incidents/${id}`, { method: 'PATCH', body: { status } }),
+  gateScan: (code: string, direction: 'IN' | 'OUT') => apiFetch<GateScanResult>('/access/security/gate/scan', { method: 'POST', body: { code, direction, gate: 'CONG_CHINH' } }),
+  gateInside: () => apiFetch<InsideVisitor[]>('/access/security/gate/inside'),
 };
