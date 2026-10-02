@@ -43,41 +43,48 @@ export function KhachTab() {
   const [today, setToday] = useState<Visitor[]>([]);
   const [inside, setInside] = useState<InsideVisitor[]>([]);
   const [enteredThisSession, setEnteredThisSession] = useState<Set<string>>(new Set());
+  const [enteredCodes, setEnteredCodes] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     try {
       const { from, to } = dayRange();
-      const [w, t, i] = await Promise.all([
+      const [w, t, i, ev] = await Promise.all([
         visitorsApi.listAll({ createdBy: 'BAO_VE', from, to }),
         visitorsApi.listAll({ createdBy: 'CU_DAN', status: 'HIEU_LUC', from, to }),
         accessApi.gateInside(),
+        accessApi.events(),
       ]);
       setWalkIns(w); setToday(t); setInside(i);
-    } catch (err) { notify(errorText(err), 'error'); }
+      // events() chỉ trả 100 sự kiện mới nhất; mã vào quá xa được bù bằng enteredThisSession khi quét báo "đã dùng".
+      setEnteredCodes(new Set(ev
+        .filter(e => e.direction === 'IN' && e.decision === 'ALLOWED' && e.accessMethod === 'GATE_SCAN')
+        .map(e => e.identifier.replace(/[\s-]/g, '').toUpperCase())));
+    } catch (err) { if (!quiet) notify(errorText(err), 'error'); }
   }, [notify]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp theo refreshKey của layout
   useEffect(() => { void load(); }, [refreshKey]);
   // Khách vãng lai đứng chờ ở quầy: hỏi lại mỗi 5 giây khi tab đang mở.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ đặt hẹn giờ một lần
-  useEffect(() => { const t = window.setInterval(() => void load(), 5_000); return () => window.clearInterval(t); }, []);
+  useEffect(() => { const t = window.setInterval(() => void load(true), 5_000); return () => window.clearInterval(t); }, []);
 
   const insideCodes = useMemo(() => new Set(inside.map(v => v.code)), [inside]);
   const pending = walkIns.filter(v => !hidden.has(v.id) && (
     v.status === 'CHO_DUYET'
-    || (v.status === 'HIEU_LUC' && !insideCodes.has(v.code) && !enteredThisSession.has(v.code))
+    || (v.status === 'HIEU_LUC' && !v.expired && !insideCodes.has(v.code) && !enteredCodes.has(v.code) && !enteredThisSession.has(v.code))
     || v.status === 'TU_CHOI'));
 
   async function scan(rawCode: string, dir: 'IN' | 'OUT') {
-    setScanning(true);
+    setScanning(true); setResult(null);
     try {
       const r = await accessApi.gateScan(rawCode, dir);
       setResult({ ...r, direction: dir });
-      if (r.allowed && dir === 'IN') setEnteredThisSession(s => new Set(s).add(rawCode.replace(/[\s-]/g, '').toUpperCase()));
+      const norm = rawCode.replace(/[\s-]/g, '').toUpperCase();
+      if ((r.allowed && dir === 'IN') || (dir === 'IN' && r.reason === 'ma da duoc su dung')) setEnteredThisSession(s => new Set(s).add(norm));
       await load();
-    } catch (err) { notify(errorText(err), 'error'); }
+    } catch (err) { setResult({ allowed: false, reason: errorText(err), fullName: null, apartmentCode: null, direction: dir }); }
     finally { setScanning(false); }
   }
 
