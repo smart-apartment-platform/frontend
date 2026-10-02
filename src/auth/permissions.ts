@@ -34,8 +34,19 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập
 };
 
+/**
+ * Khớp theo TIỀN TỐ ĐOẠN: '/security/khach' kế thừa quyền của '/security'. Chọn khóa khớp
+ * dài nhất để '/resident/visitors' theo khóa riêng của nó. So `k + '/'` chứ không so chuỗi
+ * thô: '/residents' KHÔNG được khớp khóa '/resident'.
+ *
+ * Trước đây so khớp chính xác, nên mọi route con chưa khai báo rơi vào nhánh
+ * "không có khóa = ai cũng xem được".
+ */
 export function canSee(path: string, roles: string[]): boolean {
-  const allowed = ROUTE_ROLES[path];
+  const key = Object.keys(ROUTE_ROLES)
+    .filter(k => path === k || path.startsWith(k + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+  const allowed = key ? ROUTE_ROLES[key] : undefined;
   if (!allowed || allowed.length === 0) return true;
   return allowed.some(r => roles.includes(r));
 }
