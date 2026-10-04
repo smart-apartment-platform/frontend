@@ -278,13 +278,15 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
             </div>
           ))}
 
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Trạng thái <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-            <select className="form-input" value={form.status} onChange={e => set('status', e.target.value)} required>
-              <option value="VACANT">Còn trống</option>
-              <option value="OCCUPIED">Đã có người ở</option>
-              <option value="MAINTENANCE">Đang bảo trì</option>
-            </select>
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+              <input type="checkbox" checked={form.status === 'MAINTENANCE'}
+                     onChange={e => set('status', e.target.checked ? 'MAINTENANCE' : 'VACANT')} />
+              <span className="form-label" style={{ marginBottom: 0 }}>Đang bảo trì</span>
+            </label>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+              Có người ở / Trống do hệ thống tự tính từ danh bạ cư dân, không đặt tay được.
+            </p>
           </div>
 
           <div className="form-group" style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
