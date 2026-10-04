@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { residentsApi, type Resident } from '../api/residents';
+import { residentsApi, type Resident, type TemporaryResidenceReadiness } from '../api/residents';
 import { apartmentsApi, type Apartment } from '../api/apartments';
 import { filesApi } from '../api/files';
+import { managerApi } from '../api/manager';
 import { ApiError } from '../api/client';
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { useToast } from '../hooks/useToast';
 import {
   Search, Plus, Users, Home, Edit, Trash2, X, Save, AlertTriangle, RefreshCw,
-  CheckCircle2, Phone, CreditCard, Calendar, Camera as CameraIcon
+  CheckCircle2, Phone, CreditCard, Calendar, Camera as CameraIcon, ClipboardCheck, UserCheck, Send
 } from 'lucide-react';
 
 /* ─────────── Shared / UI ─────────── */
@@ -311,19 +312,73 @@ function DeleteConfirmModal({ resident, onClose, onConfirm }: { resident: Reside
   );
 }
 
+/* ─────────── Temporary residence registration ─────────── */
+function TemporaryResidenceModal({
+  resident,
+  onClose,
+  onSubmit,
+  saving,
+}: {
+  resident: TemporaryResidenceReadiness;
+  onClose: () => void;
+  onSubmit: (moveInDate: string) => void;
+  saving: boolean;
+}) {
+  const [moveInDate, setMoveInDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  return (
+    <Modal title="Đăng ký tạm trú cho cư dân" onClose={onClose} width={520}>
+      <form onSubmit={e => { e.preventDefault(); onSubmit(moveInDate); }}>
+        <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ background: 'var(--success-light, rgba(16,185,129,0.1))', border: '1px solid rgba(16,185,129,0.35)', borderRadius: 'var(--radius-md)', padding: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 800, marginBottom: '0.35rem' }}>
+              <UserCheck className="w-5 h-5" style={{ color: 'var(--success-color)' }} /> Hồ sơ đã đủ điều kiện
+            </div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.5 }}>
+              {resident.residentName} · Tòa {resident.block} · Căn {resident.apartment}
+            </div>
+          </div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Ngày bắt đầu tạm trú <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+            <input className="form-input" type="date" value={moveInDate} onChange={e => setMoveInDate(e.target.value)} required />
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '0.4rem' }}>
+              Ngày này được ghi vào sổ tạm trú nội bộ của ban quản lý.
+            </div>
+          </div>
+          <div style={{ background: 'var(--surface-color)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', padding: '0.85rem', color: 'var(--text-muted)', fontSize: '0.8rem', lineHeight: 1.5 }}>
+            Nếu căn hộ đã có sổ đang hoạt động, hệ thống sẽ thêm cư dân vào sổ đó; nếu chưa có, hệ thống sẽ tạo sổ mới cho căn hộ.
+          </div>
+        </div>
+        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', background: 'var(--surface-color)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || !moveInDate}>
+            {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang ghi nhận...</> : <><ClipboardCheck className="w-4 h-4" /> Ghi nhận tạm trú</>}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /* ─────────── Main Page ─────────── */
 export function ResidentManagementPage() {
   const [residents, setResidents] = useState<Resident[]>([]);
+  const [readiness, setReadiness] = useState<TemporaryResidenceReadiness[]>([]);
   const [loading, setLoading] = useState(true);
   
   // Filters
   const [search, setSearch] = useState('');
   const [viewTab, setViewTab] = useState<'ALL' | 'ACTIVE' | 'MOVED_OUT'>('ALL');
   const [blockFilter, setBlockFilter] = useState('');
+  const [residenceFilter, setResidenceFilter] = useState<'ALL' | 'COMPLETE' | 'MISSING' | 'REGISTERED'>('ALL');
   
   // Modals
   const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
   const [selected, setSelected] = useState<Resident | null>(null);
+  const [selectedForResidence, setSelectedForResidence] = useState<TemporaryResidenceReadiness | null>(null);
+  const [registeringResidence, setRegisteringResidence] = useState(false);
+  const [notifyingResidentId, setNotifyingResidentId] = useState<string | null>(null);
+  const [notifiedResidentIds, setNotifiedResidentIds] = useState<Set<string>>(() => new Set());
   const { toast, showToast } = useToast();
 
   const [loiTrang, setLoiTrang] = useState('');
@@ -333,7 +388,12 @@ export function ResidentManagementPage() {
     setLoading(true);
     setLoiTrang('');
     try {
-      setResidents(await residentsApi.list());
+      const [residentData, readinessData] = await Promise.all([
+        residentsApi.list(),
+        residentsApi.temporaryResidenceReadiness(),
+      ]);
+      setResidents(residentData);
+      setReadiness(readinessData);
     } catch (err) {
       setLoiTrang(doiLoi(err));
     } finally {
@@ -348,12 +408,53 @@ export function ResidentManagementPage() {
       const idx = prev.findIndex(x => x.id === r.id);
       return idx >= 0 ? prev.map(x => x.id === r.id ? r : x) : [r, ...prev];
     });
+    void residentsApi.temporaryResidenceReadiness().then(setReadiness).catch(err => setLoiTrang(doiLoi(err)));
     showToast(modal === 'edit' ? 'Đã cập nhật hồ sơ.' : 'Đã thêm cư dân mới.');
   };
 
   const handleDelete = () => {
     setResidents(prev => prev.filter(r => r.id !== selected?.id));
+    setReadiness(prev => prev.filter(r => r.residentId !== selected?.id));
     showToast('Đã xóa cư dân.');
+  };
+
+  const handleRegisterTemporaryResidence = async (moveInDate: string) => {
+    if (!selectedForResidence) return;
+    setRegisteringResidence(true);
+    try {
+      const result = await residentsApi.registerTemporaryResidence(selectedForResidence.residentId, moveInDate);
+      setReadiness(prev => prev.map(item => item.residentId === selectedForResidence.residentId
+        ? { ...item, registered: true, householdId: result.householdId }
+        : item));
+      setSelectedForResidence(null);
+      showToast(result.message);
+    } catch (err) {
+      setLoiTrang(doiLoi(err));
+    } finally {
+      setRegisteringResidence(false);
+    }
+  };
+
+  const handleNotifyIncompleteProfile = async (item: TemporaryResidenceReadiness) => {
+    if (item.profileComplete || item.registered || notifyingResidentId) return;
+    setNotifyingResidentId(item.residentId);
+    try {
+      await managerApi.createNotification({
+        audience: 'PERSONAL',
+        ...(item.userId ? { userId: item.userId } : { apartmentCode: item.apartment }),
+        title: 'Vui lòng bổ sung hồ sơ cư trú',
+        content: `Hồ sơ cư trú tại Tòa ${item.block} · Căn ${item.apartment} đang thiếu: ${item.missingFields.join(', ')}. Vui lòng cập nhật thông tin trên ứng dụng để ban quản lý hoàn tất đăng ký tạm trú.`,
+        type: 'PROFILE_COMPLETION',
+      });
+      setNotifiedResidentIds(previous => new Set(previous).add(item.residentId));
+      showToast(item.userId
+        ? 'Đã gửi thông báo trực tiếp đến tài khoản cư dân.'
+        : 'Đã gửi thông báo theo căn hộ vì hồ sơ chưa liên kết tài khoản.');
+    } catch (err) {
+      setLoiTrang(doiLoi(err));
+    } finally {
+      setNotifyingResidentId(null);
+    }
   };
 
   const filtered = residents.filter(r => {
@@ -365,6 +466,21 @@ export function ResidentManagementPage() {
   });
 
   const availableBlocks = Array.from(new Set(residents.map(r => r.block))).filter(Boolean).sort();
+  const completeCount = readiness.filter(item => item.profileComplete).length;
+  const missingCount = readiness.filter(item => !item.profileComplete).length;
+  const registeredCount = readiness.filter(item => item.registered).length;
+  const filteredReadiness = readiness.filter(item => {
+    const resident = residents.find(r => r.id === item.residentId);
+    const matchesSearch = item.residentName.toLowerCase().includes(search.toLowerCase())
+      || item.apartment.toLowerCase().includes(search.toLowerCase());
+    const matchesBlock = blockFilter ? item.block === blockFilter : true;
+    const matchesStatus = viewTab === 'ALL' || resident?.status === viewTab;
+    const matchesResidency = residenceFilter === 'ALL'
+      || (residenceFilter === 'COMPLETE' && item.profileComplete && !item.registered)
+      || (residenceFilter === 'MISSING' && !item.profileComplete)
+      || (residenceFilter === 'REGISTERED' && item.registered);
+    return matchesSearch && matchesBlock && matchesStatus && matchesResidency;
+  });
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: 'calc(100vh - 4rem)' }}>
@@ -384,6 +500,14 @@ export function ResidentManagementPage() {
       {modal === 'create' && <ResidentFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <ResidentFormModal resident={selected} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'delete' && selected && <DeleteConfirmModal resident={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
+      {selectedForResidence && (
+        <TemporaryResidenceModal
+          resident={selectedForResidence}
+          onClose={() => { if (!registeringResidence) setSelectedForResidence(null); }}
+          onSubmit={handleRegisterTemporaryResidence}
+          saving={registeringResidence}
+        />
+      )}
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
@@ -431,6 +555,92 @@ export function ResidentManagementPage() {
           </div>
         </div>
       </div>
+
+      {/* Hồ sơ phục vụ đăng ký tạm trú */}
+      <section style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-xl)', padding: '1.25rem 1.5rem', boxShadow: '0 8px 20px -8px rgba(0,0,0,0.12)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <div>
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '1.05rem', fontWeight: 800, margin: '0 0 0.35rem' }}>
+              <ClipboardCheck className="w-5 h-5" style={{ color: 'var(--primary-color)' }} /> Kiểm tra hồ sơ đăng ký tạm trú
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: 0 }}>
+              Chỉ hồ sơ đã xác thực CCCD và đủ thông tin cư trú mới được ghi nhận vào sổ tạm trú nội bộ.
+            </p>
+          </div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', background: 'var(--surface-color)', borderRadius: '999px', padding: '0.45rem 0.75rem' }}>
+            {readiness.length} hồ sơ được kiểm tra
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
+          {[
+            { key: 'COMPLETE', label: 'Đủ điều kiện', value: completeCount, color: 'var(--success-color)' },
+            { key: 'MISSING', label: 'Cần bổ sung', value: missingCount, color: 'var(--warning-color)' },
+            { key: 'REGISTERED', label: 'Đã đăng ký tạm trú', value: registeredCount, color: 'var(--primary-color)' },
+          ].map(item => (
+            <button key={item.key} type="button" onClick={() => setResidenceFilter(residenceFilter === item.key ? 'ALL' : item.key as typeof residenceFilter)} style={{ textAlign: 'left', border: residenceFilter === item.key ? `1px solid ${item.color}` : '1px solid var(--surface-border)', background: residenceFilter === item.key ? 'var(--surface-color)' : 'transparent', borderRadius: 'var(--radius-md)', padding: '0.8rem 0.9rem', cursor: 'pointer' }}>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem', marginBottom: '0.25rem' }}>{item.label}</div>
+              <div style={{ color: item.color, fontSize: '1.3rem', fontWeight: 800 }}>{item.value}</div>
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          {loading ? (
+            <div className="skeleton" style={{ height: 62, borderRadius: 'var(--radius-md)' }} />
+          ) : filteredReadiness.length === 0 ? (
+            <div style={{ padding: '1.25rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-color)', color: 'var(--text-muted)', fontSize: '0.85rem', textAlign: 'center' }}>
+              Không có hồ sơ phù hợp với bộ lọc hiện tại.
+            </div>
+          ) : (
+            filteredReadiness.map(item => (
+              <div key={item.residentId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', padding: '0.8rem 0.9rem', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', background: 'var(--surface-color)' }}>
+                <div style={{ minWidth: 220, flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                    <strong style={{ fontSize: '0.9rem' }}>{item.residentName}</strong>
+                    {item.registered && <span style={{ color: 'var(--success-color)', fontSize: '0.68rem', fontWeight: 700 }}>ĐÃ GHI NHẬN</span>}
+                  </div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Tòa {item.block} · Căn {item.apartment}</div>
+                  {!item.profileComplete && (
+                    <div style={{ color: 'var(--warning-color)', fontSize: '0.72rem', marginTop: '0.35rem', lineHeight: 1.4 }}>
+                      Thiếu: {item.missingFields.join(' · ')}
+                    </div>
+                  )}
+                  {item.profileComplete && !item.registered && (
+                    <div style={{ color: 'var(--success-color)', fontSize: '0.72rem', marginTop: '0.35rem' }}>Đã đủ thông tin để đăng ký.</div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {!item.profileComplete && !item.registered && (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={notifyingResidentId === item.residentId}
+                      title={item.userId ? 'Gửi trực tiếp đến tài khoản cư dân' : 'Gửi theo căn hộ vì hồ sơ chưa liên kết tài khoản'}
+                      onClick={() => void handleNotifyIncompleteProfile(item)}
+                      style={{ minWidth: 178, justifyContent: 'center', background: 'var(--warning-light)', color: 'var(--warning-color)', border: '1px solid color-mix(in srgb, var(--warning-color) 35%, transparent)', cursor: notifyingResidentId === item.residentId ? 'wait' : 'pointer' }}
+                    >
+                      {notifyingResidentId === item.residentId
+                        ? <><RefreshCw className="w-4 h-4 spin" /> Đang gửi...</>
+                        : <><Send className="w-4 h-4" /> {notifiedResidentIds.has(item.residentId) ? 'Gửi lại nhắc' : 'Thông báo bổ sung'}</>}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={!item.profileComplete || item.registered}
+                    title={item.profileComplete ? (item.registered ? 'Cư dân đã được ghi nhận' : 'Đăng ký tạm trú') : 'Cần bổ sung đủ thông tin hồ sơ'}
+                    onClick={() => setSelectedForResidence(item)}
+                    style={{ minWidth: 165, justifyContent: 'center', background: item.registered ? 'var(--surface-solid)' : item.profileComplete ? 'var(--primary-color)' : 'var(--surface-solid)', color: item.registered ? 'var(--text-muted)' : item.profileComplete ? '#fff' : 'var(--text-muted)', border: item.registered || !item.profileComplete ? '1px solid var(--surface-border)' : 'none', opacity: item.profileComplete && !item.registered ? 1 : 0.8, cursor: item.profileComplete && !item.registered ? 'pointer' : 'not-allowed' }}
+                  >
+                    {item.registered ? <><CheckCircle2 className="w-4 h-4" /> Đã đăng ký</> : item.profileComplete ? <><ClipboardCheck className="w-4 h-4" /> Đăng ký tạm trú</> : 'Chưa đủ hồ sơ'}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
 
       {/* Grid: ID Cards layout */}
       {loading ? (

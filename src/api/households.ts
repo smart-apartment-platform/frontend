@@ -11,6 +11,7 @@ export interface HouseholdMember {
   dob: string;
   phone: string | null;
   job: string | null;
+  residentId?: string | null;
 }
 
 export interface Household {
