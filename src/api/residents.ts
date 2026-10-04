@@ -91,6 +91,29 @@ function toResident(r: ResidentResponse): Resident {
 
 export type ResidentInput = Omit<Resident, 'id' | 'userId' | 'verificationStatus' | 'dateOfBirth' | 'nationality' | 'hometown' | 'address' | 'issueDate' | 'expiryDate' | 'verifiedAt'>;
 
+/** Kết quả kiểm tra hồ sơ trước khi ban quản lý ghi nhận tạm trú. */
+export interface TemporaryResidenceReadiness {
+  residentId: string;
+  userId: string | null;
+  residentName: string;
+  block: string;
+  apartment: string;
+  verificationStatus: VerificationStatus;
+  profileComplete: boolean;
+  registered: boolean;
+  missingFields: string[];
+  householdId: string | null;
+}
+
+export interface TemporaryResidenceRegistration {
+  residentId: string;
+  householdId: string;
+  apartment: string;
+  status: 'APPROVED' | 'PENDING' | 'MOVED_OUT';
+  moveInDate: string;
+  message: string;
+}
+
 /** Chuỗi rỗng bỏ hẳn khỏi payload: backend đánh @Email/@Pattern, gửi "" sẽ trượt validate. */
 function toPayload(input: Partial<ResidentInput>) {
   const rong = (v?: string) => (v && v.trim() ? v.trim() : undefined);
@@ -198,5 +221,16 @@ export const residentsApi = {
     apiFetch<ResidentProfile>('/residence/residents/me/confirm-cccd', {
       method: 'POST',
       body: req,
+    }),
+
+  /** Trạng thái đầy đủ/thiếu của hồ sơ để quản lý quyết định đăng ký tạm trú. */
+  temporaryResidenceReadiness: (): Promise<TemporaryResidenceReadiness[]> =>
+    apiFetch<TemporaryResidenceReadiness[]>('/residence/residents/admin/temporary-residence/readiness'),
+
+  /** Ghi nhận một cư dân vào sổ tạm trú nội bộ của căn hộ. */
+  registerTemporaryResidence: (residentId: string, moveInDate: string): Promise<TemporaryResidenceRegistration> =>
+    apiFetch<TemporaryResidenceRegistration>(`/residence/residents/${residentId}/temporary-residence`, {
+      method: 'POST',
+      body: { moveInDate },
     }),
 };

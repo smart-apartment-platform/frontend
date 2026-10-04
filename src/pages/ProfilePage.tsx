@@ -25,7 +25,7 @@ export function ProfilePage() {
 
   // --- Tab thông tin chung ---
   const [dangSua, setDangSua] = useState(false);
-  const [form, setForm] = useState({ fullName: user?.fullName ?? '', email: user?.email ?? '' });
+  const [form, setForm] = useState({ fullName: user?.fullName ?? '', email: user?.email ?? '', phone: '' });
   const [dangLuu, setDangLuu] = useState(false);
   const [loi, setLoi] = useState('');
   const [thanhCong, setThanhCong] = useState('');
@@ -53,9 +53,9 @@ export function ProfilePage() {
 
   const isResident = user?.roles.includes('RESIDENT') ?? false;
 
-  // Tải hồ sơ cư dân khi vào tab CCCD
+  // Tải hồ sơ cư dân ngay khi mở trang để có thể cập nhật số điện thoại ở tab thông tin chung.
   useEffect(() => {
-    if (tab !== 'cccd' || !isResident || hoSoCuDan) return;
+    if (!isResident || hoSoCuDan) return;
     setDangTaiHoSo(true);
     setLoiHoSo('');
     residentsApi.getMe()
@@ -65,7 +65,13 @@ export function ProfilePage() {
         setLoiHoSo(msg);
       })
       .finally(() => setDangTaiHoSo(false));
-  }, [tab, isResident, hoSoCuDan]);
+  }, [isResident, hoSoCuDan]);
+
+  useEffect(() => {
+    if (hoSoCuDan && !dangSua) {
+      setForm(current => ({ ...current, phone: hoSoCuDan.phone ?? '' }));
+    }
+  }, [hoSoCuDan, dangSua]);
 
   if (!user) return null;
 
@@ -77,7 +83,12 @@ export function ProfilePage() {
     setDangLuu(true);
     setLoi('');
     try {
-      updateUser(await authApi.updateMe({ fullName: form.fullName, email: form.email }));
+      const account = await authApi.updateMe({ fullName: form.fullName, email: form.email });
+      if (isResident) {
+        const residentProfile = await residentsApi.updateMe({ name: form.fullName, phone: form.phone, email: form.email });
+        setHoSoCuDan(residentProfile);
+      }
+      updateUser(account);
       setDangSua(false);
       setThanhCong('Đã cập nhật hồ sơ.');
       setTimeout(() => setThanhCong(''), 3000);
@@ -222,7 +233,7 @@ export function ProfilePage() {
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Thông tin tài khoản đăng nhập</p>
         </div>
         {!dangSua && tab === 'info' && (
-          <button className="btn btn-primary" onClick={() => { setForm({ fullName: user.fullName, email: user.email ?? '' }); setDangSua(true); }}>
+          <button className="btn btn-primary" onClick={() => { setForm({ fullName: user.fullName, email: user.email ?? '', phone: hoSoCuDan?.phone ?? '' }); setDangSua(true); }}>
             <Edit3 className="w-4 h-4" /> Chỉnh sửa hồ sơ
           </button>
         )}
@@ -323,9 +334,26 @@ export function ProfilePage() {
                       disabled={!dangSua}
                     />
                   </div>
+                  {isResident && (
+                    <div className="form-group">
+                      <label className="form-label">Số điện thoại <span style={{ color: 'var(--danger-color)' }}>*</span></label>
+                      <input
+                        type="tel"
+                        className="form-input"
+                        placeholder="09xxxxxxxx"
+                        pattern="0[0-9]{9}"
+                        maxLength={10}
+                        value={dangSua ? form.phone : (hoSoCuDan?.phone ?? '')}
+                        onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                        disabled={!dangSua}
+                        required
+                      />
+                    </div>
+                  )}
                   <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.6, margin: 0 }}>
-                    Số điện thoại và căn hộ thuộc hồ sơ cư dân, chưa có trong hệ thống —
-                    sẽ bổ sung khi dịch vụ quản lý cư dân hoàn thành.
+                    {isResident
+                      ? 'Số điện thoại được lưu vào hồ sơ cư dân và dùng để hoàn thiện đăng ký tạm trú.'
+                      : 'Thông tin liên hệ của tài khoản được dùng để nhận các thông báo từ hệ thống.'}
                   </p>
                 </div>
               </div>
