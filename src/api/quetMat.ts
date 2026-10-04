@@ -1,0 +1,93 @@
+import { apiFetch, ApiError } from './client';
+import { tokens } from './tokens';
+
+/** Quyết định của backend cho MỘT khuôn mặt trong khung hình. */
+export type FaceDecision = 'ALLOWED' | 'DENIED' | 'PENDING';
+
+/** Chiều đi qua cổng. */
+export type Direction = 'IN' | 'OUT';
+
+/** Nguyên văn `AccessDto.FaceResult` của access-service. */
+export interface FaceResult {
+  /**
+   * `[x, y, w, h]` tính theo PIXEL CỦA ẢNH GỬI LÊN, không phải theo kích thước
+   * thẻ `<video>` đang hiển thị. Muốn vẽ khung phải tự quy đổi tỉ lệ.
+   */
+  bbox: number[];
+  residentId: string | null;
+  similarity: number;
+  liveness: number;
+  decision: FaceDecision;
+  /** Lý do khi bị từ chối hoặc cần hỏi (tiếng Việt không dấu) — hiện nguyên văn. */
+  reason: string | null;
+  /** Chỉ khác null khi `decision === 'PENDING'`; dùng được đúng MỘT lần. */
+  pendingId: string | null;
+  /**
+   * Tên, căn hộ và trạng thái cư dân. Backend CHỈ tra cho lượt PENDING (kiosk bắn
+   * 2 khung/giây, tra mọi khung thì quá tốn) — ALLOWED/DENIED luôn null.
+   *
+   * Ba trường này có thể vắng mặt (`undefined`) ở bản backend cũ, và null ngay cả
+   * ở PENDING khi tra tên hỏng — fail-soft có chủ ý, thiếu tên vẫn phải chốt được
+   * bằng ảnh khuôn mặt.
+   */
+  subjectName?: string | null;
+  apartmentCode?: string | null;
+  /**
+   * Backend cố ý TRẢ CẢ cư dân đã chuyển đi thay vì lọc bỏ, vì người đã chuyển đi
+   * mà đang đứng trước cổng chính là ca bảo vệ cần biết nhất — giao diện phải
+   * hiện rõ `MOVED_OUT`, đừng để chìm sau cái tên.
+   */
+  residentStatus?: 'ACTIVE' | 'MOVED_OUT' | null;
+}
+
+export const quetMatApi = {
+  /**
+   * Gửi một khung hình để nhận diện. Trả về một phần tử cho MỖI mặt thấy được,
+   * mảng rỗng nếu khung hình không có mặt nào.
+   *
+   * Khi ai-service chết, backend trả 503 (fail-closed, không tự cho qua) — ném
+   * `ApiError(503)` để giao diện báo bảo vệ chuyển sang kiểm tra tay.
+   *
+   * Gọi: POST /api/v1/access/security/face/identify (multipart/form-data)
+   *
+   * Dùng `fetch` thẳng thay vì `apiFetch` vì thân là FormData: `apiFetch` luôn
+   * `JSON.stringify` thân và đặt Content-Type JSON. Đánh đổi: KHÔNG có bước tự
+   * gia hạn token của `apiFetch`, nên 401 phải để màn hình xử lý.
+   */
+  identify: async (khungHinh: Blob, gate: string, direction: Direction): Promise<FaceResult[]> => {
+    const formData = new FormData();
+    formData.append('image', khungHinh, 'frame.jpg');
+    formData.append('gate', gate);
+    formData.append('direction', direction);
+
+    const headers: Record<string, string> = {};
+    const token = tokens.access();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch('/api/v1/access/security/face/identify', {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, data.detail || 'Nhận diện khuôn mặt thất bại');
+    }
+
+    return res.json() as Promise<FaceResult[]>;
+  },
+
+  /**
+   * Bảo vệ chốt một lượt quét rơi vào vùng giữa (PENDING).
+   *
+   * Một `pendingId` chỉ dùng được MỘT lần — gọi lại lần hai backend trả 404.
+   *
+   * Gọi: POST /api/v1/access/security/face/confirm
+   */
+  confirm: (pendingId: string, allow: boolean): Promise<FaceResult> =>
+    apiFetch<FaceResult>('/access/security/face/confirm', {
+      method: 'POST',
+      body: { pendingId, allow },
+    }),
+};
