@@ -9,6 +9,7 @@ import { visitorsApi, type Visitor } from '../api/visitors';
 import { residentPortalApi, type LicensePlateColor, type ResidentApartmentView, type ResidentBooking, type ResidentFacility, type ResidentNotification, type ResidentOverview, type ResidentRequest, type ResidentVehicle, type ResidentVisitor } from '../api/residentPortal';
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { ResidentSosPanel } from '../components/emergency/ResidentSosPanel';
+import { startTicker } from '../components/emergency/pollTicker';
 
 export type ResidentSection = 'dashboard' | 'apartment' | 'visitor' | 'requests' | 'notifications' | 'facility' | 'assistant';
 const today = new Date().toISOString().slice(0, 10);
@@ -168,6 +169,16 @@ function VisitorPage({ guests, setGuests }: { guests: Visitor[]; setGuests: (v: 
   const qrVisitor = guests.find(v => v.id === qrId && v.status === 'HIEU_LUC' && !v.expired);
 
   async function reload() { setGuests(await visitorsApi.mine()); }
+
+  // Poll 5 giây thay cho WebSocket (chưa có): quản lý duyệt hay bảo vệ tạo khách vãng lai thì
+  // cư dân thấy ngay, không phải F5. Lỗi mạng thì giữ danh sách cũ, nhịp sau thử lại.
+  useEffect(() => {
+    const poll = () => { visitorsApi.mine().then(setGuests).catch(() => undefined); };
+    const stop = startTicker(5000, poll);
+    const onVisible = () => { if (document.visibilityState === 'visible') poll(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { stop(); document.removeEventListener('visibilitychange', onVisible); };
+  }, [setGuests]);
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setSaving(true); setMessage('');
