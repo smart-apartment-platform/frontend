@@ -3,6 +3,7 @@ import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, Ch
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
+import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 
 export function Layout() {
   const location = useLocation();
@@ -73,6 +74,11 @@ export function Layout() {
   const vaiTro = user?.roles.join(', ') ?? '';
   const chuCaiDau = tenHienThi.slice(0, 1).toUpperCase();
 
+  // Khẩn cấp: bảo vệ xử lý (còi + nút), quản lý chỉ được báo (spec 2026-10-05 mục 6.1).
+  const roles = user?.roles ?? [];
+  const isGuard = roles.includes('SECURITY');
+  const showEmergency = isGuard || roles.includes('MANAGER');
+
   return (
     <div className="app-container">
       {isMobileMenuOpen && (
@@ -108,6 +114,7 @@ export function Layout() {
 
       {/* Main Content */}
       <main className="main-content">
+        {showEmergency && <EmergencyAlertBar canAct={isGuard} />}
         <header className="top-header">
           <div className="flex items-center gap-2">
             <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(true)}>
