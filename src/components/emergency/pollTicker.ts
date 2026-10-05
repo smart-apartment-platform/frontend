@@ -9,8 +9,12 @@ export function startTicker(ms: number, onTick: () => void): () => void {
       const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }));
       try {
         const worker = new Worker(url);
+        let fallbackId: number | undefined;
         worker.onmessage = () => onTick();
-        return () => { worker.terminate(); URL.revokeObjectURL(url); };
+        // Worker có thể hỏng SAU khi tạo (ví dụ CSP chặn blob:) — khi đó không có lỗi đồng bộ
+        // để bắt ở trên. Banner ngừng poll im lặng là tệ nhất, nên chuyển sang setInterval.
+        worker.onerror = () => { worker.terminate(); fallbackId ??= window.setInterval(onTick, ms); };
+        return () => { worker.terminate(); URL.revokeObjectURL(url); if (fallbackId !== undefined) window.clearInterval(fallbackId); };
       } catch { URL.revokeObjectURL(url); }
     } catch { /* rơi về setInterval */ }
   }
