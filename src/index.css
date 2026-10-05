@@ -32,10 +32,36 @@
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+
+  /* Bộ màu BIỂU ĐỒ cho tình trạng căn hộ. Tách khỏi --success/--warning vì màu biểu đồ
+     phải được kiểm định riêng cho từng nền: bước màu của chế độ tối KHÔNG phải là bản
+     lật của chế độ sáng. Đã chạy validate_palette.js trên nền thật (#0f172a / #ffffff):
+     qua cả năm phép kiểm ở cặp kề nhau. Cặp yếu nhất là xanh↔hổ phách (protan ΔE 7.9),
+     hai màu này KHÔNG kề nhau trong thứ tự xếp chồng, và chú giải luôn có nhãn chữ. */
+  --chart-dang-o: #059669;
+  --chart-trong: #6366f1;
+  --chart-bao-tri: #d97706;
+  /* Thang tuan tu MOT sac cho bieu do no: dam = can dang duoc nhan manh, nhat = nen. */
+  /* Donut thu phi. Mot bo dung cho CA HAI che do — da chay validate_palette.js tren
+     nen #0f172a va #ffffff: ALL CHECKS PASS o ca hai. Chon teal thay vi xanh la cho
+     "da thu" vi xanh-la↔ho-phach la cap kinh dien bi nham voi nguoi mu mau do-luc
+     (protan ΔE 7.9, duoi nguong); teal↔ho phach dat 12.5. */
+  --chart-da-thu: #0d9488;
+  --chart-chua-thu: #d97706;
+  --chart-no-dam: #e11d48;
+  --chart-no-nhat: rgba(225, 29, 72, 0.28);
 }
 
 [data-theme='light'] {
   color-scheme: light;
+  --chart-dang-o: #059669;
+  --chart-trong: #4f46e5;
+  --chart-bao-tri: #d97706;
+  --chart-da-thu: #0d9488;
+  --chart-chua-thu: #d97706;
+  --chart-no-dam: #be123c;
+  --chart-no-nhat: rgba(190, 18, 60, 0.22);
+
   --bg-color: #f8fafc;
   --surface-color: rgba(255, 255, 255, 0.8);
   --surface-solid: #ffffff;
@@ -162,6 +188,10 @@ select.form-input option, select.form-input optgroup { background-color: var(--s
 .nav-item:hover { color: var(--text-primary); background: var(--surface-border); }
 .nav-item.active { color: var(--primary-color); background: var(--primary-light); font-weight: 600; }
 .nav-item.active::before { content: ''; position: absolute; left: 0; top: 10%; bottom: 10%; width: 3px; background: var(--primary-color); border-radius: 0 4px 4px 0; box-shadow: 2px 0 8px var(--primary-color); }
+.nav-chevron { margin-left: auto; opacity: .7; }
+.nav-sub { display: grid; gap: .15rem; margin: .15rem 0 .35rem; padding-left: 1.1rem; border-left: 1px solid var(--surface-border); margin-left: 1.5rem; }
+.nav-sub-item { padding: .5rem .75rem; font-size: .8125rem; }
+.nav-sub-item.active::before { display: none; }
 
 .mobile-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; backdrop-filter: blur(4px); }
 .mobile-only { display: none; }

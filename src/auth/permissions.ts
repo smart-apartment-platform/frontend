@@ -7,12 +7,16 @@
  */
 export const ROUTE_ROLES: Record<string, string[]> = {
   '/admin': ['ADMIN'],
+  '/dashboard': ['ADMIN', 'MANAGER'],
+  '/tong-quan': ['RESIDENT'],
   '/accounts': ['ADMIN'],
   '/residents': ['ADMIN', 'MANAGER'],
   '/apartments': ['ADMIN', 'MANAGER'],
   '/households': ['ADMIN', 'MANAGER'],
   '/vehicles': ['MANAGER'],
   '/billing': ['ADMIN', 'MANAGER'],
+  // Trang MoMo trả về: LoginPage cũng dùng canSee, nên phải vào được với mọi vai trò đã đăng nhập.
+  '/billing/return': [],
   '/phi-cua-toi': ['RESIDENT'],
   '/resident': ['RESIDENT'],
   '/resident/apartment': ['RESIDENT'],
@@ -28,11 +32,25 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // Lịch sử ca khẩn cấp: bảo vệ và ban quản lý cùng xem (gateway cho GET). Tiếp nhận/đóng ca nằm ở banner.
   '/emergencies': ['ADMIN', 'MANAGER', 'SECURITY'],
   '/facilities': ['ADMIN', 'MANAGER'],
+  // Chỉ SECURITY: gateway đặt /api/v1/access/** là hasRole("SECURITY"), cư dân và
+  // cả ADMIN/MANAGER đều bị 403. Cho họ thấy menu chỉ tổ dẫn vào màn hình chết.
+  '/quet-mat': ['SECURITY'],
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập
 };
 
+/**
+ * Khớp theo TIỀN TỐ ĐOẠN: '/security/khach' kế thừa quyền của '/security'. Chọn khóa khớp
+ * dài nhất để '/resident/visitors' theo khóa riêng của nó. So `k + '/'` chứ không so chuỗi
+ * thô: '/residents' KHÔNG được khớp khóa '/resident'.
+ *
+ * Trước đây so khớp chính xác, nên mọi route con chưa khai báo rơi vào nhánh
+ * "không có khóa = ai cũng xem được".
+ */
 export function canSee(path: string, roles: string[]): boolean {
-  const allowed = ROUTE_ROLES[path];
+  const key = Object.keys(ROUTE_ROLES)
+    .filter(k => path === k || path.startsWith(k + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+  const allowed = key ? ROUTE_ROLES[key] : undefined;
   if (!allowed || allowed.length === 0) return true;
   return allowed.some(r => roles.includes(r));
 }
@@ -40,10 +58,11 @@ export function canSee(path: string, roles: string[]): boolean {
 /**
  * Trang đầu tiên vai trò này vào được — dùng khi điều hướng sau đăng nhập.
  *
- * `/phi-cua-toi` đứng TRƯỚC `/billing`: ADMIN/MANAGER đã dừng lại ở `/accounts` hoặc
- * `/residents` từ trước đó trong danh sách, nên chỉ RESIDENT thật sự chạm tới mục này.
+ * `/tong-quan` và `/phi-cua-toi` đứng TRƯỚC `/billing`: ADMIN/MANAGER đã dừng lại ở
+ * `/dashboard` từ đầu danh sách, nên chỉ RESIDENT thật sự chạm tới hai mục này — và
+ * RESIDENT vào thẳng bảng tổng quan thay vì rơi giữa màn hóa đơn.
  */
 export function landingPath(roles: string[]): string {
-  const order = ['/admin', '/accounts', '/operations', '/security', '/resident', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
+  const order = ['/admin', '/dashboard', '/accounts', '/operations', '/security', '/resident', '/tong-quan', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
   return order.find(p => canSee(p, roles)) ?? '/profile';
 }
