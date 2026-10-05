@@ -337,7 +337,7 @@ tbody tr:last-child td { border-bottom: none; }
 }
 
 /* ===== Khẩn cấp ===== */
-.emergency-stack { position: sticky; top: 0; z-index: 60; max-height: 60vh; overflow-y: auto; }
+.emergency-stack { position: sticky; top: 0; z-index: 60; flex-shrink: 0; max-height: 60vh; overflow-y: auto; }
 .emergency-bar { display: grid; gap: .5rem; padding: .75rem 1rem; background: #b91c1c; color: #fff; box-shadow: 0 6px 24px rgba(185, 28, 28, .45); animation: emergency-pulse 1.2s ease-in-out infinite; }
 .emergency-row { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; padding: .55rem .75rem; border-radius: var(--radius-md); background: rgba(0, 0, 0, .18); }
 .emergency-row.severe { background: #7f1d1d; outline: 2px solid #fecaca; }
