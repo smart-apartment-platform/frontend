@@ -4,6 +4,7 @@ import { emergencyApi, type Emergency } from '../../api/emergency';
 import { ApiError } from '../../api/client';
 import { TypeIcon, durationText, isSevere, locationText, typeLabel } from './emergencyText';
 import { useSiren } from './useSiren';
+import { startTicker } from './pollTicker';
 
 const POLL_MS = 3000;
 const REQUEST_TIMEOUT_MS = 5000;
@@ -54,9 +55,12 @@ export function EmergencyAlertBar({ canAct }: { canAct: boolean }) {
 
   useEffect(() => {
     void poll();
-    const pollTimer = window.setInterval(() => void poll(), POLL_MS);
+    const stopTicker = startTicker(POLL_MS, () => void poll());
+    // Quay lại tab thì poll ngay, không chờ nhịp kế.
+    const onVisible = () => { if (document.visibilityState === 'visible') void poll(); };
+    document.addEventListener('visibilitychange', onVisible);
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => { window.clearInterval(pollTimer); window.clearInterval(tick); };
+    return () => { stopTicker(); document.removeEventListener('visibilitychange', onVisible); window.clearInterval(tick); };
   }, [poll]);
 
   const waiting = items.filter(e => e.status === 'NEW');
