@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import { Component, useEffect, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Bell, Bot, Building2, CalendarDays, Car, CheckCircle2, Home, Plus, QrCode, RefreshCw, Send, Ticket, UserRound, Users, Wrench } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { residentsApi, type ResidentProfile } from '../api/residents';
@@ -36,7 +36,14 @@ export function ResidentPortalPage({ section }: { section: ResidentSection }) {
   }, [section, retryKey]);
   const displayName = profile?.fullName ?? user?.username ?? 'Cư dân'; const apartment = profile?.apartmentCode ?? overview?.apartmentCode ?? '—';
   const pageTitle: Record<ResidentSection, string> = { dashboard: 'Tổng quan cư dân', apartment: 'Căn hộ của tôi', visitor: 'Khách thăm', requests: 'Yêu cầu dịch vụ', notifications: 'Thông báo', facility: 'Tiện ích cư dân', assistant: 'Trợ lý SmartRes' };
-  return <div className="fade-in"><div className="page-header"><div><h1 style={{ marginBottom: '.25rem' }}>{pageTitle[section]}</h1><p style={{ color: 'var(--text-muted)', fontSize: '.875rem' }}>Xin chào <b style={{ color: 'var(--text-primary)' }}>{displayName}</b> · Căn hộ {apartment}</p></div></div>{error && <Panel><div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', color: 'var(--danger-color)' }}><span style={{ flex: 1 }}>{error}</span><button className="btn btn-secondary" onClick={() => setRetryKey(key => key + 1)} disabled={loading}><RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} /> Thử lại</button></div></Panel>}{loading ? <Empty>Đang tải không gian cư dân…</Empty> : section === 'dashboard' ? <Dashboard apartment={apartment} billing={billing} visitors={visitors} requests={requests} overview={overview} notifications={notifications} /> : section === 'apartment' ? <Apartment data={apartmentData} profile={profile} /> : section === 'visitor' ? <VisitorPage visitors={visitors} setVisitors={setVisitors} /> : section === 'requests' ? <RequestPage requests={requests} setRequests={setRequests} /> : section === 'notifications' ? <NotificationPage notifications={notifications} setNotifications={setNotifications} visitors={visitors} setVisitors={setVisitors} /> : section === 'facility' ? <FacilityPage facilities={facilities} bookings={bookings} setBookings={setBookings} /> : <Assistant />}</div>;
+  return <div className="fade-in"><div className="page-header"><div><h1 style={{ marginBottom: '.25rem' }}>{pageTitle[section]}</h1><p style={{ color: 'var(--text-muted)', fontSize: '.875rem' }}>Xin chào <b style={{ color: 'var(--text-primary)' }}>{displayName}</b> · Căn hộ {apartment}</p></div></div>{section === 'dashboard' && <ResidentSosPanel />}{error && <Panel><div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', color: 'var(--danger-color)' }}><span style={{ flex: 1 }}>{error}</span><button className="btn btn-secondary" onClick={() => setRetryKey(key => key + 1)} disabled={loading}><RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} /> Thử lại</button></div></Panel>}<SectionBoundary key={section}>{loading ? <Empty>Đang tải không gian cư dân…</Empty> : section === 'dashboard' ? <Dashboard apartment={apartment} billing={billing} visitors={visitors} requests={requests} overview={overview} notifications={notifications} /> : section === 'apartment' ? <Apartment data={apartmentData} profile={profile} /> : section === 'visitor' ? <VisitorPage visitors={visitors} setVisitors={setVisitors} /> : section === 'requests' ? <RequestPage requests={requests} setRequests={setRequests} /> : section === 'notifications' ? <NotificationPage notifications={notifications} setNotifications={setNotifications} visitors={visitors} setVisitors={setVisitors} /> : section === 'facility' ? <FacilityPage facilities={facilities} bookings={bookings} setBookings={setBookings} /> : <Assistant />}</SectionBoundary></div>;
+}
+
+// Nút SOS nằm ngoài ranh giới này để vẫn sống khi phần còn lại của trang lỗi khi render.
+class SectionBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <Empty>Không tải được phần này.</Empty> : this.props.children; }
 }
 
 type DashboardProps = { apartment: string; billing: HoaDonCuaToi | null; visitors: ResidentVisitor[]; requests: ResidentRequest[]; overview: ResidentOverview | null; notifications: ResidentNotification[] };
