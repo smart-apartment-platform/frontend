@@ -25,6 +25,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/cameras': ['SECURITY'],
   '/security': ['SECURITY'],
   '/operations': ['MANAGER'],
+  // Lịch sử ca khẩn cấp: bảo vệ và ban quản lý cùng xem (gateway cho GET). Tiếp nhận/đóng ca nằm ở banner.
+  '/emergencies': ['ADMIN', 'MANAGER', 'SECURITY'],
   '/facilities': ['ADMIN', 'MANAGER'],
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập
 };
