@@ -6,6 +6,7 @@ import { TypeIcon, durationText, isSevere, locationText, typeLabel } from './eme
 import { useSiren } from './useSiren';
 
 const POLL_MS = 3000;
+const REQUEST_TIMEOUT_MS = 5000;
 
 /**
  * Banner khẩn cấp ở MỌI trang cho bảo vệ và quản lý (spec 2026-10-05 mục 6.1).
@@ -21,25 +22,42 @@ export function EmergencyAlertBar({ canAct }: { canAct: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  // Chỉ nhận kết quả của lần gọi phát đi MUỘN NHẤT: poll chậm xuất phát trước khi tiếp nhận
-  // mà về sau đó sẽ làm ca sống lại thành NEW (còi và tiêu đề chạy lại).
-  const requestSeq = useRef(0);
+  // Mỗi lần gọi có số thứ tự; chỉ nhận kết quả của lần phát đi SAU hơn lần đã áp dụng gần nhất,
+  // để poll chậm xuất phát trước khi tiếp nhận không làm ca sống lại thành NEW.
+  const startedSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  const polling = useRef(false);
 
   const load = useCallback(async () => {
-    const seq = ++requestSeq.current;
+    const seq = ++startedSeq.current;
+    const abort = new AbortController();
+    const timeout = window.setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const data = await emergencyApi.active();
-      if (seq !== requestSeq.current) return;
+      const data = await emergencyApi.active(abort.signal);
+      if (seq < appliedSeq.current) return;
+      appliedSeq.current = seq;
       setItems(data); setOffline(false);
-    } catch { if (seq === requestSeq.current) setOffline(true); }
+    } catch {
+      // Quá hạn hoặc lỗi mạng đều tính là mất kết nối.
+      if (seq < appliedSeq.current) return;
+      appliedSeq.current = seq;
+      setOffline(true);
+    } finally { window.clearTimeout(timeout); }
   }, []);
 
-  useEffect(() => {
-    void load();
-    const poll = window.setInterval(() => void load(), POLL_MS);
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => { window.clearInterval(poll); window.clearInterval(tick); };
+  // Poll định kỳ không chồng lên nhau: còn một lần đang bay thì bỏ nhịp này.
+  const poll = useCallback(async () => {
+    if (polling.current) return;
+    polling.current = true;
+    try { await load(); } finally { polling.current = false; }
   }, [load]);
+
+  useEffect(() => {
+    void poll();
+    const pollTimer = window.setInterval(() => void poll(), POLL_MS);
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => { window.clearInterval(pollTimer); window.clearInterval(tick); };
+  }, [poll]);
 
   const waiting = items.filter(e => e.status === 'NEW');
   const handling = items.filter(e => e.status === 'ACKNOWLEDGED');

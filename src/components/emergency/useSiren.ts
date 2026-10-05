@@ -9,14 +9,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  */
 export function useSiren(active: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
-  const resumingRef = useRef(false);
+  const activeRef = useRef(active);
+  const beepRef = useRef<() => void>(() => undefined);
+  activeRef.current = active;
   const [blocked, setBlocked] = useState(false);
 
   const getCtx = useCallback(() => {
     if (!ctxRef.current) {
       const created = new AudioContext();
       // Người dùng tương tác xong thì context tự chạy: gỡ nút "Bật âm thanh" ngay.
-      created.onstatechange = () => { if (created.state === 'running') setBlocked(false); };
+      // Đang kêu còi mà vừa chạy được thì phát ngay, khỏi chờ nhịp 1,5 giây kế tiếp.
+      created.onstatechange = () => {
+        if (created.state !== 'running') return;
+        setBlocked(false);
+        if (activeRef.current) beepRef.current();
+      };
       ctxRef.current = created;
     }
     return ctxRef.current;
@@ -34,15 +41,15 @@ export function useSiren(active: boolean) {
     if (!active) { setBlocked(false); return; }
     const ctx = getCtx();
 
+    let recheck: number | undefined;
     const beep = () => {
       if (ctx.state !== 'running') {
-        // resume() bị treo (không resolve, không reject) đến khi có tương tác nên không dựa vào nó
-        // để biết bị chặn; cờ resumingRef tránh chồng thêm một resume treo mỗi 1,5 giây.
-        setBlocked(true);
-        if (!resumingRef.current) {
-          resumingRef.current = true;
-          void ctx.resume().catch(() => undefined).finally(() => { resumingRef.current = false; });
-        }
+        // resume() có thể treo (không resolve, không reject) đến khi có tương tác nên không dựa vào
+        // nó. AudioContext mới tạo cũng báo 'suspended' thoáng chốc dù được phép: chỉ coi là bị
+        // chặn nếu sau ~300 ms vẫn chưa chạy.
+        void ctx.resume().catch(() => undefined);
+        window.clearTimeout(recheck);
+        recheck = window.setTimeout(() => { if (ctx.state !== 'running') setBlocked(true); }, 300);
         return;
       }
       setBlocked(false);
@@ -58,9 +65,10 @@ export function useSiren(active: boolean) {
       osc.stop(t + 0.7);
     };
 
+    beepRef.current = beep;
     beep();
     const timer = window.setInterval(beep, 1500);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); window.clearTimeout(recheck); beepRef.current = () => undefined; };
   }, [active, getCtx]);
 
   const enable = useCallback(() => {
