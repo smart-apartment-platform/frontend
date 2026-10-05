@@ -1,0 +1,95 @@
+import { useEffect, useState } from 'react';
+import { residentPortalApi } from '../api/residentPortal';
+import { visitorsApi } from '../api/visitors';
+import { phiCuaToiApi } from '../api/phiCuaToi';
+import { managerApi } from '../api/manager';
+import { emergencyApi } from '../api/emergency';
+import { accessApi } from '../api/access';
+import { startTicker } from './emergency/pollTicker';
+
+const POLL_MS = 15000;
+
+type Counter = () => Promise<number>;
+
+function todayRange() {
+  const s = new Date(); s.setHours(0, 0, 0, 0);
+  const e = new Date(); e.setHours(23, 59, 59, 999);
+  return { from: s.toISOString(), to: e.toISOString() };
+}
+
+/** Nguồn đếm "việc mới cần làm" theo vai trò, khóa là đường dẫn mục menu. */
+function countersFor(roles: string[]): Record<string, Counter> {
+  const c: Record<string, Counter> = {};
+  if (roles.includes('RESIDENT')) {
+    c['/resident/notifications'] = async () => (await residentPortalApi.overview()).unreadNotifications;
+    c['/resident/visitors'] = async () => (await visitorsApi.mine())
+      .filter(v => v.createdBy === 'BAO_VE' && v.status === 'CHO_DUYET' && !v.expired).length;
+    c['/phi-cua-toi'] = async () => {
+      const [unpaid, overdue] = await Promise.all([
+        phiCuaToiApi.danhSach({ status: 'UNPAID', size: 1 }),
+        phiCuaToiApi.danhSach({ status: 'OVERDUE', size: 1 }),
+      ]);
+      return unpaid.page.total + overdue.page.total;
+    };
+  }
+  if (roles.includes('MANAGER')) {
+    c['/operations'] = async () => {
+      const [visitors, requests, bookings] = await Promise.all([
+        visitorsApi.list({ status: 'CHO_DUYET', createdBy: 'CU_DAN' }, 0, 1),
+        managerApi.requests(),
+        managerApi.bookings(),
+      ]);
+      return visitors.total + requests.filter(r => r.status === 'NEW').length
+        + bookings.filter(b => b.status === 'PENDING').length;
+    };
+  }
+  if (roles.includes('SECURITY')) {
+    c['/security/khach'] = async () =>
+      (await visitorsApi.list({ status: 'CHO_DUYET', createdBy: 'BAO_VE', ...todayRange() }, 0, 1)).total;
+    c['/security/giao-hang'] = async () => (await accessApi.deliveries()).length;
+    c['/security/su-co'] = async () => (await accessApi.incidents())
+      .filter(i => i.status === 'OPEN' || i.status === 'INVESTIGATING').length;
+  }
+  if (roles.includes('MANAGER') || roles.includes('SECURITY')) {
+    c['/emergencies'] = async () => (await emergencyApi.active()).length;
+  }
+  return c;
+}
+
+/**
+ * Số đỏ cạnh mục menu trái. Poll 15 giây (chưa có WebSocket) và đếm lại mỗi khi đổi trang,
+ * để vừa xử lý xong một việc quay ra là số giảm ngay. Nguồn nào lỗi thì giữ số cũ của nguồn
+ * đó — một API chết không được làm mất số của các mục khác.
+ */
+export function useNavBadges(roles: string[], pathname: string): Record<string, number> {
+  const [badges, setBadges] = useState<Record<string, number>>({});
+  const rolesKey = roles.join(',');
+
+  useEffect(() => {
+    const counters = countersFor(rolesKey ? rolesKey.split(',') : []);
+    const entries = Object.entries(counters);
+    if (entries.length === 0) return;
+    let alive = true;
+    let running = false;
+    const load = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const results = await Promise.allSettled(entries.map(([, count]) => count()));
+        if (!alive) return;
+        setBadges(prev => {
+          const next = { ...prev };
+          results.forEach((r, i) => { if (r.status === 'fulfilled') next[entries[i][0]] = r.value; });
+          return next;
+        });
+      } finally { running = false; }
+    };
+    void load();
+    const stop = startTicker(POLL_MS, () => void load());
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { alive = false; stop(); document.removeEventListener('visibilitychange', onVisible); };
+  }, [rolesKey, pathname]);
+
+  return badges;
+}
