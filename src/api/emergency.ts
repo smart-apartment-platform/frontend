@@ -33,7 +33,7 @@ export const emergencyApi = {
   cancel: (id: string) => apiFetch<Emergency>(`/residence/resident/emergencies/${id}/cancel`, { method: 'POST' }),
 
   // Bảo vệ + quản lý (đọc); chỉ bảo vệ gọi được hai lệnh ghi — gateway chặn quản lý.
-  active: () => apiFetch<Emergency[]>('/residence/emergencies/active'),
+  active: (signal?: AbortSignal) => apiFetch<Emergency[]>('/residence/emergencies/active', { signal }),
   history: (status: EmergencyStatus | '', page: number) =>
     apiFetch<EmergencyPage>(`/residence/emergencies?page=${page}&size=20${status ? `&status=${status}` : ''}`),
   acknowledge: (id: string) => apiFetch<Emergency>(`/residence/emergencies/${id}/acknowledge`, { method: 'POST' }),
