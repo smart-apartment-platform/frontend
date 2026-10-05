@@ -335,3 +335,24 @@ tbody tr:last-child td { border-bottom: none; }
   h1 { font-size: 1.75rem; }
   .btn { padding: 0.5rem 1rem; }
 }
+
+/* ===== Khẩn cấp ===== */
+.emergency-stack { position: sticky; top: 0; z-index: 60; flex-shrink: 0; max-height: 60vh; overflow-y: auto; }
+.emergency-bar { display: grid; gap: .5rem; padding: .75rem 1rem; background: #b91c1c; color: #fff; box-shadow: 0 6px 24px rgba(185, 28, 28, .45); animation: emergency-pulse 1.2s ease-in-out infinite; }
+.emergency-row { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; padding: .55rem .75rem; border-radius: var(--radius-md); background: rgba(0, 0, 0, .18); }
+.emergency-row.severe { background: #7f1d1d; outline: 2px solid #fecaca; }
+.emergency-row .loc { font-size: 1.25rem; font-weight: 800; letter-spacing: .02em; }
+.emergency-row .meta { font-size: .85rem; opacity: .95; }
+.emergency-row .wait { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+.emergency-row a { color: #fff; text-decoration: underline; }
+.emergency-btn { background: #fff; color: #b91c1c; border: none; border-radius: var(--radius-md); padding: .5rem 1rem; font-weight: 800; cursor: pointer; }
+.emergency-btn:disabled { opacity: .6; cursor: wait; }
+.emergency-ack { display: grid; gap: .35rem; padding: .5rem 1rem; background: #fef3c7; color: #78350f; border-bottom: 2px solid #f59e0b; }
+.emergency-ack .emergency-row { background: transparent; padding: .25rem 0; }
+.emergency-ack .emergency-btn { background: #b45309; color: #fff; }
+.emergency-sos { width: 100%; display: flex; align-items: center; justify-content: center; gap: .75rem; padding: 1.1rem; border: none; border-radius: var(--radius-lg, 16px); background: #dc2626; color: #fff; font-size: 1.2rem; font-weight: 800; cursor: pointer; box-shadow: 0 8px 24px rgba(220, 38, 38, .35); }
+.emergency-type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .75rem; }
+.emergency-type { display: grid; justify-items: center; gap: .4rem; padding: 1rem .5rem; border-radius: var(--radius-md); border: 2px solid var(--surface-border); background: var(--surface-color, transparent); color: var(--text-primary); font-weight: 700; cursor: pointer; }
+.emergency-type.selected { border-color: #dc2626; background: rgba(220, 38, 38, .12); }
+@keyframes emergency-pulse { 0%, 100% { background: #b91c1c; } 50% { background: #dc2626; } }
+@media (prefers-reduced-motion: reduce) { .emergency-bar { animation: none; } }

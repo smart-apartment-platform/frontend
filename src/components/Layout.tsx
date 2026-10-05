@@ -1,8 +1,9 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, Siren } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
+import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 
 export function Layout() {
   const location = useLocation();
@@ -63,6 +64,7 @@ export function Layout() {
     { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
     { path: '/billing', icon: Receipt, label: 'Quản lý thu phí' },
     { path: '/security', icon: ShieldAlert, label: 'Kiểm soát ra vào' },
+    { path: '/emergencies', icon: Siren, label: 'Khẩn cấp' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
     { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
   ].filter(item => canSee(item.path, user?.roles ?? []));
@@ -72,6 +74,11 @@ export function Layout() {
   const tenHienThi = user?.username ?? '';
   const vaiTro = user?.roles.join(', ') ?? '';
   const chuCaiDau = tenHienThi.slice(0, 1).toUpperCase();
+
+  // Khẩn cấp: bảo vệ xử lý (còi + nút), quản lý chỉ được báo (spec 2026-10-05 mục 6.1).
+  const roles = user?.roles ?? [];
+  const isGuard = roles.includes('SECURITY');
+  const showEmergency = isGuard || roles.includes('MANAGER');
 
   return (
     <div className="app-container">
@@ -108,6 +115,7 @@ export function Layout() {
 
       {/* Main Content */}
       <main className="main-content">
+        {showEmergency && <EmergencyAlertBar canAct={isGuard} />}
         <header className="top-header">
           <div className="flex items-center gap-2">
             <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(true)}>
