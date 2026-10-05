@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
   Save, Mail, ShieldCheck, Edit3, Shield, Key, User,
   AlertTriangle, RefreshCw, Upload, CheckCircle2, XCircle,
-  Clock, CreditCard, ChevronRight, Eye,
+  Clock, CreditCard, ChevronRight, Eye, ScanFace,
 } from 'lucide-react';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
@@ -13,6 +13,7 @@ import {
   type CccdOcrResult,
   type VerificationStatus,
 } from '../api/residents';
+import { DangKyKhuonMat } from '../components/DangKyKhuonMat';
 
 /**
  * Hồ sơ của người đang đăng nhập — đọc và ghi thẳng vào identity-service.
@@ -21,7 +22,7 @@ import {
  */
 export function ProfilePage() {
   const { user, updateUser } = useAuth();
-  const [tab, setTab] = useState<'info' | 'security' | 'cccd'>('info');
+  const [tab, setTab] = useState<'info' | 'security' | 'cccd' | 'face'>('info');
 
   // --- Tab thông tin chung ---
   const [dangSua, setDangSua] = useState(false);
@@ -287,6 +288,11 @@ export function ProfilePage() {
                     background: hoSoCuDan.verificationStatus === 'VERIFICATION_FAILED' ? 'var(--danger-color)' : '#f97316',
                   }} />
                 )}
+              </div>
+            )}
+            {isResident && (
+              <div className={`tab ${tab === 'face' ? 'active' : ''}`} onClick={() => setTab('face')}>
+                <ScanFace className="w-4 h-4" style={{ marginRight: 8 }} /> Khuôn mặt của tôi
               </div>
             )}
           </div>
@@ -594,6 +600,15 @@ export function ProfilePage() {
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ---------------------------------------------------------------- */}
+          {/* Tab: Khuôn mặt của tôi                                            */}
+          {/* ---------------------------------------------------------------- */}
+          {tab === 'face' && isResident && (
+            <div className="fade-in">
+              <DangKyKhuonMat />
             </div>
           )}
         </div>
