@@ -6,6 +6,7 @@ import { residentsApi, type ResidentProfile } from '../api/residents';
 import { phiCuaToiApi, type HoaDonCuaToi } from '../api/phiCuaToi';
 import { residentPortalApi, type LicensePlateColor, type ResidentApartmentView, type ResidentBooking, type ResidentFacility, type ResidentNotification, type ResidentOverview, type ResidentRequest, type ResidentVehicle, type ResidentVisitor } from '../api/residentPortal';
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
+import { ResidentSosPanel } from '../components/emergency/ResidentSosPanel';
 
 export type ResidentSection = 'dashboard' | 'apartment' | 'visitor' | 'requests' | 'notifications' | 'facility' | 'assistant';
 const today = new Date().toISOString().slice(0, 10);
