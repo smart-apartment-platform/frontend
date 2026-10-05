@@ -4,6 +4,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
 import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
+import { useNavBadges } from './useNavBadges';
+
+/** Số đỏ cạnh mục menu; 0 thì không vẽ gì. */
+function NavBadge({ count }: { count?: number }) {
+  if (!count) return null;
+  return <span className="nav-badge" aria-label={`${count} việc mới`}>{count > 99 ? '99+' : count}</span>;
+}
 
 export function Layout() {
   const location = useLocation();
@@ -102,6 +109,9 @@ export function Layout() {
   const roles = user?.roles ?? [];
   const isGuard = roles.includes('SECURITY');
   const showEmergency = isGuard || roles.includes('MANAGER');
+  const badges = useNavBadges(roles, location.pathname);
+  // Nhóm đang thu gọn thì mục cha gánh tổng số của các mục con, để không bị khuất.
+  const securityTotal = securityChildren.reduce((sum, child) => sum + (badges[child.path] ?? 0), 0);
 
   return (
     <div className="app-container">
@@ -133,6 +143,7 @@ export function Layout() {
               >
                 <item.icon className="w-5 h-5" />
                 {item.label}
+                {!securityOpen && <NavBadge count={securityTotal} />}
                 {securityOpen ? <ChevronDown className="w-4 h-4 nav-chevron" /> : <ChevronRight className="w-4 h-4 nav-chevron" />}
               </Link>
               {securityOpen && (
@@ -145,6 +156,7 @@ export function Layout() {
                     >
                       <child.icon className="w-4 h-4" />
                       {child.label}
+                      <NavBadge count={badges[child.path]} />
                     </Link>
                   ))}
                 </div>
@@ -158,6 +170,7 @@ export function Layout() {
             >
               <item.icon className="w-5 h-5" />
               {item.label}
+              <NavBadge count={badges[item.path]} />
             </Link>
           ))}
         </nav>
