@@ -15,8 +15,8 @@ function isFeeQuestion(question: string) {
 }
 
 function formatFeeAnswer(data: HoaDonCuaToi) {
-  const debt = data.tongConNo.toLocaleString('vi-VN');
-  const invoices = data.trang.items.slice(0, 3).map((invoice) => {
+  const debt = data.totalDue.toLocaleString('vi-VN');
+  const invoices = data.page.items.slice(0, 3).map((invoice) => {
     const items = invoice.items.map((item) => TEN_LOAI_PHI[item.feeTypeCode] ?? item.name).join(', ');
     return `${invoice.code}: ${invoice.totalAmount.toLocaleString('vi-VN')} đ (${items || invoice.period})`;
   });

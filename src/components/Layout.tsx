@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, Siren } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -46,6 +46,20 @@ export function Layout() {
     }
   };
 
+  type NavChild = { path: string; label: string; icon: typeof Users };
+  const securityChildren: NavChild[] = [
+    { path: '/security', label: 'Tổng quan', icon: LayoutGrid },
+    { path: '/security/khach', label: 'Khách thăm', icon: Users2 },
+    { path: '/security/giao-hang', label: 'Giao hàng', icon: Package },
+    { path: '/security/tra-cuu', label: 'Tra cứu & xác minh', icon: ScanSearch },
+    { path: '/security/su-co', label: 'Sự cố', icon: AlertTriangle },
+    { path: '/security/lich-su', label: 'Lịch sử ra/vào', icon: History },
+  ];
+  const inSecurity = location.pathname === '/security' || location.pathname.startsWith('/security/');
+  const [securityOpen, setSecurityOpen] = useState(inSecurity);
+  // Vào /security/* bằng đường khác (link, F5, quay lại) thì nhóm tự mở.
+  useEffect(() => { if (inSecurity) setSecurityOpen(true); }, [inSecurity]);
+
   const navItems = [
     { path: '/admin', icon: Activity, label: 'Tổng quan hệ thống' },
     { path: '/resident', icon: Home, label: 'Tổng quan cư dân' },
@@ -56,6 +70,10 @@ export function Layout() {
     { path: '/resident/notifications', icon: Bell, label: 'Thông báo' },
     { path: '/resident/facilities', icon: CalendarDays, label: 'Tiện ích' },
     { path: '/resident/assistant', icon: Bot, label: 'Trợ lý AI' },
+    { path: '/dashboard', icon: LayoutDashboard, label: 'Bảng điều khiển' },
+    // Bảng riêng của cư dân, KHÔNG dùng chung với /dashboard: hai vai nhìn hai thứ
+    // khác hẳn nhau (cả tòa nhà so với một căn hộ). `canSee` lo phần chỉ RESIDENT mới thấy.
+    { path: '/tong-quan', icon: LayoutDashboard, label: 'Tổng quan' },
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/operations', icon: ClipboardList, label: 'Điều hành ban quản lý' },
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
@@ -66,7 +84,12 @@ export function Layout() {
     { path: '/security', icon: ShieldAlert, label: 'Kiểm soát ra vào' },
     { path: '/emergencies', icon: Siren, label: 'Khẩn cấp' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
+    { path: '/quet-mat', icon: ScanFace, label: 'Quét mặt tại cổng' },
     { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
+    // Đứng cuối vì đây là mục CÁ NHÂN, không phải nghiệp vụ quản lý. Với RESIDENT thì
+    // menu trái chỉ còn "Phí của tôi" nên để hồ sơ ở đây cho đỡ trống; `canSee` trả true
+    // cho mọi vai trò vì ROUTE_ROLES['/profile'] rỗng.
+    { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
   ].filter(item => canSee(item.path, user?.roles ?? []));
 
   // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
@@ -100,7 +123,34 @@ export function Layout() {
           <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.05em', paddingLeft: '0.5rem' }}>
             Menu Chính
           </div>
-          {navItems.map((item) => (
+          {navItems.map((item) => item.path === '/security' ? (
+            <div key={item.path}>
+              <Link
+                to="/security"
+                aria-expanded={securityOpen}
+                onClick={() => { if (inSecurity && securityOpen) setSecurityOpen(false); else setSecurityOpen(true); }}
+                className={`nav-item ${inSecurity ? 'active' : ''}`}
+              >
+                <item.icon className="w-5 h-5" />
+                {item.label}
+                {securityOpen ? <ChevronDown className="w-4 h-4 nav-chevron" /> : <ChevronRight className="w-4 h-4 nav-chevron" />}
+              </Link>
+              {securityOpen && (
+                <div className="nav-sub">
+                  {securityChildren.map(child => (
+                    <Link
+                      key={child.path}
+                      to={child.path}
+                      className={`nav-item nav-sub-item ${location.pathname === child.path ? 'active' : ''}`}
+                    >
+                      <child.icon className="w-4 h-4" />
+                      {child.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
             <Link
               key={item.path}
               to={item.path}
