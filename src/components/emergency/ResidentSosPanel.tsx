@@ -36,7 +36,7 @@ export function ResidentSosPanel() {
       setPicking(false); setType(null); setNote('');
     } catch (err) {
       // 409: đã có ca đang mở — hiện luôn ca đó thay vì báo lỗi.
-      if (err instanceof ApiError && err.status === 409) { setPicking(false); await load(); }
+      if (err instanceof ApiError && err.status === 409) { setPicking(false); setType(null); setNote(''); await load(); }
       else setError(err instanceof ApiError ? err.detail : 'Không gửi được. Hãy gọi trực tiếp bảo vệ!');
     } finally { setSending(false); }
   }

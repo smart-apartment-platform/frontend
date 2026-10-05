@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Phone, Volume2, WifiOff } from 'lucide-react';
 import { emergencyApi, type Emergency } from '../../api/emergency';
 import { ApiError } from '../../api/client';
@@ -16,14 +16,22 @@ const POLL_MS = 3000;
 export function EmergencyAlertBar({ canAct }: { canAct: boolean }) {
   const [items, setItems] = useState<Emergency[]>([]);
   const [offline, setOffline] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
   const [resolving, setResolving] = useState<{ id: string; note: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
+  // Chỉ nhận kết quả của lần gọi phát đi MUỘN NHẤT: poll chậm xuất phát trước khi tiếp nhận
+  // mà về sau đó sẽ làm ca sống lại thành NEW (còi và tiêu đề chạy lại).
+  const requestSeq = useRef(0);
+
   const load = useCallback(async () => {
-    try { setItems(await emergencyApi.active()); setOffline(false); }
-    catch { setOffline(true); }
+    const seq = ++requestSeq.current;
+    try {
+      const data = await emergencyApi.active();
+      if (seq !== requestSeq.current) return;
+      setItems(data); setOffline(false);
+    } catch { if (seq === requestSeq.current) setOffline(true); }
   }, []);
 
   useEffect(() => {
@@ -46,32 +54,48 @@ export function EmergencyAlertBar({ canAct }: { canAct: boolean }) {
     return () => { window.clearInterval(timer); document.title = original; };
   }, [canAct, waiting.length]);
 
+  // Lỗi thao tác tự tắt sau 5 giây.
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
+  const setBusy = (id: string, busy: boolean) => setBusyIds(prev => {
+    const next = new Set(prev);
+    if (busy) next.add(id); else next.delete(id);
+    return next;
+  });
+
   async function act(id: string, run: () => Promise<unknown>) {
-    setBusyId(id); setError(null);
+    setBusy(id, true); setError(null);
     try { await run(); setResolving(null); }
     catch (err) { setError(err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.'); }
-    finally { setBusyId(null); void load(); }
+    finally { setBusy(id, false); void load(); }
   }
 
   if (items.length === 0 && !offline) return null;
 
-  return <>
+  return <div className="emergency-stack">
+    {offline && waiting.length === 0 && <div className="emergency-ack" role="status">
+      <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontWeight: 700 }}><WifiOff className="w-4 h-4" /> Mất kết nối máy chủ khẩn cấp — đang thử lại</div>
+    </div>}
     {waiting.length > 0 && <div className="emergency-bar" role="alert" aria-live="assertive">
       <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', fontWeight: 800 }}>
         🚨 KHẨN CẤP — {waiting.length} ca chờ tiếp nhận
         {offline && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontWeight: 500, fontSize: '.8rem' }}><WifiOff className="w-4 h-4" /> mất kết nối, đang thử lại</span>}
         {canAct && siren.blocked && <button className="emergency-btn" style={{ marginLeft: 'auto' }} onClick={siren.enable}><Volume2 className="w-4 h-4" /> Bật âm thanh cảnh báo</button>}
       </div>
-      {waiting.map(e => <Row key={e.id} e={e} now={now} action={canAct && <button className="emergency-btn" disabled={busyId === e.id} onClick={() => void act(e.id, () => emergencyApi.acknowledge(e.id))}>Tiếp nhận</button>} />)}
+      {waiting.map(e => <Row key={e.id} e={e} now={now} action={canAct && <button className="emergency-btn" disabled={busyIds.has(e.id)} onClick={() => void act(e.id, () => emergencyApi.acknowledge(e.id))}>Tiếp nhận</button>} />)}
       {error && <div style={{ fontWeight: 600 }}>{error}</div>}
     </div>}
     {handling.length > 0 && <div className="emergency-ack">
       {handling.map(e => <Row key={e.id} e={e} now={now} prefix="Đang xử lý:" action={canAct && (resolving?.id === e.id
-        ? <span style={{ display: 'inline-flex', gap: '.4rem' }}><input className="form-input" style={{ padding: '.35rem .5rem' }} placeholder="Ghi chú xử lý (không bắt buộc)" value={resolving.note} onChange={ev => setResolving({ id: e.id, note: ev.target.value })} /><button className="emergency-btn" disabled={busyId === e.id} onClick={() => void act(e.id, () => emergencyApi.resolve(e.id, resolving.note))}>Xác nhận</button><button className="btn btn-secondary" onClick={() => setResolving(null)}>Hủy</button></span>
+        ? <span style={{ display: 'inline-flex', gap: '.4rem' }}><input className="form-input" style={{ padding: '.35rem .5rem' }} placeholder="Ghi chú xử lý (không bắt buộc)" value={resolving.note} onChange={ev => setResolving({ id: e.id, note: ev.target.value })} /><button className="emergency-btn" disabled={busyIds.has(e.id)} onClick={() => void act(e.id, () => emergencyApi.resolve(e.id, resolving.note))}>Xác nhận</button><button className="btn btn-secondary" onClick={() => setResolving(null)}>Hủy</button></span>
         : <button className="emergency-btn" onClick={() => setResolving({ id: e.id, note: '' })}>Đã xử lý</button>)} />)}
       {waiting.length === 0 && error && <div style={{ fontWeight: 600 }}>{error}</div>}
     </div>}
-  </>;
+  </div>;
 }
 
 function Row({ e, now, action, prefix }: { e: Emergency; now: number; action: React.ReactNode; prefix?: string }) {
