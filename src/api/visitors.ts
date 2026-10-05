@@ -55,6 +55,8 @@ function qs(q: VisitorQuery, page: number, size: number) {
 export const visitorsApi = {
   list: (q: VisitorQuery, page = 0, size = 50) => apiFetch<Trang<Visitor>>(`/residence/visitors?${qs(q, page, size)}`),
   listAll: (q: VisitorQuery) => tatCaTrang((page, size) => visitorsApi.list(q, page, size)),
+  /** RESIDENT: lượt mình mời cộng lượt vãng lai của căn mình. */
+  mine: () => tatCaTrang((page, size) => apiFetch<Trang<Visitor>>(`/residence/visitors/toi?page=${page}&size=${size}`)),
   create: (input: CreateVisitorInput) => apiFetch<Visitor>('/residence/visitors', { method: 'POST', body: input }),
   decide: (id: string, input: DecideInput) => apiFetch<Visitor>(`/residence/visitors/${id}/decision`, { method: 'PATCH', body: input }),
   cancel: (id: string) => apiFetch<void>(`/residence/visitors/${id}/huy`, { method: 'PATCH' }),
