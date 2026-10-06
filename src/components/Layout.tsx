@@ -1,10 +1,12 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
 import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 import { useNavBadges } from './useNavBadges';
+import { openRealtime } from '../realtime/realtime';
+import { AlertToasts } from './realtime/AlertToasts';
 
 /** Số đỏ cạnh mục menu; 0 thì không vẽ gì. */
 function NavBadge({ count }: { count?: number }) {
@@ -56,6 +58,7 @@ export function Layout() {
   type NavChild = { path: string; label: string; icon: typeof Users };
   const securityChildren: NavChild[] = [
     { path: '/security', label: 'Tổng quan', icon: LayoutGrid },
+    { path: '/security/canh-bao', label: 'Cảnh báo', icon: BellRing },
     { path: '/security/khach', label: 'Khách thăm', icon: Users2 },
     { path: '/security/giao-hang', label: 'Giao hàng', icon: Package },
     { path: '/security/tra-cuu', label: 'Tra cứu & xác minh', icon: ScanSearch },
@@ -112,6 +115,9 @@ export function Layout() {
   const isGuard = roles.includes('SECURITY');
   const showEmergency = isGuard || roles.includes('MANAGER');
   const badges = useNavBadges(roles, location.pathname);
+  // Realtime cảnh báo cổng (spec 2026-10-06): một kết nối cho cả app, chỉ 3 vai trò gateway mở /ws/**.
+  const nhanRealtime = isGuard || roles.includes('MANAGER') || roles.includes('ADMIN');
+  useEffect(() => (nhanRealtime ? openRealtime() : undefined), [nhanRealtime]);
   // Nhóm đang thu gọn thì mục cha gánh tổng số của các mục con, để không bị khuất.
   const securityTotal = securityChildren.reduce((sum, child) => sum + (badges[child.path] ?? 0), 0);
 
@@ -181,6 +187,7 @@ export function Layout() {
       {/* Main Content */}
       <main className="main-content">
         {showEmergency && <EmergencyAlertBar canAct={isGuard} />}
+        {nhanRealtime && <AlertToasts />}
         <header className="top-header">
           <div className="flex items-center gap-2">
             <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(true)}>

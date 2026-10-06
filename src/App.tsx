@@ -17,6 +17,7 @@ import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 import { FacilityManagementPage } from './pages/FacilityManagementPage';
 import { SecurityLayout } from './pages/security/SecurityLayout';
 import { TongQuanTab } from './pages/security/TongQuanTab';
+import { CanhBaoTab } from './pages/security/CanhBaoTab';
 import { KhachTab } from './pages/security/KhachTab';
 import { GiaoHangTab } from './pages/security/GiaoHangTab';
 import { TraCuuTab } from './pages/security/TraCuuTab';
@@ -79,6 +80,7 @@ function App() {
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
         <Route path="security" element={<RequireRole><SecurityLayout /></RequireRole>}>
           <Route index element={<TongQuanTab />} />
+          <Route path="canh-bao" element={<CanhBaoTab />} />
           <Route path="khach" element={<KhachTab />} />
           <Route path="giao-hang" element={<GiaoHangTab />} />
           <Route path="tra-cuu" element={<TraCuuTab />} />
