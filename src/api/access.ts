@@ -110,7 +110,7 @@ export const accessApi = {
   events: (query = '') => apiFetch<AccessEvent[]>(`/access/security/access-events${query ? `?query=${encodeURIComponent(query)}` : ''}`),
   residents: (query: string) => apiFetch<SecurityResident[]>(`/access/security/residents?query=${encodeURIComponent(query)}`),
   vehicles: (query: string) => apiFetch<SecurityVehicle[]>(`/access/security/vehicles?query=${encodeURIComponent(query)}`),
-  visitors: (query: string, kind: 'ALL' | 'VISITOR' | 'SHIPPER' = 'ALL') => apiFetch<SecurityVisitor[]>(`/access/security/visitors?kind=${kind}&query=${encodeURIComponent(query)}`),
+  visitors: (query: string, kind: 'ALL' | 'SHIPPER' = 'ALL') => apiFetch<SecurityVisitor[]>(`/access/security/visitors?kind=${kind}&query=${encodeURIComponent(query)}`),
   createDelivery: (input: SecurityDeliveryInput) => apiFetch<SecurityVisitor>('/access/security/deliveries', { method: 'POST', body: input }),
   deliveries: () => apiFetch<SecurityVisitor[]>('/access/security/deliveries'),
   updateDelivery: (id: string, input: SecurityDeliveryActionInput) => apiFetch<SecurityVisitor>(`/access/security/deliveries/${id}`, { method: 'PATCH', body: input }),
