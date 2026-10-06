@@ -11,7 +11,6 @@ export function timeText(value: string) { return new Date(value).toLocaleString(
 export function decisionText(value: AccessEvent['decision']) { return value === 'ALLOWED' ? 'Đã cho phép' : 'Đã từ chối'; }
 export function statusText(value: SecurityIncident['status']) { return { OPEN: 'Mới', INVESTIGATING: 'Đang xử lý', RESOLVED: 'Đã xử lý', DISMISSED: 'Bỏ qua' }[value]; }
 export function subjectTypeText(value: AccessEvent['subjectType']) { return { RESIDENT: 'Cư dân', VEHICLE: 'Phương tiện', VISITOR: 'Khách', SHIPPER: 'Shipper', STAFF: 'Nhân viên' }[value] ?? value; }
-export function localDateValue() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; }
 
 /** Khung chung của một khối trong tab — cùng style các section cũ. */
 export const panelStyle = { padding: '1.25rem' } as const;

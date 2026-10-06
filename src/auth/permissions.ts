@@ -21,6 +21,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/resident': ['RESIDENT'],
   '/resident/apartment': ['RESIDENT'],
   '/resident/visitors': ['RESIDENT'],
+  '/resident/parcels': ['RESIDENT'],
   '/resident/requests': ['RESIDENT'],
   '/resident/notifications': ['RESIDENT'],
   '/resident/facilities': ['RESIDENT'],
@@ -29,6 +30,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/cameras': ['SECURITY'],
   '/security': ['SECURITY'],
   '/operations': ['MANAGER'],
+  // Chỉ xem; bảo vệ làm việc với đơn ở tab /security/giao-hang.
+  '/parcels': ['ADMIN', 'MANAGER'],
   // Lịch sử ca khẩn cấp: bảo vệ và ban quản lý cùng xem (gateway cho GET). Tiếp nhận/đóng ca nằm ở banner.
   '/emergencies': ['ADMIN', 'MANAGER', 'SECURITY'],
   '/facilities': ['ADMIN', 'MANAGER'],
