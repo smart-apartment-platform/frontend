@@ -23,6 +23,7 @@ import { TraCuuTab } from './pages/security/TraCuuTab';
 import { SuCoTab } from './pages/security/SuCoTab';
 import { LichSuTab } from './pages/security/LichSuTab';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
+import { ParcelsPage } from './pages/ParcelsPage';
 import { EmergencyPage } from './pages/EmergencyPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import DashboardPage from './pages/DashboardPage';
@@ -34,7 +35,7 @@ import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ResidentFacilityPage } from './pages/ResidentFacilityPage';
 import {
-  ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentRequestPage,
+  ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentParcelPage, ResidentRequestPage,
   ResidentNotificationPage,
 } from './pages/ResidentPortalPage';
 
@@ -68,6 +69,7 @@ function App() {
         <Route path="resident" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
         <Route path="resident/apartment" element={<RequireRole><ResidentApartmentPage /></RequireRole>} />
         <Route path="resident/visitors" element={<RequireRole><ResidentVisitorPage /></RequireRole>} />
+        <Route path="resident/parcels" element={<RequireRole><ResidentParcelPage /></RequireRole>} />
         <Route path="resident/requests" element={<RequireRole><ResidentRequestPage /></RequireRole>} />
         <Route path="resident/notifications" element={<RequireRole><ResidentNotificationPage /></RequireRole>} />
         <Route path="resident/facilities" element={<RequireRole><ResidentFacilityPage /></RequireRole>} />
@@ -84,6 +86,7 @@ function App() {
           <Route path="lich-su" element={<LichSuTab />} />
         </Route>
         <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
+        <Route path="parcels" element={<RequireRole><ParcelsPage /></RequireRole>} />
         <Route path="emergencies" element={<RequireRole><EmergencyPage /></RequireRole>} />
         <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
