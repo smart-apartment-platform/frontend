@@ -110,6 +110,14 @@ export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> 
 
   let res = await send();
 
+  // Gateway giới hạn 10 req/s mỗi người dùng (burst 20): trang vừa mở bắn nhiều request một
+  // lúc có thể chạm trần. GET thử lại đúng một lần sau 1 giây — lúc đó bucket đã nạp lại.
+  // Không thử lại POST/PATCH/DELETE: gửi lại có thể tạo trùng (vd lập hai đơn hàng).
+  if (res.status === 429 && method === 'GET') {
+    await new Promise(r => setTimeout(r, 1000));
+    res = await send();
+  }
+
   // 401 có thể là token hết hạn (gia hạn được) hoặc đã bị thu hồi khi đăng xuất.
   // Thử đúng một lần. Nếu request sau refresh vẫn 401 (ví dụ identity-service vừa
   // đổi khóa JWT khi restart), phải dọn phiên ngay thay vì giữ user cũ trên màn hình.
