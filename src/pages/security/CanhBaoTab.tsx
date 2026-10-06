@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
-import { ALERT_LABEL, alertsApi, type SecurityAlert } from '../../api/alerts';
+import { ALERT_LABEL, alertSubject, alertsApi, type SecurityAlert } from '../../api/alerts';
 import { REALTIME_ALERT_NEW, REALTIME_ALERT_UPDATE } from '../../realtime/realtime';
 import { useRealtime } from '../../realtime/useRealtime';
 import { NAV_BADGES_REFRESH } from '../../components/useNavBadges';
@@ -58,7 +58,7 @@ export function CanhBaoTab() {
             <b style={{ color: mau }}>{ALERT_LABEL[a.loai]}{a.soLan > 1 ? ` · ${a.soLan} lần` : ''}</b>
             <small style={{ color: 'var(--text-muted)' }}>{a.cong ?? 'Không rõ cổng'} · {timeText(a.lanCuoi)}</small>
           </div>
-          <div style={{ fontSize: '.875rem' }}>{a.tenDoiTuong ?? a.dinhDanh}{a.canHo ? ` · ${a.canHo}` : ''} — {a.moTa}</div>
+          <div style={{ fontSize: '.875rem' }}>{alertSubject(a)}{a.canHo ? ` · ${a.canHo}` : ''} — {a.moTa}</div>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <input className="form-input" style={{ flex: '1 1 200px' }} placeholder="Ghi chú (không bắt buộc)" value={ghiChu[a.id] ?? ''} onChange={e => setGhiChu(g => ({ ...g, [a.id]: e.target.value }))} />
             <button className="btn btn-secondary" disabled={busy === a.id} onClick={() => void chot(a, 'xuLy')}>Đã xử lý</button>

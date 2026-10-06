@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ShieldAlert, X } from 'lucide-react';
-import { ALERT_LABEL, type SecurityAlert } from '../../api/alerts';
+import { ALERT_LABEL, alertSubject, type SecurityAlert } from '../../api/alerts';
 import { REALTIME_ALERT_NEW, REALTIME_ALERT_UPDATE } from '../../realtime/realtime';
 import { useRealtime } from '../../realtime/useRealtime';
 import { NAV_BADGES_REFRESH } from '../useNavBadges';
@@ -27,7 +27,7 @@ export function AlertToasts() {
   });
   useRealtime(REALTIME_ALERT_UPDATE, () => window.dispatchEvent(new Event(NAV_BADGES_REFRESH)));
 
-  if (items.length === 0) return null;
+  // Vùng thông báo luôn gắn để trình đọc màn hình nhận ra khi có toast mới.
   return (
     <div role="status" aria-live="polite" style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 1000, display: 'grid', gap: 8, width: 'min(360px, calc(100vw - 32px))' }}>
       {items.map(a => {
@@ -37,7 +37,7 @@ export function AlertToasts() {
             <ShieldAlert className="w-5 h-5" style={{ color: mau, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <b style={{ color: mau }}>{ALERT_LABEL[a.loai]}</b>
-              <div style={{ fontSize: '.85rem' }}>{a.tenDoiTuong ?? a.dinhDanh}{a.canHo ? ` · ${a.canHo}` : ''}</div>
+              <div style={{ fontSize: '.85rem' }}>{alertSubject(a)}{a.canHo ? ` · ${a.canHo}` : ''}</div>
               <small style={{ color: 'var(--text-muted)' }}>{a.cong ?? 'Không rõ cổng'} · {new Date(a.lanCuoi).toLocaleTimeString('vi-VN')}</small>
             </div>
             <button className="btn-icon" aria-label="Đóng" onClick={() => dong(a.id)}><X className="w-4 h-4" /></button>
