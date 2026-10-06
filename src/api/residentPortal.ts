@@ -8,7 +8,6 @@ export interface ResidentVehicle { id: string; vehicleType: string; brand: strin
 export interface ResidentApartmentView { apartment: ResidentApartment; members: HouseholdMember[]; vehicles: ResidentVehicle[] }
 export type VisitorStatus = 'PENDING' | 'APPROVED' | 'USED' | 'CANCELLED' | 'REJECTED' | 'HELD_AT_CHECKPOINT' | 'DELIVERED';
 export interface ResidentVisitor { id: string; name: string; phone: string; date: string | null; purpose: string; status: VisitorStatus; code: string; orderCode: string | null; createdAt: string }
-export interface VisitorInput { name: string; phone: string; date: string | null; purpose: string }
 export type RequestStatus = 'NEW' | 'PROCESSING' | 'DONE' | 'CANCELLED';
 export interface ResidentRequest { id: string; title: string; category: string; detail: string | null; createdAt: string; status: RequestStatus }
 export interface RequestInput { title: string; category: string; detail: string }
@@ -25,8 +24,6 @@ export const residentPortalApi = {
   updateVehicle: (id: string, input: { vehicleType: string; brand: string; color: string; licensePlate: string | null; licensePlateColor: LicensePlateColor | null }) => apiFetch<ResidentVehicle>(`/residence/resident/vehicles/${id}`, { method: 'PATCH', body: input }),
   deleteVehicle: (id: string) => apiFetch<void>(`/residence/resident/vehicles/${id}`, { method: 'DELETE' }),
   visitors: () => apiFetch<ResidentVisitor[]>('/residence/resident/visitors'),
-  createVisitor: (input: VisitorInput) => apiFetch<ResidentVisitor>('/residence/resident/visitors', { method: 'POST', body: input }),
-  cancelVisitor: (id: string) => apiFetch<void>(`/residence/resident/visitors/${id}`, { method: 'DELETE' }),
   decideVisitor: (id: string, status: 'APPROVED' | 'REJECTED') => apiFetch<ResidentVisitor>(`/residence/resident/visitors/${id}/decision`, { method: 'PATCH', body: { status } }),
   requests: () => apiFetch<ResidentRequest[]>('/residence/resident/requests'),
   createRequest: (input: RequestInput) => apiFetch<ResidentRequest>('/residence/resident/requests', { method: 'POST', body: input }),
