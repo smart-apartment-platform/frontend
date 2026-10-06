@@ -8,6 +8,8 @@ import { accessApi } from '../api/access';
 import { startTicker } from './emergency/pollTicker';
 
 const POLL_MS = 15000;
+/** Trang vừa xử lý xong việc (vd. đọc hết thông báo) bắn sự kiện này để menu đếm lại ngay. */
+export const NAV_BADGES_REFRESH = 'srp:nav-badges-refresh';
 
 type Counter = () => Promise<number>;
 
@@ -87,8 +89,10 @@ export function useNavBadges(roles: string[], pathname: string): Record<string, 
     void load();
     const stop = startTicker(POLL_MS, () => void load());
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    const onRefresh = () => void load();
     document.addEventListener('visibilitychange', onVisible);
-    return () => { alive = false; stop(); document.removeEventListener('visibilitychange', onVisible); };
+    window.addEventListener(NAV_BADGES_REFRESH, onRefresh);
+    return () => { alive = false; stop(); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(NAV_BADGES_REFRESH, onRefresh); };
   }, [rolesKey, pathname]);
 
   return badges;
