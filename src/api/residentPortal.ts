@@ -33,6 +33,7 @@ export const residentPortalApi = {
   cancelRequest: (id: string) => apiFetch<void>(`/residence/resident/requests/${id}`, { method: 'DELETE' }),
   notifications: () => apiFetch<ResidentNotification[]>('/residence/resident/notifications'),
   markNotificationRead: (id: string) => apiFetch<void>(`/residence/resident/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () => apiFetch<void>('/residence/resident/notifications/read-all', { method: 'POST' }),
   facilities: () => apiFetch<ResidentFacility[]>('/residence/resident/facilities'),
   adminFacilities: () => apiFetch<ResidentFacility[]>('/residence/resident/admin/facilities'),
   createFacility: (input: FacilityInput) => apiFetch<ResidentFacility>('/residence/resident/admin/facilities', { method: 'POST', body: input }),
