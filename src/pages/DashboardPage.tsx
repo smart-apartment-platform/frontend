@@ -95,8 +95,6 @@ export default function DashboardPage() {
     );
   }
 
-  const soGia = [d.yeuCauDangXuLy, d.khachTrongChungCu, d.luotVaoHomNay].filter(c => !c.that).length;
-
   const o = (nhan: string, c: ChiSo, mau: Mau, icon: React.ReactNode, dinhDang?: (v: number) => string, phu?: string) =>
     <O nhan={nhan} giaTri={(dinhDang ?? ((v: number) => v.toLocaleString('vi-VN')))(c.giaTri)} phu={phu} mau={mau} icon={icon} that={c.that} />;
 
@@ -121,35 +119,22 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Ưu tiên thông tin: số liệu THẬT lên trước và to, số liệu giả xuống cuối và
-          lùi lại. Trước đây cảnh báo dữ liệu giả chiếm nguyên dải to nhất trang trong
-          khi nó chỉ nói về ba ô ở tận dưới cùng. */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '1rem' }}>
         <BieuDoLapDay lapDay={d.lapDay} theoToa={d.theoToa} />
         <BieuDoNo ds={d.topNo} />
         <BieuDoThuPhi daThu={d.daThu.giaTri} chuaThu={d.chuaThu.giaTri} />
       </div>
 
-      {soGia > 0 && (
-        <section aria-labelledby="tieu-de-gia" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.625rem', flexWrap: 'wrap' }}>
-            <h2 id="tieu-de-gia" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--warning-color)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-              <FlaskConical className="w-4 h-4" /> Chưa có backend
-            </h2>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              access-service chưa có endpoint nào và tính năng tiếp nhận yêu cầu chưa tồn tại — đừng dùng những con số dưới đây để báo cáo.
-            </span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: '1rem' }}>
-            {o('Yêu cầu đang xử lý', d.yeuCauDangXuLy, 'primary', <ClipboardList className="w-6 h-6" />)}
-            {o('Khách đang trong chung cư', d.khachTrongChungCu, 'primary', <UserCheck className="w-6 h-6" />)}
-            <O nhan="Thống kê ra/vào hôm nay"
-               giaTri={`${(d.luotVaoHomNay.giaTri + d.luotRaHomNay.giaTri).toLocaleString('vi-VN')} lượt`}
-               phu={`${d.luotVaoHomNay.giaTri} vào · ${d.luotRaHomNay.giaTri} ra · còn trong tòa ${d.luotVaoHomNay.giaTri - d.luotRaHomNay.giaTri}`}
-               mau="primary" icon={<ArrowLeftRight className="w-6 h-6" />} that={d.luotVaoHomNay.that} />
-          </div>
-        </section>
-      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: '1rem' }}>
+        {o('Yêu cầu đang xử lý', d.yeuCauDangXuLy, 'primary', <ClipboardList className="w-6 h-6" />)}
+        {o('Khách đang trong chung cư', d.khachTrongChungCu, 'primary', <UserCheck className="w-6 h-6" />)}
+        {/* "Vào − ra hôm nay" KHÔNG phải số người đang trong tòa: người vào từ hôm qua, ra
+            hôm nay cũng bị trừ. Chỉ hiện hai con số đếm được. */}
+        <O nhan="Thống kê ra/vào hôm nay"
+           giaTri={`${(d.luotVaoHomNay.giaTri + d.luotRaHomNay.giaTri).toLocaleString('vi-VN')} lượt`}
+           phu={`${d.luotVaoHomNay.giaTri} vào · ${d.luotRaHomNay.giaTri} ra`}
+           mau="primary" icon={<ArrowLeftRight className="w-6 h-6" />} that={d.luotVaoHomNay.that} />
+      </div>
     </div>
   );
 }

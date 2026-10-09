@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Home, Wallet, Bell, ClipboardList, AlertTriangle, Loader2, FlaskConical,
-  ArrowRight, Calendar, Ruler, BedDouble, Bath, Wrench, Receipt, Info, CheckCircle2,
+  Home, Wallet, Bell, ClipboardList, AlertTriangle, Loader2,
+  ArrowRight, Calendar, Ruler, BedDouble, Bath, Wrench, Receipt, CheckCircle2,
 } from 'lucide-react';
-import { napSoLieuCuDan, type SoLieuCuDan, type CanHoCuaToi, type PhiCanThanhToan } from '../api/bangDieuKhienCuDan';
+import {
+  napSoLieuCuDan, type SoLieuCuDan, type CanHoCuaToi, type PhiCanThanhToan,
+  type LoaiThongBao, type ThongBao, type TrangThaiYeuCau, type YeuCau,
+} from '../api/bangDieuKhienCuDan';
 import { ApiError } from '../api/client';
-import type { LoaiThongBao, ThongBaoGia, TrangThaiYeuCau, YeuCauGia } from '../mocks/api';
 
 /**
  * Bảng điều khiển của CƯ DÂN — tách hẳn khỏi `DashboardPage` (bảng quản trị cả tòa nhà).
@@ -20,21 +22,6 @@ const tien = (vnd: number) => `${vnd.toLocaleString('vi-VN')} đ`;
 
 const ngay = (iso: string) =>
   new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-
-/** Nhãn dữ liệu giả. Dùng CHỮ chứ không chỉ đổi màu — người không phân biệt được màu vẫn
- *  phải biết con số nào chưa có thật. */
-function NhanGia() {
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: '0.2rem',
-      fontWeight: 600, fontSize: '0.65rem',
-      color: 'var(--warning-color)', background: 'var(--warning-light)',
-      border: '1px solid var(--warning-color)', borderRadius: 999, padding: '0.05rem 0.4rem',
-    }}>
-      <FlaskConical className="w-3 h-3" /> dữ liệu giả
-    </span>
-  );
-}
 
 function The({ tieuDe, icon, phu, children }: {
   tieuDe: string; icon: React.ReactNode; phu?: React.ReactNode; children: React.ReactNode;
@@ -199,23 +186,24 @@ function ThePhi({ p }: { p: PhiCanThanhToan }) {
 }
 
 const MAU_THONG_BAO: Record<LoaiThongBao, { nhan: string; mau: string; nen: string }> = {
-  BAO_TRI: { nhan: 'Bảo trì', mau: 'var(--warning-color)', nen: 'var(--warning-light)' },
-  PHI: { nhan: 'Phí', mau: 'var(--primary-color)', nen: 'var(--primary-light)' },
+  YEU_CAU: { nhan: 'Yêu cầu', mau: 'var(--primary-color)', nen: 'var(--primary-light)' },
+  TIEN_ICH: { nhan: 'Tiện ích', mau: 'var(--success-color)', nen: 'var(--success-light)' },
+  PHUONG_TIEN: { nhan: 'Phương tiện', mau: 'var(--warning-color)', nen: 'var(--warning-light)' },
   CHUNG: { nhan: 'Chung', mau: 'var(--text-secondary)', nen: 'var(--surface-color)' },
 };
 
-function TheThongBao({ ds }: { ds: ThongBaoGia[] }) {
+function TheThongBao({ ds }: { ds: ThongBao[] }) {
   const chuaDoc = ds.filter(t => !t.daDoc).length;
 
   return (
     <The
       tieuDe="Thông báo mới"
       icon={<Bell className="w-4 h-4" />}
-      phu={<><NhanGia />{chuaDoc > 0 && (
+      phu={chuaDoc > 0 && (
         <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           {chuaDoc} chưa đọc
         </span>
-      )}</>}
+      )}
     >
       {ds.length === 0 ? (
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>Không có thông báo nào.</p>
@@ -255,16 +243,16 @@ function TheThongBao({ ds }: { ds: ThongBaoGia[] }) {
 }
 
 const MAU_YEU_CAU: Record<TrangThaiYeuCau, { nhan: string; mau: string; nen: string }> = {
-  CHO_DUYET: { nhan: 'Chờ duyệt', mau: 'var(--warning-color)', nen: 'var(--warning-light)' },
-  DANG_XU_LY: { nhan: 'Đang xử lý', mau: 'var(--primary-color)', nen: 'var(--primary-light)' },
+  NEW: { nhan: 'Mới gửi', mau: 'var(--warning-color)', nen: 'var(--warning-light)' },
+  PROCESSING: { nhan: 'Đang xử lý', mau: 'var(--primary-color)', nen: 'var(--primary-light)' },
 };
 
-function TheYeuCau({ ds }: { ds: YeuCauGia[] }) {
+function TheYeuCau({ ds }: { ds: YeuCau[] }) {
   return (
-    <The tieuDe="Yêu cầu đang xử lý" icon={<ClipboardList className="w-4 h-4" />} phu={<NhanGia />}>
+    <The tieuDe="Yêu cầu đang xử lý" icon={<ClipboardList className="w-4 h-4" />}>
       {ds.length === 0 ? (
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
-          Bạn chưa gửi yêu cầu nào.
+          Không có yêu cầu nào đang chờ xử lý.
         </p>
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
@@ -330,8 +318,6 @@ export default function ResidentDashboardPage() {
     );
   }
 
-  const soGia = [d.thongBao.that, d.yeuCau.that].filter(t => !t).length;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div>
@@ -341,7 +327,6 @@ export default function ResidentDashboardPage() {
         </p>
       </div>
 
-      {/* Hai khối dữ liệu THẬT lên trước và to — đó là thứ cư dân vào đây để xem. */}
       <div style={{
         display: 'grid', gap: '1rem',
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
@@ -350,31 +335,13 @@ export default function ResidentDashboardPage() {
         <ThePhi p={d.phi.duLieu} />
       </div>
 
-      {soGia > 0 && (
-        <section aria-labelledby="tieu-de-gia" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.625rem', flexWrap: 'wrap' }}>
-            <h2 id="tieu-de-gia" style={{
-              display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem',
-              fontWeight: 700, color: 'var(--warning-color)', textTransform: 'uppercase',
-              letterSpacing: '0.05em', margin: 0,
-            }}>
-              <Info className="w-4 h-4" /> Chưa có backend
-            </h2>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              Hệ thống chưa có dịch vụ thông báo và chưa có tính năng tiếp nhận yêu cầu — hai thẻ
-              dưới đây chỉ để hình dung giao diện, đừng dựa vào chúng.
-            </span>
-          </div>
-
-          <div style={{
-            display: 'grid', gap: '1rem',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
-          }}>
-            <TheThongBao ds={d.thongBao.duLieu} />
-            <TheYeuCau ds={d.yeuCau.duLieu} />
-          </div>
-        </section>
-      )}
+      <div style={{
+        display: 'grid', gap: '1rem',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
+      }}>
+        <TheThongBao ds={d.thongBao.duLieu} />
+        <TheYeuCau ds={d.yeuCau.duLieu} />
+      </div>
     </div>
   );
 }

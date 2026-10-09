@@ -8,6 +8,13 @@ export interface SecurityDashboard {
   activePeople: number;
 }
 
+/** Số liệu "hôm nay" cho bảng điều khiển của ban quản lý — chỉ đếm lượt được cho phép. */
+export interface TodayOverview {
+  entriesToday: number;
+  exitsToday: number;
+  visitorsInside: number;
+}
+
 export interface AccessEvent {
   id: string;
   subjectType: string;
@@ -82,6 +89,8 @@ export interface InsideVisitor { code: string; fullName: string; apartmentCode: 
 
 export const accessApi = {
   dashboard: () => apiFetch<SecurityDashboard>('/access/security/dashboard'),
+  // Gateway mở riêng đường này cho ADMIN/MANAGER; phần còn lại của /access chỉ dành cho bảo vệ.
+  today: () => apiFetch<TodayOverview>('/access/security/today'),
   events: (query = '') => apiFetch<AccessEvent[]>(`/access/security/access-events${query ? `?query=${encodeURIComponent(query)}` : ''}`),
   residents: (query: string) => apiFetch<SecurityResident[]>(`/access/security/residents?query=${encodeURIComponent(query)}`),
   vehicles: (query: string) => apiFetch<SecurityVehicle[]>(`/access/security/vehicles?query=${encodeURIComponent(query)}`),
