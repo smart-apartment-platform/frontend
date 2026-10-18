@@ -157,10 +157,10 @@ export default function ResidentBillingPage() {
           </p>
         </div>
         <div className="glass-panel" style={{ padding: '0.75rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Wallet className="w-5 h-5" style={{ color: duLieu.tongConNo > 0 ? 'var(--warning-color)' : 'var(--success-color)' }} />
+          <Wallet className="w-5 h-5" style={{ color: duLieu.totalDue > 0 ? 'var(--warning-color)' : 'var(--success-color)' }} />
           <div>
             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Còn nợ</div>
-            <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{tien(duLieu.tongConNo)}</div>
+            <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{tien(duLieu.totalDue)}</div>
           </div>
         </div>
       </div>
@@ -178,12 +178,12 @@ export default function ResidentBillingPage() {
 
       {tab === 'phi' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {duLieu.trang.items.length === 0 && (
+          {duLieu.page.items.length === 0 && (
             <div className="glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
               Chưa có khoản phí nào.
             </div>
           )}
-          {duLieu.trang.items.map(hd => {
+          {duLieu.page.items.map(hd => {
             const cfg = STATUS_CFG[hd.status] ?? STATUS_CFG.UNPAID;
             const StatusIcon = cfg.icon;
             const coTheTra = hd.status === 'UNPAID' || hd.status === 'OVERDUE';

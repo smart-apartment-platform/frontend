@@ -29,10 +29,11 @@ export interface HoaDon {
   items: DongKhoanPhi[];
 }
 
+// Khop MyInvoicesResponse(apartmentCode, totalDue, page) cua billing-service.
 export interface HoaDonCuaToi {
   apartmentCode: string;
-  tongConNo: number;
-  trang: Trang<HoaDon>;
+  totalDue: number;
+  page: Trang<HoaDon>;
 }
 
 export interface GiaoDich {
