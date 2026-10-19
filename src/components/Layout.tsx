@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -63,6 +63,7 @@ export function Layout() {
     { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
     { path: '/billing', icon: Receipt, label: 'Quản lý thu phí' },
     { path: '/security', icon: ShieldAlert, label: 'Kiểm soát ra vào' },
+    { path: '/security/face', icon: ScanFace, label: 'Nhận diện khuôn mặt' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
     { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
   ].filter(item => canSee(item.path, user?.roles ?? []));

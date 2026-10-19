@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Car, CheckCircle2, ClipboardCheck, Download, RefreshCw, Search, ShieldAlert, UserCheck, UserRound } from 'lucide-react';
-import { accessApi, type AccessEvent, type CreateIncidentInput, type SecurityDeliveryActionInput, type SecurityDeliveryInput, type SecurityIncident, type SecurityResident, type SecurityVehicle, type SecurityVisitor, type VerifyAccessInput } from '../api/access';
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Car, CheckCircle2, ClipboardCheck, Download, Package, RefreshCw, Search, ShieldAlert, UserCheck, UserRound } from 'lucide-react';
+import { accessApi, type AccessEvent, type CreateIncidentInput, type SecurityDeliveryInput, type SecurityIncident, type SecurityResident, type SecurityVehicle, type VerifyAccessInput } from '../api/access';
+import { parcelsApi, type Parcel } from '../api/parcels';
+import { visitorsApi, type Visitor } from '../api/visitors';
 import { ApiError } from '../api/client';
 
 const initialVerify: VerifyAccessInput = { subjectType: 'RESIDENT', subjectName: '', identifier: '', apartmentCode: '', accessMethod: 'MANUAL', direction: 'IN', decision: 'ALLOWED', note: '' };
@@ -27,7 +29,6 @@ function timeText(value: string) { return new Date(value).toLocaleString('vi-VN'
 function decisionText(value: AccessEvent['decision']) { return value === 'ALLOWED' ? 'Đã cho phép' : 'Đã từ chối'; }
 function statusText(value: SecurityIncident['status']) { return { OPEN: 'Mới', INVESTIGATING: 'Đang xử lý', RESOLVED: 'Đã xử lý', DISMISSED: 'Bỏ qua' }[value]; }
 function subjectTypeText(value: AccessEvent['subjectType']) { return { RESIDENT: 'Cư dân', VEHICLE: 'Phương tiện', VISITOR: 'Khách', SHIPPER: 'Shipper', STAFF: 'Nhân viên' }[value] ?? value; }
-function localDateValue() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; }
 
 type LookupType = 'RESIDENT' | 'VEHICLE' | 'VISITOR' | 'SHIPPER';
 type LookupItem = {
@@ -50,7 +51,7 @@ export function SecurityOperationsPage() {
   const [dashboard, setDashboard] = useState({ totalEvents: 0, allowedEvents: 0, deniedEvents: 0, openIncidents: 0, activePeople: 0 });
   const [events, setEvents] = useState<AccessEvent[]>([]);
   const [incidents, setIncidents] = useState<SecurityIncident[]>([]);
-  const [deliveries, setDeliveries] = useState<SecurityVisitor[]>([]);
+  const [deliveries, setDeliveries] = useState<Parcel[]>([]);
   const [deliveryForm, setDeliveryForm] = useState<SecurityDeliveryInput>({ apartmentCode: '', shipperName: '', shipperPhone: '', orderCode: null });
   const [deliveryCompany, setDeliveryCompany] = useState('');
   const [customDeliveryCompany, setCustomDeliveryCompany] = useState('');
@@ -66,7 +67,6 @@ export function SecurityOperationsPage() {
   const [incidentSaving, setIncidentSaving] = useState(false);
   const [deliverySaving, setDeliverySaving] = useState(false);
   const [deliveryActionId, setDeliveryActionId] = useState('');
-  const [handoverCards, setHandoverCards] = useState<Record<string, string>>({});
   const [lookupType, setLookupType] = useState<LookupType>('RESIDENT');
   const [lookupQuery, setLookupQuery] = useState('');
   const [lookupResults, setLookupResults] = useState<LookupItem[]>([]);
@@ -84,8 +84,8 @@ export function SecurityOperationsPage() {
   const load = useCallback(async (search = '') => {
     setLoading(true); setError('');
     try {
-      const [nextDashboard, nextEvents, nextIncidents, nextDeliveries] = await Promise.all([accessApi.dashboard(), accessApi.events(search), accessApi.incidents(), accessApi.deliveries()]);
-      setDashboard(nextDashboard); setEvents(nextEvents); setIncidents(nextIncidents); setDeliveries(nextDeliveries);
+      const [nextDashboard, nextEvents, nextIncidents, nextDeliveries] = await Promise.all([accessApi.dashboard(), accessApi.events(search), accessApi.incidents(), parcelsApi.list({ status: ['WAITING', 'REQUESTED'] }, 0, 100)]);
+      setDashboard(nextDashboard); setEvents(nextEvents); setIncidents(nextIncidents); setDeliveries(nextDeliveries.items);
     } catch (err) { setError(errorText(err)); }
     finally { setLoading(false); }
   }, []);
@@ -124,19 +124,19 @@ export function SecurityOperationsPage() {
           secondary: `${vehicle.brand || vehicle.vehicleType} · ${vehicle.color || 'Chưa có màu'} · Biển ${vehicle.licensePlateColor === 'YELLOW' ? 'vàng' : vehicle.licensePlateColor === 'BLUE' ? 'xanh' : vehicle.licensePlateColor === 'RED' ? 'đỏ' : 'trắng'}`,
           valid: vehicle.status === 'APPROVED', validityLabel: vehicle.status === 'APPROVED' ? 'Hợp lệ' : 'Chưa được duyệt',
         })));
+      } else if (lookupType === 'SHIPPER') {
+        setLookupResults([]);
+        setLookupError('Shipper được xử lý trong mục Giao hàng; không tra cứu qua nhật ký ra/vào cũ.');
       } else {
-        const visitors = await accessApi.visitors(query, lookupType);
-        setLookupResults(visitors.map((visitor: SecurityVisitor) => {
-          const flexibleDelivery = lookupType === 'SHIPPER' && visitor.visitDate === null;
-          const dateMatches = flexibleDelivery || visitor.visitDate === localDateValue();
-          return {
-          type: lookupType, id: visitor.id, name: visitor.visitorName, identifier: visitor.accessCode,
+        const normalized = query.toLowerCase();
+        const visitors = (await visitorsApi.listAll({})).filter((visitor: Visitor) => [visitor.fullName, visitor.phone, visitor.code, visitor.apartmentCode].some(value => value?.toLowerCase().includes(normalized)));
+        setLookupResults(visitors.map((visitor: Visitor) => ({
+          type: 'VISITOR', id: visitor.id, name: visitor.fullName, identifier: visitor.code,
           apartmentCode: visitor.apartmentCode, status: visitor.status,
-          secondary: `${visitor.purpose} · ${visitor.visitDate ? `Đến ${new Date(`${visitor.visitDate}T00:00:00`).toLocaleDateString('vi-VN')}` : 'Ngày giao linh hoạt'} · ${visitor.phone}`,
-          valid: visitor.status === 'APPROVED' && dateMatches,
-          validityLabel: visitor.status !== 'APPROVED' ? 'Chưa được duyệt' : flexibleDelivery ? 'Hợp lệ khi giao đến' : visitor.visitDate === localDateValue() ? 'Hợp lệ hôm nay' : 'Không đúng ngày',
-        };
-        }));
+          secondary: `${visitor.note || 'Khách thăm'} · Đến ${new Date(visitor.validFrom).toLocaleDateString('vi-VN')} · ${visitor.phone || 'Không có số điện thoại'}`,
+          valid: visitor.status === 'HIEU_LUC' && !visitor.expired,
+          validityLabel: visitor.status !== 'HIEU_LUC' ? 'Chưa được duyệt' : visitor.expired ? 'Đã hết hạn' : 'Hợp lệ',
+        })));
       }
     } catch (err) {
       setLookupResults([]);
@@ -204,7 +204,12 @@ export function SecurityOperationsPage() {
   async function createDelivery(e: FormEvent) {
     e.preventDefault(); setDeliverySaving(true); setError(''); setMessage('');
     try {
-      const created = await accessApi.createDelivery({ ...deliveryForm, apartmentCode: deliveryForm.apartmentCode.trim(), shipperName: deliveryForm.shipperName.trim(), shipperPhone: deliveryForm.shipperPhone.trim(), orderCode: deliveryForm.orderCode?.trim() || null });
+      const apartmentCode = deliveryForm.apartmentCode.trim();
+      const recipients = await parcelsApi.recipients(apartmentCode);
+      const recipient = recipients.find(item => item.apartmentCode.toLowerCase() === apartmentCode.toLowerCase()) ?? recipients[0];
+      if (!recipient) throw new Error(`Không tìm thấy cư dân đang hoạt động ở căn ${apartmentCode}.`);
+      const note = [deliveryForm.shipperName.trim(), deliveryForm.shipperPhone.trim(), deliveryForm.orderCode?.trim()].filter(Boolean).join(' · ') || null;
+      const created = await parcelsApi.create({ residentId: recipient.residentId, quantity: 1, note });
       setDeliveries(current => [created, ...current]);
       setDeliveryForm({ apartmentCode: '', shipperName: '', shipperPhone: '', orderCode: null });
       setDeliveryCompany('');
@@ -214,32 +219,16 @@ export function SecurityOperationsPage() {
     finally { setDeliverySaving(false); }
   }
 
-  async function recordDelivery(delivery: SecurityVisitor) {
+  async function recordDelivery(delivery: Parcel) {
     setDeliveryActionId(delivery.id); setError(''); setMessage('');
     try {
-      const event = await accessApi.verify({ subjectType: 'SHIPPER', subjectName: delivery.visitorName, identifier: delivery.accessCode, apartmentCode: delivery.apartmentCode, accessMethod: 'MANUAL', direction: 'IN', decision: 'ALLOWED', note: delivery.orderCode ? `Đơn ${delivery.orderCode}` : 'Giao hàng tại chốt' });
-      if (event.decision === 'ALLOWED') setMessage(`Đã ghi nhận shipper ${delivery.visitorName} vào căn ${delivery.apartmentCode}.`);
-      else setError(event.note || 'Cư dân chưa cho phép shipper vào.');
+      await parcelsApi.handOver(delivery.id);
+      setMessage(`Đã xác nhận giao hàng cho ${delivery.residentName} tại căn ${delivery.apartmentCode}.`);
       await load(query);
     } catch (err) { setError(errorText(err)); }
     finally { setDeliveryActionId(''); }
   }
 
-  async function updateDelivery(delivery: SecurityVisitor, action: SecurityDeliveryActionInput['action']) {
-    const recipientIdCard = handoverCards[delivery.id]?.trim() || '';
-    if (action === 'HANDOVER' && recipientIdCard.length < 6) {
-      setError('Nhập CCCD cư dân để xác nhận bàn giao hàng.');
-      return;
-    }
-    setDeliveryActionId(`${delivery.id}:${action}`); setError(''); setMessage('');
-    try {
-      await accessApi.updateDelivery(delivery.id, { action, recipientIdCard: action === 'HANDOVER' ? recipientIdCard : null });
-      setHandoverCards(current => ({ ...current, [delivery.id]: '' }));
-      setMessage(action === 'HOLD' ? 'Đã nhận hàng tại chốt. Shipper có thể rời đi; cư dân sẽ nhận hàng sau.' : 'Đã xác nhận bàn giao hàng cho cư dân.');
-      await load(query);
-    } catch (err) { setError(errorText(err)); }
-    finally { setDeliveryActionId(''); }
-  }
 
   async function changeIncidentStatus(incident: SecurityIncident, status: SecurityIncident['status']) {
     if (incident.status === status) return;
@@ -263,8 +252,8 @@ export function SecurityOperationsPage() {
     <div className="stat-grid security-stat-grid"><Stat label="Lượt kiểm tra gần đây" value={dashboard.totalEvents} /><Stat label="Lượt được phép" value={dashboard.allowedEvents} tone="var(--success-color)" /><Stat label="Lượt bị từ chối" value={dashboard.deniedEvents} tone="var(--danger-color)" /><Stat label="Chênh lệch vào - ra" value={dashboard.activePeople} tone="var(--warning-color)" /><Stat label="Sự cố cần xử lý" value={dashboard.openIncidents} tone="var(--danger-color)" /></div>
 
     <section className="glass-panel" style={{ padding: '1.25rem' }}>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.35rem' }}><ClipboardCheck className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Giao hàng tại chốt</h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '1rem' }}>Shipper có thể đến bất kỳ lúc nào. Bảo vệ lập phiếu tại đây; cư dân xác nhận để shipper vào. Nếu cư dân không thấy thông báo hoặc không nghe máy, bấm “Tạm nhận tại chốt” để shipper giao hàng và rời đi.</p>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.35rem' }}><Package className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Giao hàng tại chốt</h2>
+      <p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '1rem' }}>Bảo vệ ghi nhận kiện hàng cho cư dân. Cư dân sẽ nhận thông báo và bấm xác nhận lấy hàng; khi cư dân đã yêu cầu nhận, bảo vệ bấm “Đã giao cư dân”.</p>
       <form onSubmit={createDelivery} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr)) auto', gap: '.65rem', alignItems: 'end' }}>
         <label className="form-group" style={{ marginBottom: 0 }}>Căn hộ<input className="form-input" required value={deliveryForm.apartmentCode} onChange={event => setDeliveryForm({ ...deliveryForm, apartmentCode: event.target.value })} placeholder="A-101" /></label>
         <label className="form-group" style={{ marginBottom: 0 }}>Đơn vị giao hàng<select className="form-input" required value={deliveryCompany} onChange={event => { const company = event.target.value; setDeliveryCompany(company); setDeliveryForm(current => ({ ...current, shipperName: company === 'OTHER' ? '' : company })); }}><option value="">Chọn đơn vị</option>{courierCompanies.map(company => <option key={company} value={company}>{company}</option>)}<option value="OTHER">Khác</option></select></label>
@@ -273,7 +262,7 @@ export function SecurityOperationsPage() {
         <label className="form-group" style={{ marginBottom: 0 }}>Mã đơn (nếu có)<input className="form-input" value={deliveryForm.orderCode ?? ''} onChange={event => setDeliveryForm({ ...deliveryForm, orderCode: event.target.value })} placeholder="Không bắt buộc" /></label>
         <button className="btn btn-primary" type="submit" disabled={deliverySaving}>{deliverySaving ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Lập phiếu</button>
       </form>
-      <div style={{ marginTop: '1rem' }}>{deliveries.length ? deliveries.map(delivery => <div key={delivery.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '.8rem 0', borderTop: '1px solid var(--surface-border)', flexWrap: 'wrap' }}><div><b>{delivery.visitorName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {delivery.apartmentCode} · {delivery.phone}{delivery.orderCode ? ` · Đơn ${delivery.orderCode}` : ''}</small></div><div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>{delivery.status === 'APPROVED' ? <button className="btn btn-primary" disabled={deliveryActionId === delivery.id} onClick={() => void recordDelivery(delivery)}><UserCheck className="w-4 h-4" /> {deliveryActionId === delivery.id ? 'Đang ghi nhận…' : 'Ghi nhận shipper vào'}</button> : delivery.status === 'PENDING' ? <><span className="badge badge-warning">Chờ cư dân xác nhận</span><button className="btn btn-secondary" disabled={deliveryActionId === `${delivery.id}:HOLD`} onClick={() => void updateDelivery(delivery, 'HOLD')}>{deliveryActionId === `${delivery.id}:HOLD` ? 'Đang nhận…' : 'Tạm nhận tại chốt'}</button></> : <><span className="badge badge-warning">Đang giữ tại chốt</span><input className="form-input" style={{ width: 155 }} value={handoverCards[delivery.id] ?? ''} onChange={event => setHandoverCards(current => ({ ...current, [delivery.id]: event.target.value }))} placeholder="CCCD người nhận" /><button className="btn btn-primary" disabled={deliveryActionId === `${delivery.id}:HANDOVER`} onClick={() => void updateDelivery(delivery, 'HANDOVER')}>{deliveryActionId === `${delivery.id}:HANDOVER` ? 'Đang giao…' : 'Đã giao cư dân'}</button></>}</div></div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.84rem' }}>Chưa có shipper nào đang chờ xử lý.</p>}</div>
+      <div style={{ marginTop: '1rem' }}>{deliveries.length ? deliveries.map(delivery => <div key={delivery.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '.8rem 0', borderTop: '1px solid var(--surface-border)', flexWrap: 'wrap' }}><div><b>{delivery.quantity} kiện hàng · {delivery.residentName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {delivery.apartmentCode} · Nhận lúc {timeText(delivery.receivedAt)}{delivery.note ? ` · ${delivery.note}` : ''}</small></div><div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>{delivery.status === 'REQUESTED' ? <button className="btn btn-primary" disabled={deliveryActionId === delivery.id} onClick={() => void recordDelivery(delivery)}><CheckCircle2 className="w-4 h-4" /> {deliveryActionId === delivery.id ? 'Đang giao…' : 'Đã giao cư dân'}</button> : <span className="badge badge-warning">Đang giữ tại chốt</span>}</div></div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.84rem' }}>Chưa có đơn hàng đang chờ xử lý.</p>}</div>
     </section>
 
     <section className="glass-panel" style={{ padding: '1.25rem' }}>

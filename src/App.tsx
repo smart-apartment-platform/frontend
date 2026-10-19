@@ -15,6 +15,7 @@ import { CameraManagementPage } from './pages/CameraManagementPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 import { FacilityManagementPage } from './pages/FacilityManagementPage';
 import { SecurityOperationsPage } from './pages/SecurityOperationsPage';
+import { QuetMatPage } from './pages/QuetMatPage';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
@@ -62,6 +63,7 @@ function App() {
         <Route path="billing/return" element={<BillingReturnPage />} />
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
         <Route path="security" element={<RequireRole><SecurityOperationsPage /></RequireRole>} />
+        <Route path="security/face" element={<RequireRole><QuetMatPage /></RequireRole>} />
         <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
         <Route path="facilities" element={<RequireRole><FacilityManagementPage /></RequireRole>} />
