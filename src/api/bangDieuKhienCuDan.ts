@@ -1,7 +1,7 @@
 import { residentsApi } from './residents';
 import { apartmentsApi, type Apartment } from './apartments';
 import { phiCuaToiApi } from './phiCuaToi';
-import { thongBaoGia, yeuCauGia, type ThongBaoGia, type YeuCauGia } from '../mocks/api';
+import { residentPortalApi, type ResidentNotification, type ResidentRequest } from './residentPortal';
 
 /**
  * Số liệu cho bảng điều khiển của CƯ DÂN.
@@ -10,8 +10,7 @@ import { thongBaoGia, yeuCauGia, type ThongBaoGia, type YeuCauGia } from '../moc
  * "đây là dữ liệu giả" là thuộc tính của DỮ LIỆU chứ không phải thứ màn hình phải tự nhớ.
  * Nhờ vậy không thể lỡ hiển thị một con số bịa mà quên đánh dấu.
  *
- * Hai khối đầu lấy thật; hai khối sau chưa có backend nào (chưa có dịch vụ thông báo, và
- * tính năng tiếp nhận yêu cầu chưa tồn tại — access-service vẫn rỗng).
+ * Cả bốn khối đều lấy thật từ backend.
  */
 export interface Khoi<T> {
   duLieu: T;
@@ -51,33 +50,80 @@ export interface PhiCanThanhToan {
   kyDaTraGanNhat: string | null;
 }
 
+/** Nhóm thông báo để tô màu. `type` ở backend là chuỗi tự do — loại lạ rơi về CHUNG. */
+export type LoaiThongBao = 'YEU_CAU' | 'TIEN_ICH' | 'PHUONG_TIEN' | 'CHUNG';
+
+export interface ThongBao {
+  id: string;
+  tieuDe: string;
+  noiDung: string;
+  loai: LoaiThongBao;
+  ngay: string;      // ISO
+  daDoc: boolean;
+}
+
+/** Chỉ hai trạng thái còn mở; DONE/CANCELLED không thuộc thẻ "đang xử lý". */
+export type TrangThaiYeuCau = 'NEW' | 'PROCESSING';
+
+export interface YeuCau {
+  id: string;
+  tieuDe: string;
+  trangThai: TrangThaiYeuCau;
+  ngayGui: string;   // ISO
+}
+
 export interface SoLieuCuDan {
   canHo: Khoi<CanHoCuaToi | null>;
   phi: Khoi<PhiCanThanhToan>;
-  thongBao: Khoi<ThongBaoGia[]>;
-  yeuCau: Khoi<YeuCauGia[]>;
+  thongBao: Khoi<ThongBao[]>;
+  yeuCau: Khoi<YeuCau[]>;
 }
+
+/** Thẻ để LIẾC: vài mục mới nhất là đủ, muốn xem hết đã có trang riêng. */
+const SO_DONG = 3;
 
 /** Các trạng thái còn phải trả tiền. PROCESSING vẫn tính là còn nợ vì tiền chưa về. */
 const CON_NO = new Set(['UNPAID', 'OVERDUE', 'PROCESSING']);
 
 export async function napSoLieuCuDan(): Promise<SoLieuCuDan> {
-  // Gọi song song: ba nguồn không phụ thuộc nhau. Danh mục căn hộ phải lấy cả trang vì
+  // Gọi song song: các nguồn không phụ thuộc nhau. Danh mục căn hộ phải lấy cả trang vì
   // backend chưa có endpoint "một căn theo mã" — xem ghi chú ở ghepCanHo().
   const [hoSo, hoaDon, dsCanHo, tb, yc] = await Promise.all([
     residentsApi.getMe(),
     phiCuaToiApi.danhSach({ size: 200 }),
     apartmentsApi.list(),
-    thongBaoGia(),
-    yeuCauGia(),
+    residentPortalApi.notifications(),
+    residentPortalApi.requests(),
   ]);
 
   return {
     canHo: { duLieu: ghepCanHo(hoSo.apartmentCode, hoSo.block, dsCanHo), that: true },
-    phi: { duLieu: gomPhi(hoaDon.tongConNo, hoaDon.trang.items), that: true },
-    thongBao: { duLieu: tb, that: false },
-    yeuCau: { duLieu: yc, that: false },
+    phi: { duLieu: gomPhi(hoaDon.totalDue, hoaDon.page.items), that: true },
+    thongBao: { duLieu: tb.slice(0, SO_DONG).map(doiThongBao), that: true },
+    yeuCau: { duLieu: gomYeuCau(yc), that: true },
   };
+}
+
+const LOAI_THONG_BAO: Record<string, LoaiThongBao> = {
+  SERVICE_REQUEST_STATUS: 'YEU_CAU',
+  BOOKING_STATUS: 'TIEN_ICH',
+  VEHICLE_DECISION: 'PHUONG_TIEN',
+};
+
+/** Backend đã trả thông báo mới nhất lên đầu (order by createdAt desc). */
+function doiThongBao(n: ResidentNotification): ThongBao {
+  return {
+    id: n.id, tieuDe: n.title, noiDung: n.text, loai: LOAI_THONG_BAO[n.type] ?? 'CHUNG',
+    ngay: n.createdAt, daDoc: n.read,
+  };
+}
+
+function gomYeuCau(ds: ResidentRequest[]): YeuCau[] {
+  return ds
+    .filter((r): r is ResidentRequest & { status: TrangThaiYeuCau } => r.status === 'NEW' || r.status === 'PROCESSING')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, SO_DONG)
+    .map(r => ({ id: r.id, tieuDe: r.title, trangThai: r.status, ngayGui: r.createdAt }));
 }
 
 /**

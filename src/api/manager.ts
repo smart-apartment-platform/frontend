@@ -21,20 +21,6 @@ export interface ManagerRevenueSummary {
   outstandingAmount: number;
 }
 
-export type ManagerVisitorStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'USED';
-export interface ManagerVisitor {
-  id: string;
-  name: string;
-  phone: string;
-  apartmentCode: string;
-  date: string | null;
-  purpose: string;
-  status: ManagerVisitorStatus;
-  code: string;
-  orderCode: string | null;
-  createdAt: string;
-}
-
 export type ManagerRequestStatus = 'NEW' | 'PROCESSING' | 'DONE' | 'CANCELLED';
 export interface ManagerRequest {
   id: string;
@@ -74,9 +60,6 @@ export interface ManagerNotificationInput {
 export const managerApi = {
   overview: () => apiFetch<ManagerOverview>('/residence/resident/admin/overview'),
   revenue: () => apiFetch<ManagerRevenueSummary>('/billing/invoices/summary'),
-  visitors: () => apiFetch<ManagerVisitor[]>('/residence/resident/admin/visitors'),
-  updateVisitorStatus: (id: string, status: Exclude<ManagerVisitorStatus, 'PENDING' | 'USED'>) =>
-    apiFetch<ManagerVisitor>(`/residence/resident/admin/visitors/${id}`, { method: 'PATCH', body: { status } }),
   requests: () => apiFetch<ManagerRequest[]>('/residence/resident/admin/requests'),
   updateRequestStatus: (id: string, status: ManagerRequestStatus) =>
     apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}`, { method: 'PATCH', body: { status } }),

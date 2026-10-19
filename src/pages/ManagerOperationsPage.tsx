@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Bell, CalendarDays, CheckCircle2, ClipboardList, Filter, RefreshCw, Search, Send, Users, Wallet, Wrench, XCircle } from 'lucide-react';
-import { managerApi, type ManagerBooking, type ManagerBookingStatus, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerRevenueSummary, type ManagerVisitor, type ManagerVisitorStatus } from '../api/manager';
+import { managerApi, type ManagerBooking, type ManagerBookingStatus, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerRevenueSummary } from '../api/manager';
+import { visitorsApi, type Visitor } from '../api/visitors';
 import { ApiError } from '../api/client';
 
 const emptyOverview: ManagerOverview = { residentCount: 0, pendingVisitors: 0, openRequests: 0, activeFacilities: 0, generalNotifications: 0 };
 const emptyRevenue: ManagerRevenueSummary = { totalInvoices: 0, paidInvoices: 0, unpaidInvoices: 0, processingInvoices: 0, overdueInvoices: 0, cancelledInvoices: 0, billedAmount: 0, collectedAmount: 0, outstandingAmount: 0 };
 const initialNotification: ManagerNotificationInput = { audience: 'GENERAL', title: '', content: '', type: 'ANNOUNCEMENT' };
 
-type VisitorFilter = 'PENDING' | 'ALL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+type VisitorFilter = 'PENDING' | 'ALL' | 'HIEU_LUC' | 'TU_CHOI' | 'DA_HUY';
 type RequestFilter = 'OPEN' | 'ALL' | 'DONE' | 'CANCELLED';
 type BookingFilter = 'PENDING' | 'ALL' | 'CONFIRMED' | 'CANCELLED';
 
@@ -29,8 +30,22 @@ function moneyText(value: number) {
   return `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
 }
 
-function visitorStatusText(status: ManagerVisitorStatus) {
-  return { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', USED: 'Đã sử dụng' }[status];
+/** HET_HAN không lưu ở DB mà suy ra từ `expired` (spec 2026-10-02 mục 3.1). */
+function visitorStatus(visitor: Visitor): { text: string; className: string } {
+  if (visitor.status === 'TU_CHOI') return { text: 'Từ chối', className: 'badge badge-danger' };
+  if (visitor.status === 'DA_HUY') return { text: 'Đã hủy', className: 'badge badge-danger' };
+  if (visitor.expired) return { text: 'Hết hạn', className: 'badge badge-primary' };
+  if (visitor.status === 'HIEU_LUC') return { text: 'Đã duyệt', className: 'badge badge-success' };
+  return { text: visitor.createdBy === 'BAO_VE' ? 'Chờ cư dân xác nhận' : 'Chờ duyệt', className: 'badge badge-warning' };
+}
+
+/** Quản lý chỉ duyệt khách đăng ký trước; vãng lai do cư dân/bảo vệ quyết (bảng 3.1). */
+function isManagerPending(visitor: Visitor) {
+  return visitor.createdBy === 'CU_DAN' && visitor.status === 'CHO_DUYET';
+}
+
+function timeRangeText(visitor: Visitor) {
+  return `${timeText(visitor.validFrom)} – ${timeText(visitor.validTo)}`;
 }
 
 function requestStatusText(status: ManagerRequestStatus) {
@@ -41,8 +56,8 @@ function bookingStatusText(status: ManagerBookingStatus) {
   return { PENDING: 'Chờ duyệt', CONFIRMED: 'Đã duyệt', CANCELLED: 'Đã hủy' }[status];
 }
 
-function badgeClass(status: ManagerVisitorStatus | ManagerRequestStatus | ManagerBookingStatus) {
-  if (status === 'APPROVED' || status === 'USED' || status === 'DONE' || status === 'CONFIRMED') return 'badge badge-success';
+function badgeClass(status: ManagerRequestStatus | ManagerBookingStatus) {
+  if (status === 'DONE' || status === 'CONFIRMED') return 'badge badge-success';
   if (status === 'PENDING' || status === 'NEW' || status === 'PROCESSING') return 'badge badge-warning';
   return 'badge badge-danger';
 }
@@ -76,7 +91,7 @@ function requestActions(status: ManagerRequestStatus): Array<{ status: Exclude<M
 export function ManagerOperationsPage() {
   const [overview, setOverview] = useState(emptyOverview);
   const [revenue, setRevenue] = useState(emptyRevenue);
-  const [visitors, setVisitors] = useState<ManagerVisitor[]>([]);
+  const [visitors, setVisitors] = useState<Visitor[]>([]);
   const [requests, setRequests] = useState<ManagerRequest[]>([]);
   const [bookings, setBookings] = useState<ManagerBooking[]>([]);
   const [notification, setNotification] = useState(initialNotification);
@@ -96,7 +111,7 @@ export function ManagerOperationsPage() {
     setError('');
     try {
       const [nextOverview, nextRevenue, nextVisitors, nextRequests, nextBookings] = await Promise.all([
-        managerApi.overview(), managerApi.revenue(), managerApi.visitors(), managerApi.requests(), managerApi.bookings(),
+        managerApi.overview(), managerApi.revenue(), visitorsApi.listAll({}), managerApi.requests(), managerApi.bookings(),
       ]);
       setOverview(nextOverview);
       setRevenue(nextRevenue);
@@ -114,8 +129,8 @@ export function ManagerOperationsPage() {
 
   const visibleVisitors = useMemo(() => {
     const query = visitorQuery.trim().toLowerCase();
-    return visitors.filter(visitor => (visitorFilter === 'ALL' || visitor.status === visitorFilter)
-      && (!query || [visitor.name, visitor.phone, visitor.apartmentCode, visitor.purpose, visitor.code].some(value => value.toLowerCase().includes(query))));
+    return visitors.filter(visitor => (visitorFilter === 'ALL' || (visitorFilter === 'PENDING' ? isManagerPending(visitor) : visitor.status === visitorFilter))
+      && (!query || [visitor.fullName, visitor.phone ?? '', visitor.apartmentCode, visitor.plateNumber ?? '', visitor.code].some(value => value.toLowerCase().includes(query))));
   }, [visitorFilter, visitorQuery, visitors]);
 
   const visibleRequests = useMemo(() => {
@@ -128,16 +143,22 @@ export function ManagerOperationsPage() {
 
   const visibleBookings = useMemo(() => bookings.filter(booking => bookingFilter === 'ALL' || booking.status === bookingFilter), [bookingFilter, bookings]);
 
-  async function updateVisitor(visitor: ManagerVisitor, status: 'APPROVED' | 'REJECTED') {
+  async function decideVisitor(visitor: Visitor, decision: 'DUYET' | 'TU_CHOI') {
+    let reason: string | undefined;
+    if (decision === 'TU_CHOI') {
+      reason = window.prompt(`Lý do từ chối khách ${visitor.fullName} (căn ${visitor.apartmentCode})?`)?.trim();
+      if (!reason) return;
+    }
     setSavingId(visitor.id);
     setError('');
     setMessage('');
     try {
-      const updated = await managerApi.updateVisitorStatus(visitor.id, status);
+      const updated = await visitorsApi.decide(visitor.id, { decision, reason });
       setVisitors(current => current.map(item => item.id === updated.id ? updated : item));
-      setOverview(current => ({ ...current, pendingVisitors: Math.max(0, current.pendingVisitors - (visitor.status === 'PENDING' ? 1 : 0)) }));
-      setMessage(`Đã ${status === 'APPROVED' ? 'duyệt' : 'từ chối'} khách ${visitor.name}.`);
+      setMessage(`Đã ${decision === 'DUYET' ? 'duyệt' : 'từ chối'} khách ${visitor.fullName}.`);
     } catch (err) {
+      // 409: người khác vừa xử lý — tải lại để thấy trạng thái thật.
+      if (err instanceof ApiError && err.status === 409) void load();
       setError(errorText(err));
     } finally {
       setSavingId('');
@@ -227,7 +248,7 @@ export function ManagerOperationsPage() {
 
     <div className="stat-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', marginBottom: 0 }}>
       <Stat label="Cư dân" value={loading ? '—' : overview.residentCount} icon={Users} />
-      <Stat label="Khách chờ duyệt" value={loading ? '—' : overview.pendingVisitors} icon={ClipboardList} tone="var(--warning-color)" />
+      <Stat label="Khách chờ duyệt" value={loading ? '—' : visitors.filter(isManagerPending).length} icon={ClipboardList} tone="var(--warning-color)" />
       <Stat label="Yêu cầu đang mở" value={loading ? '—' : overview.openRequests} icon={Wrench} tone="var(--warning-color)" />
       <Stat label="Lịch chờ duyệt" value={loading ? '—' : bookings.filter(booking => booking.status === 'PENDING').length} icon={CalendarDays} tone="var(--warning-color)" />
       <Stat label="Tiện ích hoạt động" value={loading ? '—' : overview.activeFacilities} icon={ClipboardList} tone="var(--success-color)" />
@@ -255,8 +276,8 @@ export function ManagerOperationsPage() {
         <div><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.25rem' }}><Users className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Duyệt khách thăm</h2><p style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Chỉ xử lý khách thăm đã đăng ký. Giao hàng/shipper do bảo vệ tiếp nhận tại chốt.</p></div>
         <span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>{visibleVisitors.length} bản ghi</span>
       </div>
-      <div className="filter-bar solid-panel" style={{ marginTop: '1rem' }}><div className="filter-group" style={{ flex: 1 }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.75rem', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.25rem' }} value={visitorQuery} onChange={event => setVisitorQuery(event.target.value)} placeholder="Tìm tên, căn hộ, điện thoại hoặc mã" aria-label="Tìm khách thăm" /></div><select className="form-input" style={{ minWidth: 170 }} value={visitorFilter} onChange={event => setVisitorFilter(event.target.value as VisitorFilter)} aria-label="Lọc khách thăm"><option value="PENDING">Chờ duyệt</option><option value="ALL">Tất cả trạng thái</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Từ chối</option><option value="CANCELLED">Đã hủy</option></select></div><span style={{ color: 'var(--text-muted)', fontSize: '.8rem', display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}><Filter className="w-4 h-4" /> Ưu tiên việc chờ duyệt</span></div>
-      {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleVisitors.length ? <div className="table-container"><table><thead><tr><th>Khách</th><th>Căn hộ</th><th>Ngày đến</th><th>Mục đích / mã</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visibleVisitors.map(visitor => <tr key={visitor.id}><td><b>{visitor.name}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{visitor.phone}</small></td><td>{visitor.apartmentCode}</td><td>{dateText(visitor.date)}<small style={{ display: 'block', color: 'var(--text-muted)' }}>{timeText(visitor.createdAt)}</small></td><td>{visitor.purpose}<small style={{ display: 'block', color: 'var(--text-muted)' }}>{visitor.code}</small></td><td><span className={badgeClass(visitor.status)}>{visitorStatusText(visitor.status)}</span></td><td>{visitor.status === 'PENDING' ? <div style={{ display: 'flex', gap: '.4rem' }}><button className="btn btn-primary" disabled={savingId === visitor.id} onClick={() => void updateVisitor(visitor, 'APPROVED')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button><button className="btn btn-secondary" disabled={savingId === visitor.id} onClick={() => void updateVisitor(visitor, 'REJECTED')}><XCircle className="w-4 h-4" /> Từ chối</button></div> : '—'}</td></tr>)}</tbody></table></div> : <EmptyState>{visitors.length ? 'Không có khách thăm phù hợp với bộ lọc.' : 'Chưa có đăng ký khách thăm.'}</EmptyState>}
+      <div className="filter-bar solid-panel" style={{ marginTop: '1rem' }}><div className="filter-group" style={{ flex: 1 }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.75rem', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.25rem' }} value={visitorQuery} onChange={event => setVisitorQuery(event.target.value)} placeholder="Tìm tên, căn hộ, điện thoại hoặc mã" aria-label="Tìm khách thăm" /></div><select className="form-input" style={{ minWidth: 170 }} value={visitorFilter} onChange={event => setVisitorFilter(event.target.value as VisitorFilter)} aria-label="Lọc khách thăm"><option value="PENDING">Chờ duyệt</option><option value="ALL">Tất cả trạng thái</option><option value="HIEU_LUC">Đã duyệt</option><option value="TU_CHOI">Từ chối</option><option value="DA_HUY">Đã hủy</option></select></div><span style={{ color: 'var(--text-muted)', fontSize: '.8rem', display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}><Filter className="w-4 h-4" /> Ưu tiên việc chờ duyệt</span></div>
+      {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleVisitors.length ? <div className="table-container"><table><thead><tr><th>Khách</th><th>Căn hộ</th><th>Thời gian</th><th>Loại / mã</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visibleVisitors.map(visitor => { const status = visitorStatus(visitor); return <tr key={visitor.id}><td><b>{visitor.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{[visitor.phone, visitor.plateNumber].filter(Boolean).join(' · ')}</small></td><td>{visitor.apartmentCode}</td><td>{timeRangeText(visitor)}</td><td>{visitor.createdBy === 'CU_DAN' ? 'Đăng ký trước' : 'Vãng lai'}<small style={{ display: 'block', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{visitor.code}</small></td><td><span className={status.className}>{status.text}</span>{visitor.status === 'TU_CHOI' && visitor.rejectReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{visitor.rejectReason}</small>}</td><td>{isManagerPending(visitor) ? <div style={{ display: 'flex', gap: '.4rem' }}><button className="btn btn-primary" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'DUYET')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button><button className="btn btn-secondary" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'TU_CHOI')}><XCircle className="w-4 h-4" /> Từ chối</button></div> : '—'}</td></tr>; })}</tbody></table></div> : <EmptyState>{visitors.length ? 'Không có khách thăm phù hợp với bộ lọc.' : 'Chưa có đăng ký khách thăm.'}</EmptyState>}
     </section>
 
     <section className="glass-panel" style={{ padding: '1.25rem' }}>

@@ -1,7 +1,8 @@
 import { apartmentsApi } from './apartments';
 import { residentsApi } from './residents';
 import { invoicesApi } from './invoices';
-import { soLieuGia } from '../mocks/api';
+import { managerApi } from './manager';
+import { accessApi } from './access';
 
 /**
  * Số liệu cho bảng điều khiển.
@@ -65,11 +66,12 @@ const conNo = (status: string, dueDate: string) =>
   || (status === 'UNPAID' && dueDate < todayISO());
 
 export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
-  const [canHo, cuDan, hoaDon, gia] = await Promise.all([
+  const [canHo, cuDan, hoaDon, quanLy, homNay] = await Promise.all([
     apartmentsApi.list(),
     residentsApi.list(),
     invoicesApi.list(),
-    soLieuGia(),
+    managerApi.overview(),
+    accessApi.today(),
   ]);
 
   const daThu = hoaDon.filter(i => i.status === 'PAID').reduce((s, i) => s + i.total, 0);
@@ -101,9 +103,9 @@ export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
     tongCuDan: { giaTri: cuDan.length, that: true },
     daThu: { giaTri: daThu, that: true },
     chuaThu: { giaTri: chuaThu, that: true },
-    yeuCauDangXuLy: { giaTri: gia.yeuCauDangXuLy, that: false },
-    khachTrongChungCu: { giaTri: gia.khachTrongChungCu, that: false },
-    luotVaoHomNay: { giaTri: gia.luotVaoHomNay, that: false },
-    luotRaHomNay: { giaTri: gia.luotRaHomNay, that: false },
+    yeuCauDangXuLy: { giaTri: quanLy.openRequests, that: true },
+    khachTrongChungCu: { giaTri: homNay.visitorsInside, that: true },
+    luotVaoHomNay: { giaTri: homNay.entriesToday, that: true },
+    luotRaHomNay: { giaTri: homNay.exitsToday, that: true },
   };
 }

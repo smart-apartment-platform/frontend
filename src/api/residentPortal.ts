@@ -1,5 +1,4 @@
 import { apiFetch } from './client';
-import type { Trang } from './trang';
 
 export interface ResidentOverview { apartmentCode: string; visitorsToday: number; openRequests: number; unreadNotifications: number; householdMemberCount: number; vehicleCount: number }
 export interface ResidentApartment { id: string; code: string; block: string; floor: number; areaSqm: number; bedrooms: number; bathrooms: number; status: string; monthlyFee: number; note: string | null; moveInDate: string | null }
@@ -7,9 +6,6 @@ export interface HouseholdMember { id: string; fullName: string; relation: strin
 export type LicensePlateColor = 'WHITE' | 'YELLOW' | 'BLUE' | 'RED';
 export interface ResidentVehicle { id: string; vehicleType: string; brand: string | null; color: string | null; licensePlate: string | null; licensePlateColor: LicensePlateColor | null; status: string }
 export interface ResidentApartmentView { apartment: ResidentApartment; members: HouseholdMember[]; vehicles: ResidentVehicle[] }
-export type VisitorStatus = 'PENDING' | 'APPROVED' | 'USED' | 'CANCELLED' | 'REJECTED' | 'HELD_AT_CHECKPOINT' | 'DELIVERED';
-export interface ResidentVisitor { id: string; name: string; phone: string; date: string | null; purpose: string; status: VisitorStatus; code: string; orderCode: string | null; createdAt: string }
-export interface VisitorInput { name: string; phone: string; date: string | null; purpose: string }
 export type RequestStatus = 'NEW' | 'PROCESSING' | 'DONE' | 'CANCELLED';
 export interface ResidentRequest { id: string; title: string; category: string; detail: string | null; createdAt: string; status: RequestStatus }
 export interface RequestInput { title: string; category: string; detail: string }
@@ -25,17 +21,12 @@ export const residentPortalApi = {
   createVehicle: (input: { vehicleType: string; brand: string; color: string; licensePlate: string | null; licensePlateColor: LicensePlateColor | null }) => apiFetch<ResidentVehicle>('/residence/resident/vehicles', { method: 'POST', body: input }),
   updateVehicle: (id: string, input: { vehicleType: string; brand: string; color: string; licensePlate: string | null; licensePlateColor: LicensePlateColor | null }) => apiFetch<ResidentVehicle>(`/residence/resident/vehicles/${id}`, { method: 'PATCH', body: input }),
   deleteVehicle: (id: string) => apiFetch<void>(`/residence/resident/vehicles/${id}`, { method: 'DELETE' }),
-  // VisitorController is mounted at /visitors, separate from ResidentPortalController.
-  // The resident endpoint returns a paged response, while the page state consumes an array.
-  visitors: async () => (await apiFetch<Trang<ResidentVisitor>>('/residence/visitors/toi')).items,
-  createVisitor: (input: VisitorInput) => apiFetch<ResidentVisitor>('/residence/visitors', { method: 'POST', body: input }),
-  cancelVisitor: (id: string) => apiFetch<void>(`/residence/visitors/${id}/huy`, { method: 'PATCH' }),
-  decideVisitor: (id: string, status: 'APPROVED' | 'REJECTED') => apiFetch<ResidentVisitor>(`/residence/visitors/${id}/decision`, { method: 'PATCH', body: { status } }),
   requests: () => apiFetch<ResidentRequest[]>('/residence/resident/requests'),
   createRequest: (input: RequestInput) => apiFetch<ResidentRequest>('/residence/resident/requests', { method: 'POST', body: input }),
   cancelRequest: (id: string) => apiFetch<void>(`/residence/resident/requests/${id}`, { method: 'DELETE' }),
   notifications: () => apiFetch<ResidentNotification[]>('/residence/resident/notifications'),
   markNotificationRead: (id: string) => apiFetch<void>(`/residence/resident/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () => apiFetch<void>('/residence/resident/notifications/read-all', { method: 'POST' }),
   facilities: () => apiFetch<ResidentFacility[]>('/residence/resident/facilities'),
   adminFacilities: () => apiFetch<ResidentFacility[]>('/residence/resident/admin/facilities'),
   createFacility: (input: FacilityInput) => apiFetch<ResidentFacility>('/residence/resident/admin/facilities', { method: 'POST', body: input }),

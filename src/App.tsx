@@ -12,18 +12,32 @@ import { ApartmentManagementPage } from './pages/ApartmentManagementPage';
 import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { BillingManagementPage } from './pages/BillingManagementPage';
 import { CameraManagementPage } from './pages/CameraManagementPage';
+import { QuetMatPage } from './pages/QuetMatPage';
 import { HouseholdManagementPage } from './pages/HouseholdManagementPage';
 import { FacilityManagementPage } from './pages/FacilityManagementPage';
-import { SecurityOperationsPage } from './pages/SecurityOperationsPage';
-import { QuetMatPage } from './pages/QuetMatPage';
+import { SecurityLayout } from './pages/security/SecurityLayout';
+import { TongQuanTab } from './pages/security/TongQuanTab';
+import { CanhBaoTab } from './pages/security/CanhBaoTab';
+import { KhachTab } from './pages/security/KhachTab';
+import { GiaoHangTab } from './pages/security/GiaoHangTab';
+import { TraCuuTab } from './pages/security/TraCuuTab';
+import { SuCoTab } from './pages/security/SuCoTab';
+import { LichSuTab } from './pages/security/LichSuTab';
+import { CuaTab } from './pages/security/CuaTab';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
+import { ParcelsPage } from './pages/ParcelsPage';
+import { EmergencyPage } from './pages/EmergencyPage';
 import BillingReturnPage from './pages/BillingReturnPage';
+import DashboardPage from './pages/DashboardPage';
+// Doi ten khi import: ResidentPortalPage cua main cung xuat mot component ten
+// ResidentDashboardPage. Hai trang khac nhau, giu ca hai nen phai tach ten.
+import BangTongQuanCuDan from './pages/ResidentDashboardPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
 import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ResidentFacilityPage } from './pages/ResidentFacilityPage';
 import {
-  ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentRequestPage,
+  ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentParcelPage, ResidentRequestPage,
   ResidentNotificationPage,
 } from './pages/ResidentPortalPage';
 
@@ -46,15 +60,18 @@ function App() {
 
         {/* Các mục nghiệp vụ: chặn thêm theo vai trò, phản chiếu luật của gateway */}
         <Route path="admin" element={<RequireRole><AdminDashboardPage /></RequireRole>} />
+        <Route path="dashboard" element={<RequireRole><DashboardPage /></RequireRole>} />
         <Route path="accounts" element={<RequireRole><AccountManagementPage /></RequireRole>} />
         <Route path="residents" element={<RequireRole><ResidentManagementPage /></RequireRole>} />
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
+        <Route path="tong-quan" element={<RequireRole><BangTongQuanCuDan /></RequireRole>} />
         <Route path="phi-cua-toi" element={<RequireRole><ResidentBillingPage /></RequireRole>} />
         <Route path="resident" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
         <Route path="resident/apartment" element={<RequireRole><ResidentApartmentPage /></RequireRole>} />
         <Route path="resident/visitors" element={<RequireRole><ResidentVisitorPage /></RequireRole>} />
+        <Route path="resident/parcels" element={<RequireRole><ResidentParcelPage /></RequireRole>} />
         <Route path="resident/requests" element={<RequireRole><ResidentRequestPage /></RequireRole>} />
         <Route path="resident/notifications" element={<RequireRole><ResidentNotificationPage /></RequireRole>} />
         <Route path="resident/facilities" element={<RequireRole><ResidentFacilityPage /></RequireRole>} />
@@ -62,9 +79,22 @@ function App() {
         {/* Ngoài RequireRole: chỉ cần đăng nhập là xác nhận được giao dịch MoMo. */}
         <Route path="billing/return" element={<BillingReturnPage />} />
         <Route path="cameras" element={<RequireRole><CameraManagementPage /></RequireRole>} />
-        <Route path="security" element={<RequireRole><SecurityOperationsPage /></RequireRole>} />
-        <Route path="security/face" element={<RequireRole><QuetMatPage /></RequireRole>} />
+        <Route path="security" element={<RequireRole><SecurityLayout /></RequireRole>}>
+          <Route index element={<TongQuanTab />} />
+          <Route path="canh-bao" element={<CanhBaoTab />} />
+          <Route path="khach" element={<KhachTab />} />
+          <Route path="giao-hang" element={<GiaoHangTab />} />
+          <Route path="tra-cuu" element={<TraCuuTab />} />
+          <Route path="su-co" element={<SuCoTab />} />
+          <Route path="lich-su" element={<LichSuTab />} />
+          <Route path="cua" element={<CuaTab />} />
+        </Route>
         <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
+        <Route path="parcels" element={<RequireRole><ParcelsPage /></RequireRole>} />
+        <Route path="emergencies" element={<RequireRole><EmergencyPage /></RequireRole>} />
+        <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
+        {/* Duong dan cu cua nhanh main (289866a) — giu de link da chia se van vao dung trang. */}
+        <Route path="security/face" element={<Navigate to="/quet-mat" replace />} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
         <Route path="facilities" element={<RequireRole><FacilityManagementPage /></RequireRole>} />
       </Route>

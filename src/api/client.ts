@@ -80,6 +80,8 @@ type Options = {
    * hai header kia trong `send()` nên không đè được chúng.
    */
   headers?: Record<string, string>;
+  /** Hủy request (ví dụ hết thời gian chờ). */
+  signal?: AbortSignal;
 };
 
 /**
@@ -87,7 +89,7 @@ type Options = {
  * không cần CORS. Tự gắn bearer token, tự gia hạn đúng một lần khi gặp 401.
  */
 export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> {
-  const { method = 'GET', body, anonymous = false, headers: extraHeaders } = opts;
+  const { method = 'GET', body, anonymous = false, headers: extraHeaders, signal } = opts;
 
   const send = () => {
     const headers: Record<string, string> = { ...extraHeaders };
@@ -99,6 +101,7 @@ export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> 
     return fetch(`${BASE}${path}`, {
       method,
       headers,
+      signal,
       // Để browser tự thêm multipart boundary cho FormData. Tự set boundary
       // ở đây sẽ làm backend không đọc được hai file CCCD.
       body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
@@ -106,6 +109,14 @@ export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> 
   };
 
   let res = await send();
+
+  // Gateway giới hạn 10 req/s mỗi người dùng (burst 20): trang vừa mở bắn nhiều request một
+  // lúc có thể chạm trần. GET thử lại đúng một lần sau 1 giây — lúc đó bucket đã nạp lại.
+  // Không thử lại POST/PATCH/DELETE: gửi lại có thể tạo trùng (vd lập hai đơn hàng).
+  if (res.status === 429 && method === 'GET') {
+    await new Promise(r => setTimeout(r, 1000));
+    res = await send();
+  }
 
   // 401 có thể là token hết hạn (gia hạn được) hoặc đã bị thu hồi khi đăng xuất.
   // Thử đúng một lần. Nếu request sau refresh vẫn 401 (ví dụ identity-service vừa

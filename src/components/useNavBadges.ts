@@ -5,6 +5,7 @@ import { phiCuaToiApi } from '../api/phiCuaToi';
 import { managerApi } from '../api/manager';
 import { emergencyApi } from '../api/emergency';
 import { accessApi } from '../api/access';
+import { alertsApi } from '../api/alerts';
 import { parcelsApi } from '../api/parcels';
 import { startTicker } from './emergency/pollTicker';
 
@@ -50,6 +51,8 @@ function countersFor(roles: string[]): Record<string, Counter> {
     };
   }
   if (roles.includes('SECURITY')) {
+    // Cảnh báo cổng chưa xử lý; còn được làm mới ngay khi có bản tin realtime (AlertToasts).
+    c['/security/canh-bao'] = async () => (await alertsApi.demMoi()).soLuong;
     c['/security/khach'] = async () =>
       (await visitorsApi.list({ status: 'CHO_DUYET', createdBy: 'BAO_VE', ...todayRange() }, 0, 1)).total;
     // Đơn REQUESTED = cư dân đang xuống lấy, bảo vệ cần chuẩn bị hàng (spec 2026-10-04 mục 6.1).

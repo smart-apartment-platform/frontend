@@ -40,7 +40,38 @@ export interface FaceResult {
   residentStatus?: 'ACTIVE' | 'MOVED_OUT' | null;
 }
 
+/**
+ * Một lượt quét từ camera RTSP đang chờ bảo vệ chốt (contract C5/C6): cùng dạng cho
+ * WS `face.pending` và `GET /security/face/pending`.
+ */
+export interface FacePending {
+  pendingId: string;
+  cameraId: string;
+  cameraName: string | null;
+  gate: string | null;
+  direction: Direction | null;
+  subjectName: string | null;
+  apartmentCode: string | null;
+  residentStatus: 'ACTIVE' | 'MOVED_OUT' | null;
+  similarity: number;
+  liveness: number;
+  taoLuc: string;
+}
+
+/** WS `face.decided`: một lượt đã được chốt (ở màn này hoặc máy khác). */
+export interface FaceDecided {
+  pendingId: string;
+  decision: FaceDecision;
+}
+
 export const quetMatApi = {
+  /**
+   * Các lượt đang chờ từ camera RTSP — để màn mở sau vẫn thấy lượt đã phát qua WS trước đó.
+   *
+   * Gọi: GET /api/v1/access/security/face/pending
+   */
+  pending: () => apiFetch<FacePending[]>('/access/security/face/pending'),
+
   /**
    * Gửi một khung hình để nhận diện. Trả về một phần tử cho MỖI mặt thấy được,
    * mảng rỗng nếu khung hình không có mặt nào.
