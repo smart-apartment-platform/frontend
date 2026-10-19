@@ -7,7 +7,7 @@ import { ApiError } from '../api/client';
 import { quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
 import { useToast } from '../hooks/useToast';
 import { BangMoCua } from '../components/door/BangMoCua';
-import { gatesApi, type Gate, type GateCamera } from '../api/gates';
+import { gatesApi, type Gate } from '../api/gates';
 
 /** Nhịp gửi khung hình: 2 khung/giây, đúng nhịp backend thiết kế cho kiosk. */
 const NHIP_MS = 500;
@@ -121,33 +121,30 @@ export function QuetMatPage() {
   const [gate, setGate] = useState('CONG_CHINH');
   const [direction, setDirection] = useState<Direction>('IN');
   /**
-   * Chọn CỔNG trước, rồi CAMERA kiosk (webcam) của cổng đó. Camera quyết định chiều ghi vào
-   * nhật ký, `ma` của cổng là gate; nút mở cửa chỉ hiện cửa của cổng đang chọn. congChon '' =
-   * cổng nhập tay (chưa cấu hình ở Cổng ra vào): gõ mã cổng + chọn chiều bằng tay như trước.
+   * Chọn CỔNG là xong: cổng có webcam (KIOSK) thì quét bằng `ma` + chiều của webcam đó. Cổng
+   * dùng camera IP (máy chủ tự quét) hoặc chưa có camera thì không quét ở đây, chỉ còn nút mở
+   * cửa của cổng. congChon '' = cổng nhập tay: gõ mã cổng + chọn chiều bằng tay như trước.
    */
   const [gates, setGates] = useState<Gate[]>([]);
   const [congChon, setCongChon] = useState('');
-  const [cameraId, setCameraId] = useState('');
-  const congDangChon = gates.find(g => g.id === congChon);
-  const kioskCuaCong = congDangChon?.cameras.filter(c => c.loai === 'KIOSK') ?? [];
-
-  function apCamera(c: GateCamera | undefined) {
-    setCameraId(c?.id ?? '');
-    if (c) setDirection(c.direction);
-  }
+  const camCong = gates.find(g => g.id === congChon)?.camera ?? null;
+  const doorCong = gates.find(g => g.id === congChon)?.door ?? null;
+  const quetDuoc = !congChon || camCong?.loai === 'KIOSK';
 
   function chonCong(id: string, gs = gates) {
     setCongChon(id);
     const g = gs.find(x => x.id === id);
-    if (g) setGate(g.ma);
-    apCamera(g?.cameras.find(c => c.loai === 'KIOSK'));
+    if (!g) return;
+    setGate(g.ma);
+    if (g.camera?.loai === 'KIOSK') setDirection(g.camera.direction);
+    else setDangQuet(false);
   }
 
   useEffect(() => {
     gatesApi.list().then(gs => {
       setGates(gs);
       // Ưu tiên cổng đã có webcam — mở trang là quét được ngay.
-      const dau = gs.find(g => g.cameras.some(c => c.loai === 'KIOSK')) ?? gs[0];
+      const dau = gs.find(g => g.camera?.loai === 'KIOSK') ?? gs[0];
       if (dau) chonCong(dau.id, gs);
     }).catch(() => { /* không tải được thì vẫn dùng cổng nhập tay */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ nạp một lần khi mở trang
@@ -444,7 +441,7 @@ export function QuetMatPage() {
           className={`btn ${dangQuet ? 'btn-secondary' : 'btn-primary'}`}
           style={{ padding: '0.625rem 1.25rem', fontSize: '0.9rem' }}
           onClick={doiTrangThaiQuet}
-          disabled={!!loiCamera}
+          disabled={!!loiCamera || !quetDuoc}
         >
           {dangQuet ? <><Square className="w-4 h-4" /> Dừng quét</> : <><Play className="w-4 h-4" /> Bắt đầu quét</>}
         </button>
@@ -467,13 +464,10 @@ export function QuetMatPage() {
               )}
 
               {congChon && (
-                <div className="form-group" style={{ marginBottom: 0, minWidth: 220 }}>
-                  <label className="form-label" htmlFor="quetmat-camera">Camera</label>
-                  {kioskCuaCong.length > 0
-                    ? <select id="quetmat-camera" className="form-input" value={cameraId} onChange={e => apCamera(kioskCuaCong.find(c => c.id === e.target.value))}>
-                        {kioskCuaCong.map(c => <option key={c.id} value={c.id}>{c.ten} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}</option>)}
-                      </select>
-                    : <div className="form-input" style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Cổng này chưa có webcam — thêm ở Cổng ra vào</div>}
+                <div style={{ alignSelf: 'center', fontSize: '.85rem', color: quetDuoc ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
+                  {camCong?.loai === 'KIOSK'
+                    ? <>Webcam: <b>{camCong.ten}</b> · {camCong.direction === 'OUT' ? 'Ra' : 'Vào'}</>
+                    : camCong ? 'Cổng này dùng camera IP — máy chủ tự quét.' : 'Cổng này chưa có camera.'}
                 </div>
               )}
 
@@ -491,7 +485,7 @@ export function QuetMatPage() {
               </div>
               )}
 
-              {(!congChon || kioskCuaCong.length === 0) && (
+              {!congChon && (
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Chiều</label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -562,7 +556,7 @@ export function QuetMatPage() {
         {/* ── Cột phải: chờ chốt + nhật ký ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Nút mở cửa tay: mỗi cửa một nút, bấm là mở */}
-          <BangMoCua doorId={congChon ? (congDangChon?.door?.id ?? null) : undefined} />
+          <BangMoCua doorId={congChon ? (doorCong?.id ?? null) : undefined} />
 
           {/* Đang chờ bảo vệ chốt */}
           <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>

@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Save, Trash2, X } from 'lucide-react';
-import { gatesApi, type Gate, type GateCameraInput, type GateCameraType, type GateDirection } from '../../api/gates';
+import { Save, X } from 'lucide-react';
+import { gatesApi, type Gate, type GateCamera, type GateCameraType, type GateDirection } from '../../api/gates';
 import type { Door } from '../../api/doors';
 import { errorText } from './shared';
 
 /** URL đã che do backend trả: `rtsp://user:***@ip:554/streamX` → tách lại thành các ô. */
 const RTSP_GHEP = /^rtsp:\/\/([^:/@]+):(.*)@([^:/@]+)(?::554)?\/(stream[12])$/;
 
-interface DongCamera {
-  /** Khóa React của dòng; camera mới chưa có id thật. */
-  key: string;
+interface FormCamera {
+  /** Id camera hiện tại của cổng — gửi lại để backend giữ camera đó. */
   id?: string;
   ten: string;
-  loai: GateCameraType;
+  /** '' = cổng chưa có camera. */
+  loai: GateCameraType | '';
   direction: GateDirection;
   ip: string;
   taiKhoan: string;
@@ -24,45 +24,40 @@ interface DongCamera {
   daCoMatKhau: boolean;
 }
 
-let demKhoa = 0;
-const khoaMoi = () => `moi-${++demKhoa}`;
-
-function dongTrong(): DongCamera {
-  return { key: khoaMoi(), ten: '', loai: 'KIOSK', direction: 'IN', ip: '', taiKhoan: '', matKhau: '', luong: 'stream2', nhapUrl: false, urlDayDu: '', daCoMatKhau: false };
-}
-
-function dongTuCamera(c: Gate['cameras'][number]): DongCamera {
+function camTuGate(c: GateCamera | null | undefined, laSua: boolean): FormCamera {
+  if (!c) return { ten: '', loai: laSua ? '' : 'KIOSK', direction: 'IN', ip: '', taiKhoan: '', matKhau: '', luong: 'stream2', nhapUrl: false, urlDayDu: '', daCoMatKhau: false };
   const tach = c.rtspUrl ? RTSP_GHEP.exec(c.rtspUrl) : null;
   return {
-    key: c.id, id: c.id, ten: c.ten, loai: c.loai, direction: c.direction,
+    id: c.id, ten: c.ten, loai: c.loai, direction: c.direction,
     ip: tach?.[3] ?? '', taiKhoan: tach?.[1] ?? '', matKhau: '', luong: tach?.[4] ?? 'stream2',
     nhapUrl: c.loai === 'RTSP' && !tach, urlDayDu: c.rtspUrl ?? '', daCoMatKhau: !!tach,
   };
 }
 
-/** Ghép URL RTSP từ một dòng; trả lỗi nếu thiếu thông tin. */
-function ghepUrl(d: DongCamera): { url: string } | { loi: string } {
+/** Ghép URL RTSP từ form; trả lỗi nếu thiếu thông tin. */
+function ghepUrl(d: FormCamera): { url: string } | { loi: string } {
   if (d.nhapUrl) {
     const url = d.urlDayDu.trim();
-    if (!/^rtsp:\/\/\S+$/.test(url)) return { loi: 'URL phải bắt đầu bằng rtsp:// và không có dấu cách.' };
+    if (!/^rtsp:\/\/\S+$/.test(url)) return { loi: 'URL camera phải bắt đầu bằng rtsp:// và không có dấu cách.' };
     return { url };
   }
   const ip = d.ip.trim();
   const user = d.taiKhoan.trim();
-  if (!/^[A-Za-z0-9.-]+$/.test(ip) || ip.endsWith('.')) return { loi: 'nhập địa chỉ IP của camera.' };
-  if (!user) return { loi: 'nhập tài khoản camera.' };
-  if (/[:/@]/.test(user)) return { loi: 'tài khoản không được chứa : / @' };
-  if (!d.matKhau && !d.daCoMatKhau) return { loi: 'nhập mật khẩu camera.' };
-  if (/[/@]/.test(d.matKhau)) return { loi: 'mật khẩu có / hoặc @ — dùng "Nhập URL đầy đủ" và mã hóa ký tự đó.' };
+  if (!/^[A-Za-z0-9.-]+$/.test(ip) || ip.endsWith('.')) return { loi: 'Nhập địa chỉ IP của camera.' };
+  if (!user) return { loi: 'Nhập tài khoản camera.' };
+  if (/[:/@]/.test(user)) return { loi: 'Tài khoản camera không được chứa : / @' };
+  if (!d.matKhau && !d.daCoMatKhau) return { loi: 'Nhập mật khẩu camera.' };
+  if (/[/@]/.test(d.matKhau)) return { loi: 'Mật khẩu có / hoặc @ — dùng "Nhập URL đầy đủ" và mã hóa ký tự đó.' };
   return { url: `rtsp://${user}:${d.matKhau || '***'}@${ip}:554/${d.luong}` };
 }
 
 const nhom = { marginBottom: 0, minWidth: 0 } as const;
+const luoiO = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.75rem' } as const;
 const sao = <span style={{ color: 'var(--danger-color)' }}>*</span>;
 
 /**
- * Thêm/Sửa một cổng: tên, bộ cửa và các camera quét mặt (plan 2026-10-19 cổng ra vào).
- * Lưu là thay toàn bộ: dòng camera bị xóa ở đây sẽ bị xóa ở backend.
+ * Thêm/Sửa một cổng: tên, một bộ cửa và tối đa một camera quét mặt (plan 2026-10-19 cổng ra vào).
+ * Chọn "Chưa có camera" khi sửa = gửi camera null, backend xóa camera hiện tại.
  *
  * @param doorsTuDo cửa chưa thuộc cổng nào (chờ duyệt hoặc đang hoạt động) — chọn được cho cổng này.
  * @param doorIdSan mở từ "Tạo cổng với cửa này": chọn sẵn cửa đó.
@@ -73,7 +68,7 @@ export function CongForm({ gate, doorsTuDo, doorIdSan, onClose, onSaved }: {
   const laSua = !!gate;
   const [ten, setTen] = useState(gate?.ten ?? '');
   const [doorId, setDoorId] = useState<string>(gate?.door?.id ?? doorIdSan ?? '');
-  const [dongs, setDongs] = useState<DongCamera[]>(() => gate ? gate.cameras.map(dongTuCamera) : [dongTrong()]);
+  const [cam, setCam] = useState<FormCamera>(() => camTuGate(gate?.camera, laSua));
   const [dangLuu, setDangLuu] = useState(false);
   const [loi, setLoi] = useState('');
   const tenRef = useRef<HTMLInputElement>(null);
@@ -86,26 +81,26 @@ export function CongForm({ gate, doorsTuDo, doorIdSan, onClose, onSaved }: {
   }, [onClose, dangLuu]);
 
   const cuaChon = [...(gate?.door ? [gate.door] : []), ...doorsTuDo];
-  const sua = (key: string, p: Partial<DongCamera>) => setDongs(cur => cur.map(d => d.key === key ? { ...d, ...p } : d));
+  const sua = (p: Partial<FormCamera>) => setCam(cur => ({ ...cur, ...p }));
 
   async function luu(e: React.FormEvent) {
     e.preventDefault();
     setLoi('');
     const tenCong = ten.trim();
     if (!tenCong) { setLoi('Nhập tên cổng.'); return; }
-    const cameras: GateCameraInput[] = [];
-    for (const [i, d] of dongs.entries()) {
-      const tenCam = d.ten.trim();
-      if (!tenCam) { setLoi(`Camera ${i + 1}: nhập tên camera.`); return; }
+    let camera = null;
+    if (cam.loai) {
+      const tenCam = cam.ten.trim();
+      if (!tenCam) { setLoi('Nhập tên camera.'); return; }
       let rtspUrl: string | null = null;
-      if (d.loai === 'RTSP') {
-        const kq = ghepUrl(d);
-        if ('loi' in kq) { setLoi(`Camera ${i + 1} (${tenCam}): ${kq.loi}`); return; }
+      if (cam.loai === 'RTSP') {
+        const kq = ghepUrl(cam);
+        if ('loi' in kq) { setLoi(kq.loi); return; }
         rtspUrl = kq.url;
       }
-      cameras.push({ ...(d.id ? { id: d.id } : {}), ten: tenCam, loai: d.loai, rtspUrl, direction: d.direction });
+      camera = { ...(cam.id ? { id: cam.id } : {}), ten: tenCam, loai: cam.loai, rtspUrl, direction: cam.direction };
     }
-    const body = { ten: tenCong, doorId: doorId || null, cameras };
+    const body = { ten: tenCong, doorId: doorId || null, camera };
     setDangLuu(true);
     try {
       onSaved(laSua ? await gatesApi.update(gate!.id, body) : await gatesApi.create(body));
@@ -116,7 +111,7 @@ export function CongForm({ gate, doorsTuDo, doorIdSan, onClose, onSaved }: {
   return <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '.75rem' }}
     onClick={e => { if (e.target === e.currentTarget && !dangLuu) onClose(); }}>
     <form role="dialog" aria-modal="true" aria-labelledby="form-cong-tieu-de" onSubmit={e => void luu(e)} className="fade-in"
-      style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: 640, maxHeight: 'calc(100vh - 1.5rem)', display: 'flex', flexDirection: 'column' }}>
+      style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: 600, maxHeight: 'calc(100vh - 1.5rem)', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', padding: '1rem 1.25rem', borderBottom: '1px solid var(--surface-border)' }}>
         <h3 id="form-cong-tieu-de" style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>{laSua ? `Sửa cổng "${gate!.ten}"` : 'Thêm cổng'}</h3>
         <button type="button" className="btn-icon" aria-label="Đóng" disabled={dangLuu} onClick={onClose}><X className="w-4 h-4" /></button>
@@ -142,75 +137,68 @@ export function CongForm({ gate, doorsTuDo, doorIdSan, onClose, onSaved }: {
           </small>
         </div>
 
-        <div style={{ display: 'grid', gap: '.75rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
-            <span className="form-label" style={{ margin: 0 }}>Camera quét mặt</span>
-            <button type="button" className="btn btn-secondary" onClick={() => setDongs(cur => [...cur, dongTrong()])}><Plus className="w-4 h-4" /> Thêm camera</button>
-          </div>
-          {dongs.length === 0 && <small style={{ color: 'var(--text-muted)' }}>Chưa có camera. Cổng không có camera thì chỉ mở cửa bằng tay.</small>}
-          {dongs.map((d, i) => <div key={d.key} role="group" aria-label={`Camera ${i + 1}`} style={{ border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', padding: '.75rem', margin: 0, display: 'grid', gap: '.75rem', minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem' }}>
-              <b style={{ fontSize: '.85rem' }}>Camera {i + 1}</b>
-              <button type="button" className="btn-icon" aria-label={`Bỏ camera ${i + 1}`} title="Bỏ camera này" style={{ color: 'var(--danger-color)' }}
-                onClick={() => setDongs(cur => cur.filter(x => x.key !== d.key))}><Trash2 className="w-4 h-4" /></button>
+        <div role="group" aria-label="Camera quét mặt" style={{ border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', padding: '.75rem', display: 'grid', gap: '.75rem', minWidth: 0 }}>
+          <b style={{ fontSize: '.85rem' }}>Camera quét mặt</b>
+          <div style={luoiO}>
+            <div className="form-group" style={nhom}>
+              <label className="form-label" htmlFor="cam-loai">Loại</label>
+              <select id="cam-loai" className="form-input" value={cam.loai} onChange={e => sua({ loai: e.target.value as FormCamera['loai'] })}>
+                <option value="">Chưa có camera</option>
+                <option value="KIOSK">Webcam tại kiosk</option>
+                <option value="RTSP">Camera IP</option>
+              </select>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.75rem' }}>
+            {cam.loai && <>
               <div className="form-group" style={nhom}>
-                <label className="form-label" htmlFor={`cam-ten-${d.key}`}>Tên {sao}</label>
-                <input id={`cam-ten-${d.key}`} className="form-input" maxLength={120} placeholder={d.loai === 'RTSP' ? 'VD: Camera cổng vào' : 'VD: Webcam quầy bảo vệ'} value={d.ten} onChange={e => sua(d.key, { ten: e.target.value })} />
+                <label className="form-label" htmlFor="cam-ten">Tên {sao}</label>
+                <input id="cam-ten" className="form-input" maxLength={120} placeholder={cam.loai === 'RTSP' ? 'VD: Camera cổng vào' : 'VD: Webcam quầy bảo vệ'} value={cam.ten} onChange={e => sua({ ten: e.target.value })} />
               </div>
               <div className="form-group" style={nhom}>
-                <label className="form-label" htmlFor={`cam-loai-${d.key}`}>Loại</label>
-                <select id={`cam-loai-${d.key}`} className="form-input" value={d.loai} onChange={e => sua(d.key, { loai: e.target.value as GateCameraType })}>
-                  <option value="KIOSK">Webcam tại kiosk</option>
-                  <option value="RTSP">Camera IP</option>
-                </select>
-              </div>
-              <div className="form-group" style={nhom}>
-                <label className="form-label" htmlFor={`cam-chieu-${d.key}`}>Chiều</label>
-                <select id={`cam-chieu-${d.key}`} className="form-input" value={d.direction} onChange={e => sua(d.key, { direction: e.target.value as GateDirection })}>
+                <label className="form-label" htmlFor="cam-chieu">Chiều</label>
+                <select id="cam-chieu" className="form-input" value={cam.direction} onChange={e => sua({ direction: e.target.value as GateDirection })}>
                   <option value="IN">Vào</option>
                   <option value="OUT">Ra</option>
                 </select>
               </div>
-            </div>
+            </>}
+          </div>
 
-            {d.loai === 'KIOSK' && <small style={{ color: 'var(--text-muted)' }}>Mở trang Quét mặt tại cổng trên máy có webcam, chọn cổng này.</small>}
+          {!cam.loai && <small style={{ color: 'var(--text-muted)' }}>Cổng không có camera thì chỉ mở cửa bằng tay.</small>}
+          {cam.loai === 'KIOSK' && <small style={{ color: 'var(--text-muted)' }}>Mở trang Quét mặt tại cổng trên máy có webcam, chọn cổng này.</small>}
 
-            {d.loai === 'RTSP' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.75rem' }}>
-              <label style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.85rem', cursor: 'pointer' }}>
-                <input type="checkbox" checked={d.nhapUrl} onChange={e => sua(d.key, { nhapUrl: e.target.checked })} /> Nhập URL đầy đủ (camera hãng khác)
-              </label>
-              {d.nhapUrl ? <div className="form-group" style={{ ...nhom, gridColumn: '1 / -1' }}>
-                <label className="form-label" htmlFor={`cam-url-${d.key}`}>URL RTSP {sao}</label>
-                <input id={`cam-url-${d.key}`} className="form-input" maxLength={300} placeholder="rtsp://user:pass@192.168.1.10:554/..." value={d.urlDayDu} onChange={e => sua(d.key, { urlDayDu: e.target.value })} />
-                {d.urlDayDu.includes('***') && <small style={{ color: 'var(--text-muted)' }}>Giữ nguyên *** để dùng lại mật khẩu cũ.</small>}
-              </div> : <>
-                <div className="form-group" style={nhom}>
-                  <label className="form-label" htmlFor={`cam-ip-${d.key}`}>Địa chỉ IP {sao}</label>
-                  <input id={`cam-ip-${d.key}`} className="form-input" inputMode="decimal" placeholder="192.168.1.20" value={d.ip} onChange={e => sua(d.key, { ip: e.target.value })} />
-                </div>
-                <div className="form-group" style={nhom}>
-                  <label className="form-label" htmlFor={`cam-tk-${d.key}`}>Tài khoản {sao}</label>
-                  <input id={`cam-tk-${d.key}`} className="form-input" autoComplete="off" value={d.taiKhoan} onChange={e => sua(d.key, { taiKhoan: e.target.value })} />
-                </div>
-                <div className="form-group" style={nhom}>
-                  <label className="form-label" htmlFor={`cam-mk-${d.key}`}>Mật khẩu {!d.daCoMatKhau && sao}</label>
-                  <input id={`cam-mk-${d.key}`} className="form-input" type="password" autoComplete="new-password" placeholder={d.daCoMatKhau ? 'Để trống = giữ cũ' : ''} value={d.matKhau} onChange={e => sua(d.key, { matKhau: e.target.value })} />
-                </div>
-                <div className="form-group" style={nhom}>
-                  <label className="form-label" htmlFor={`cam-luong-${d.key}`}>Luồng</label>
-                  <select id={`cam-luong-${d.key}`} className="form-input" value={d.luong} onChange={e => sua(d.key, { luong: e.target.value })}>
-                    <option value="stream2">stream2 (nhẹ, nên dùng)</option>
-                    <option value="stream1">stream1 (nét)</option>
-                  </select>
-                </div>
-                <small style={{ gridColumn: '1 / -1', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
-                  rtsp://{d.taiKhoan || 'user'}:***@{d.ip || 'ip'}:554/{d.luong}
-                </small>
-              </>}
-            </div>}
-          </div>)}
+          {cam.loai === 'RTSP' && <div style={luoiO}>
+            <label style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.85rem', cursor: 'pointer' }}>
+              <input type="checkbox" checked={cam.nhapUrl} onChange={e => sua({ nhapUrl: e.target.checked })} /> Nhập URL đầy đủ (camera hãng khác)
+            </label>
+            {cam.nhapUrl ? <div className="form-group" style={{ ...nhom, gridColumn: '1 / -1' }}>
+              <label className="form-label" htmlFor="cam-url">URL RTSP {sao}</label>
+              <input id="cam-url" className="form-input" maxLength={300} placeholder="rtsp://user:pass@192.168.1.10:554/..." value={cam.urlDayDu} onChange={e => sua({ urlDayDu: e.target.value })} />
+              {cam.urlDayDu.includes('***') && <small style={{ color: 'var(--text-muted)' }}>Giữ nguyên *** để dùng lại mật khẩu cũ.</small>}
+            </div> : <>
+              <div className="form-group" style={nhom}>
+                <label className="form-label" htmlFor="cam-ip">Địa chỉ IP {sao}</label>
+                <input id="cam-ip" className="form-input" inputMode="decimal" placeholder="192.168.1.20" value={cam.ip} onChange={e => sua({ ip: e.target.value })} />
+              </div>
+              <div className="form-group" style={nhom}>
+                <label className="form-label" htmlFor="cam-tk">Tài khoản {sao}</label>
+                <input id="cam-tk" className="form-input" autoComplete="off" value={cam.taiKhoan} onChange={e => sua({ taiKhoan: e.target.value })} />
+              </div>
+              <div className="form-group" style={nhom}>
+                <label className="form-label" htmlFor="cam-mk">Mật khẩu {!cam.daCoMatKhau && sao}</label>
+                <input id="cam-mk" className="form-input" type="password" autoComplete="new-password" placeholder={cam.daCoMatKhau ? 'Để trống = giữ cũ' : ''} value={cam.matKhau} onChange={e => sua({ matKhau: e.target.value })} />
+              </div>
+              <div className="form-group" style={nhom}>
+                <label className="form-label" htmlFor="cam-luong">Luồng</label>
+                <select id="cam-luong" className="form-input" value={cam.luong} onChange={e => sua({ luong: e.target.value })}>
+                  <option value="stream2">stream2 (nhẹ, nên dùng)</option>
+                  <option value="stream1">stream1 (nét)</option>
+                </select>
+              </div>
+              <small style={{ gridColumn: '1 / -1', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
+                rtsp://{cam.taiKhoan || 'user'}:***@{cam.ip || 'ip'}:554/{cam.luong}
+              </small>
+            </>}
+          </div>}
         </div>
       </div>
 

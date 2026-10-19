@@ -24,11 +24,12 @@ export interface Gate {
   ten: string;
   ma: string;
   door: Door | null;
-  cameras: GateCamera[];
+  /** Mỗi cổng tối đa một camera quét mặt. */
+  camera: GateCamera | null;
 }
 
 export interface GateCameraInput {
-  /** Có id = cập nhật camera cũ; không có = tạo mới. Camera cũ không gửi lại sẽ bị xóa. */
+  /** Có id = giữ camera hiện tại (cập nhật); không có = tạo mới. */
   id?: string;
   ten: string;
   loai: GateCameraType;
@@ -39,13 +40,14 @@ export interface GateCameraInput {
 export interface GateInput {
   ten: string;
   doorId: string | null;
-  cameras: GateCameraInput[];
+  /** null = cổng không có camera (PUT: xóa camera hiện tại). */
+  camera: GateCameraInput | null;
 }
 
 export const gatesApi = {
   list: () => apiFetch<Gate[]>('/access/security/gates'),
   create: (input: GateInput) => apiFetch<Gate>('/access/security/gates', { method: 'POST', body: input }),
-  /** Thay toàn bộ cổng, kể cả danh sách camera. */
+  /** Thay toàn bộ cổng, kể cả camera. */
   update: (id: string, input: GateInput) => apiFetch<Gate>(`/access/security/gates/${id}`, { method: 'PUT', body: input }),
   remove: (id: string) => apiFetch<void>(`/access/security/gates/${id}`, { method: 'DELETE' }),
 };

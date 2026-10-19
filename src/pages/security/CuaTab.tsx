@@ -50,7 +50,7 @@ function HuongDanKetNoi({ soThietBi }: { soThietBi: number }) {
         <span style={dong}>• Mật khẩu thiết bị: quản trị cung cấp (biến <code>MQTT_DOOR_PASSWORD</code>)</span>
       </li>
       <li>Trong vài giây, thiết bị hiện ở mục này với mã <code>ESP32-xxxxxx</code>. Bấm <b>Mở thử</b> để chắc đúng cửa.</li>
-      <li>Bấm <b>Tạo cổng với cửa này</b>, đặt tên cổng và thêm camera quét mặt.</li>
+      <li>Bấm <b>Tạo cổng với cửa này</b>, đặt tên cổng và chọn camera quét mặt.</li>
     </ol>
     <small style={{ color: soThietBi > 0 ? 'var(--success-color)' : 'var(--text-muted)' }}>
       {soThietBi > 0 ? `Có ${soThietBi} thiết bị đang chờ gắn cổng.` : 'Đang chờ thiết bị kết nối…'}
@@ -227,13 +227,13 @@ export function CuaTab() {
         <h2 style={{ ...h2Style, marginBottom: 0 }}><DoorOpen className="w-4 h-4" /> Các cổng</h2>
         <button className="btn btn-primary" disabled={loiTaiCong} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>
       </div>
-      <p style={phuDe}>Mỗi cổng gồm bộ cửa và các camera quét mặt. Camera nhận đúng cư dân thì cửa của cổng tự mở.</p>
+      <p style={phuDe}>Mỗi cổng gồm một bộ cửa và một camera quét mặt. Camera nhận đúng cư dân thì cửa của cổng tự mở.</p>
       {daTai && loiTaiCong && <p role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>Không tải được danh sách cổng. Bấm Làm mới để thử lại.</p>}
       {daTai && !loiTaiCong && gates.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Chưa có cổng nào. Bấm <b>Thêm cổng</b> để bắt đầu.</p>}
       <div style={luoi}>
         {gates.map(g => {
           const d = g.door;
-          const camIp = g.cameras.find(c => c.loai === 'RTSP');
+          const c = g.camera;
           const dangMo = d?.dangKhoa === false;
           const voHieu = d?.trangThai === 'VO_HIEU';
           return <div key={g.id} style={{ ...the, alignContent: 'start' }}>
@@ -245,7 +245,7 @@ export function CuaTab() {
               {d && (voHieu ? <span className="badge badge-danger">Cửa đã vô hiệu</span> : <ChamTrucTuyen on={d.trucTuyen} />)}
             </div>
 
-            {camIp && <AnhTrucTiep cameraId={camIp.id} />}
+            {c?.loai === 'RTSP' && <AnhTrucTiep cameraId={c.id} />}
 
             {d ? <div style={{ display: 'flex', gap: '.9rem', flexWrap: 'wrap', fontSize: '.82rem' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', color: dangMo ? 'var(--warning-color)' : 'var(--text-secondary)', fontWeight: dangMo ? 700 : 400 }}>
@@ -259,17 +259,15 @@ export function CuaTab() {
               <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '.75rem' }}>{d.deviceId}</span>
             </div> : <div style={{ fontSize: '.82rem', color: 'var(--text-muted)' }}>Chưa có bộ cửa — chỉ ghi nhật ký, không tự mở.</div>}
 
-            {g.cameras.length === 0
+            {!c
               ? <div style={{ fontSize: '.82rem', color: 'var(--text-muted)' }}>Chưa có camera quét mặt.</div>
-              : <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '.3rem', fontSize: '.82rem' }}>
-                {g.cameras.map(c => <li key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '.4rem', minWidth: 0, color: 'var(--text-secondary)' }}>
-                  {c.loai === 'RTSP' ? <Cctv className="w-4 h-4" style={{ flexShrink: 0 }} /> : <Webcam className="w-4 h-4" style={{ flexShrink: 0 }} />}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>{c.ten}</span>
-                  <span style={{ whiteSpace: 'nowrap' }}>· {c.loai === 'RTSP' ? 'Camera IP' : 'Webcam'} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}</span>
-                  {c.loai === 'RTSP' && <span title={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'} aria-label={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'}
-                    style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: c.trucTuyen ? 'var(--success-color)' : 'var(--danger-color)' }} />}
-                </li>)}
-              </ul>}
+              : <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', minWidth: 0, fontSize: '.82rem', color: 'var(--text-secondary)' }}>
+                {c.loai === 'RTSP' ? <Cctv className="w-4 h-4" style={{ flexShrink: 0 }} /> : <Webcam className="w-4 h-4" style={{ flexShrink: 0 }} />}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>{c.ten}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>· {c.loai === 'RTSP' ? 'Camera IP' : 'Webcam'} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}</span>
+                {c.loai === 'RTSP' && <span title={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'} aria-label={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'}
+                  style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: c.trucTuyen ? 'var(--success-color)' : 'var(--danger-color)' }} />}
+              </div>}
 
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
               {d && !voHieu && <button className="btn btn-primary" style={{ flex: '1 1 120px' }} disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen}
@@ -325,7 +323,7 @@ export function CuaTab() {
           <button className="btn-icon" aria-label="Đóng" onClick={() => setXoa(null)}><X className="w-4 h-4" /></button>
         </div>
         <p style={{ fontSize: '.875rem', color: 'var(--text-secondary)' }}>
-          {xoa.cameras.length > 0 ? `${xoa.cameras.length} camera quét mặt của cổng bị xóa theo. ` : ''}
+          {xoa.camera ? `Camera "${xoa.camera.ten}" của cổng bị xóa theo. ` : ''}
           {xoa.door ? 'Bộ cửa giữ nguyên, chuyển về mục Thiết bị cửa chưa gắn cổng.' : 'Nhật ký cũ vẫn giữ.'}
         </p>
         {loiXoa && <div role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>{loiXoa}</div>}
