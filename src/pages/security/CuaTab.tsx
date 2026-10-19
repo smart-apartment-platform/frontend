@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Check, DoorClosed, DoorOpen, Lock, LockOpen, ScanFace, ShieldX, X } from 'lucide-react';
+import { AlertTriangle, Check, DoorClosed, DoorOpen, Lock, LockOpen, Plus, ScanFace, ShieldX, X } from 'lucide-react';
 import { doorsApi, type Door } from '../../api/doors';
 import { camerasApi, type Camera } from '../../api/cameras';
 import { quetMatApi, type FaceDecided, type FacePending } from '../../api/quetMat';
@@ -32,6 +32,34 @@ function ChamTrucTuyen({ on }: { on: boolean }) {
 type HopThoai = { door: Door };
 
 /**
+ * Cửa không tạo bằng tay: ESP32 tự báo về qua MQTT rồi nằm ở "Cửa chờ duyệt". Nút "Thêm cửa"
+ * chỉ hướng dẫn người lắp kết nối thiết bị. Mở web bằng localhost thì không đoán được IP LAN
+ * của máy chủ — khi đó nói rõ phải dùng IP LAN, không phải localhost.
+ */
+function HuongDanThemCua({ dangCho }: { dangCho: number }) {
+  const host = window.location.hostname;
+  const laLocal = host === 'localhost' || host === '127.0.0.1';
+  const dong = { display: 'block' } as const;
+  return <div style={{ ...the, marginBottom: '1rem', background: 'var(--surface-solid)' }}>
+    <b>Kết nối một bộ cửa mới (ESP32)</b>
+    <ol style={{ margin: 0, paddingLeft: '1.2rem', listStyle: 'decimal', display: 'grid', gap: '.6rem', fontSize: '.875rem', color: 'var(--text-secondary)' }}>
+      <li>Cắm điện bộ cửa đã nạp firmware <code>door-esp32</code>.</li>
+      <li>
+        Dùng điện thoại kết nối WiFi <b>SRP-Door-Setup</b>, trang cấu hình tự mở. Nhập:
+        <span style={dong}>• WiFi của tòa nhà (băng tần 2.4GHz) và mật khẩu</span>
+        <span style={dong}>• Địa chỉ máy chủ: {laLocal ? <><b>IP LAN của máy chạy hệ thống</b> (vd 192.168.1.10), không dùng localhost</> : <b>{host}</b>}</span>
+        <span style={dong}>• Mật khẩu thiết bị: quản trị cung cấp (biến <code>MQTT_DOOR_PASSWORD</code>)</span>
+      </li>
+      <li>Trong vài giây, cửa hiện ở mục <b>Cửa chờ duyệt</b> phía trên với mã <code>ESP32-xxxxxx</code>. Bấm <b>Mở thử</b> để chắc đúng cửa, đặt tên rồi bấm <b>Duyệt</b>.</li>
+      <li>Vào <b>Camera An Ninh</b> để ghép camera với cửa vừa duyệt (nếu muốn cửa tự mở khi quét mặt).</li>
+    </ol>
+    <small style={{ color: dangCho > 0 ? 'var(--success-color)' : 'var(--text-muted)' }}>
+      {dangCho > 0 ? `Có ${dangCho} cửa đang chờ duyệt ở trên.` : 'Đang chờ thiết bị kết nối…'}
+    </small>
+  </div>;
+}
+
+/**
  * Cửa tự động (spec 2026-10-18 mục 9, plan 2026-10-19 C-2): lượt quét camera chờ bảo vệ chốt,
  * cửa mới lắp chờ duyệt, và thẻ từng cửa để mở từ xa. Trạng thái cửa chỉ đổi theo WS
  * `door.state` — response của lệnh mở chỉ nghĩa là lệnh đã gửi.
@@ -48,6 +76,7 @@ export function CuaTab() {
   const [choMo, setChoMo] = useState<Set<string>>(new Set());
   const [hopThoai, setHopThoai] = useState<HopThoai | null>(null);
   const [loiHopThoai, setLoiHopThoai] = useState('');
+  const [moHuongDan, setMoHuongDan] = useState(false);
 
   const load = useCallback(async () => {
     const [d, c, p] = await Promise.allSettled([doorsApi.list(), camerasApi.list(), quetMatApi.pending()]);
@@ -226,8 +255,14 @@ export function CuaTab() {
     </section>}
 
     <section className="glass-panel" style={panelStyle}>
-      <h2 style={h2Style}><DoorOpen className="w-4 h-4" /> Các cửa</h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', marginBottom: '1rem' }}>Cửa tự mở khi camera ghép nhận đúng cư dân. Mở tay khi cần, có ghi lý do.</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+        <h2 style={{ ...h2Style, marginBottom: 0 }}><DoorOpen className="w-4 h-4" /> Các cửa</h2>
+        <button className="btn btn-secondary" aria-expanded={moHuongDan} onClick={() => setMoHuongDan(v => !v)}>
+          <Plus className="w-4 h-4" /> Thêm cửa
+        </button>
+      </div>
+      <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', margin: '.5rem 0 1rem' }}>Cửa tự mở khi camera ghép nhận đúng cư dân. Bảo vệ bấm Mở cửa là mở, có ghi nhật ký.</p>
+      {moHuongDan && <HuongDanThemCua dangCho={choDuyet.length} />}
       {daTai && cacCua.length === 0 && <p style={{ color: loiTaiCua ? 'var(--danger-color)' : 'var(--text-muted)', fontSize: '.85rem' }}>{loiTaiCua ? 'Không tải được danh sách cửa. Bấm Làm mới để thử lại.' : 'Chưa có cửa nào được duyệt.'}</p>}
       <div style={luoi}>
         {cacCua.map(d => {
