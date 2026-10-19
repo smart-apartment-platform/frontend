@@ -6,6 +6,7 @@ import {
 import { ApiError } from '../api/client';
 import { quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
 import { useToast } from '../hooks/useToast';
+import { BangMoCua } from '../components/door/BangMoCua';
 
 /** Nhịp gửi khung hình: 2 khung/giây, đúng nhịp backend thiết kế cho kiosk. */
 const NHIP_MS = 500;
@@ -504,6 +505,9 @@ export function QuetMatPage() {
 
         {/* ── Cột phải: chờ chốt + nhật ký ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          {/* Nút mở cửa tay: mỗi cửa một nút, bấm là mở */}
+          <BangMoCua />
+
           {/* Đang chờ bảo vệ chốt */}
           <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.875rem 1rem', borderBottom: '1px solid var(--surface-border)', fontWeight: 700, fontSize: '0.9rem' }}>

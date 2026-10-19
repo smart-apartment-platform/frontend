@@ -29,7 +29,7 @@ function ChamTrucTuyen({ on }: { on: boolean }) {
   </span>;
 }
 
-type HopThoai = { loai: 'mo' | 'voHieu'; door: Door };
+type HopThoai = { door: Door };
 
 /**
  * Cửa tự động (spec 2026-10-18 mục 9, plan 2026-10-19 C-2): lượt quét camera chờ bảo vệ chốt,
@@ -47,7 +47,6 @@ export function CuaTab() {
   const [tenMoi, setTenMoi] = useState<Record<string, string>>({});
   const [choMo, setChoMo] = useState<Set<string>>(new Set());
   const [hopThoai, setHopThoai] = useState<HopThoai | null>(null);
-  const [lyDo, setLyDo] = useState('');
   const [loiHopThoai, setLoiHopThoai] = useState('');
 
   const load = useCallback(async () => {
@@ -139,23 +138,28 @@ export function CuaTab() {
     finally { setBusy(null); }
   }
 
-  function moHopThoai(loai: HopThoai['loai'], door: Door) { setHopThoai({ loai, door }); setLyDo(''); setLoiHopThoai(''); }
+  function moHopThoai(door: Door) { setHopThoai({ door }); setLoiHopThoai(''); }
 
-  async function xacNhanHopThoai() {
+  /** Bảo vệ bấm là mở — không hỏi lại, không hỏi chiều. Nhật ký vẫn ghi người bấm (MANUAL_OPEN). */
+  async function moNgay(door: Door) {
+    setBusy(door.id);
+    try {
+      await doorsApi.open(door.id, 'Bảo vệ mở tay');
+      guiLenhMo(door.id);
+      notify(`Đã gửi lệnh mở cửa "${tenCua(door)}".`);
+    } catch (err) { notify(errorText(err), 'error'); }
+    finally { setBusy(null); }
+  }
+
+  async function xacNhanVoHieu() {
     if (!hopThoai) return;
-    const { loai, door } = hopThoai;
+    const { door } = hopThoai;
     setBusy(door.id);
     setLoiHopThoai('');
     try {
-      if (loai === 'mo') {
-        await doorsApi.open(door.id, lyDo.trim());
-        guiLenhMo(door.id);
-        notify(`Đã gửi lệnh mở cửa "${tenCua(door)}".`);
-      } else {
-        const moi = await doorsApi.update(door.id, door.ten, 'VO_HIEU');
-        setDoors(cur => cur.map(x => x.id === moi.id ? moi : x));
-        notify(`Đã vô hiệu cửa "${tenCua(door)}".`);
-      }
+      const moi = await doorsApi.update(door.id, door.ten, 'VO_HIEU');
+      setDoors(cur => cur.map(x => x.id === moi.id ? moi : x));
+      notify(`Đã vô hiệu cửa "${tenCua(door)}".`);
       setHopThoai(null);
     } catch (err) { setLoiHopThoai(errorText(err)); }
     finally { setBusy(null); }
@@ -250,10 +254,10 @@ export function CuaTab() {
             {voHieu
               ? <button className="btn btn-secondary" disabled={busy === d.id} onClick={() => void kichHoatLai(d)}>Kích hoạt lại</button>
               : <div style={{ display: 'flex', gap: '.5rem' }}>
-                <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === d.id || choMo.has(d.id)} onClick={() => moHopThoai('mo', d)}>
+                <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen} onClick={() => void moNgay(d)}>
                   <LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở cửa'}
                 </button>
-                <button className="btn btn-secondary" disabled={busy === d.id} onClick={() => moHopThoai('voHieu', d)}>Vô hiệu</button>
+                <button className="btn btn-secondary" disabled={busy === d.id} onClick={() => moHopThoai(d)}>Vô hiệu</button>
               </div>}
           </div>;
         })}
@@ -265,21 +269,16 @@ export function CuaTab() {
       <div role="dialog" aria-modal="true" aria-labelledby="hop-thoai-cua" className="fade-in" style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: 420, padding: '1.25rem', display: 'grid', gap: '.85rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem' }}>
           <h3 id="hop-thoai-cua" style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>
-            {hopThoai.loai === 'mo' ? `Mở cửa "${tenCua(hopThoai.door)}"?` : `Vô hiệu cửa "${tenCua(hopThoai.door)}"?`}
+            {`Vô hiệu cửa "${tenCua(hopThoai.door)}"?`}
           </h3>
           <button className="btn-icon" aria-label="Đóng" onClick={() => setHopThoai(null)}><X className="w-4 h-4" /></button>
         </div>
-        {hopThoai.loai === 'mo'
-          ? <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" htmlFor="ly-do-mo">Lý do (ghi vào nhật ký)</label>
-            <input id="ly-do-mo" className="form-input" autoFocus maxLength={200} placeholder="VD: Khách quên thẻ" value={lyDo} onChange={e => setLyDo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void xacNhanHopThoai(); }} />
-          </div>
-          : <p style={{ fontSize: '.875rem', color: 'var(--text-secondary)' }}>Cửa sẽ không nhận lệnh mở nữa, kể cả khi camera nhận đúng cư dân.</p>}
+        <p style={{ fontSize: '.875rem', color: 'var(--text-secondary)' }}>Cửa sẽ không nhận lệnh mở nữa, kể cả khi camera nhận đúng cư dân.</p>
         {loiHopThoai && <div role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>{loiHopThoai}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.6rem' }}>
           <button className="btn btn-secondary" onClick={() => setHopThoai(null)}>Hủy</button>
-          <button className="btn btn-primary" style={hopThoai.loai === 'voHieu' ? { background: 'var(--danger-color)' } : undefined} disabled={busy === hopThoai.door.id} onClick={() => void xacNhanHopThoai()}>
-            {hopThoai.loai === 'mo' ? 'Mở cửa' : 'Vô hiệu'}
+          <button className="btn btn-primary" style={{ background: 'var(--danger-color)' }} disabled={busy === hopThoai.door.id} onClick={() => void xacNhanVoHieu()}>
+            Vô hiệu
           </button>
         </div>
       </div>
