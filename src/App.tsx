@@ -23,6 +23,7 @@ import { GiaoHangTab } from './pages/security/GiaoHangTab';
 import { TraCuuTab } from './pages/security/TraCuuTab';
 import { SuCoTab } from './pages/security/SuCoTab';
 import { LichSuTab } from './pages/security/LichSuTab';
+import { CuaTab } from './pages/security/CuaTab';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import { ParcelsPage } from './pages/ParcelsPage';
 import { EmergencyPage } from './pages/EmergencyPage';
@@ -86,6 +87,7 @@ function App() {
           <Route path="tra-cuu" element={<TraCuuTab />} />
           <Route path="su-co" element={<SuCoTab />} />
           <Route path="lich-su" element={<LichSuTab />} />
+          <Route path="cua" element={<CuaTab />} />
         </Route>
         <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
         <Route path="parcels" element={<RequireRole><ParcelsPage /></RequireRole>} />

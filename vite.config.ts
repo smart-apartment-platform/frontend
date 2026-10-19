@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const DICH_API = process.env.VITE_API_TARGET ?? 'http://localhost:80'
+// go2rtc (ảnh trực tiếp camera RTSP) publish cổng 1984 ra host trong docker-compose.infra.yml.
+const DICH_GO2RTC = process.env.VITE_GO2RTC_TARGET ?? 'http://localhost:1984'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -21,6 +23,8 @@ export default defineConfig({
     proxy: {
       '/api': { target: DICH_API, changeOrigin: true },
       '/ws': { target: DICH_API.replace(/^http/, 'ws'), ws: true },
+      // Bỏ tiền tố: /go2rtc/api/frame.jpeg -> go2rtc:1984/api/frame.jpeg (giống nginx).
+      '/go2rtc': { target: DICH_GO2RTC, changeOrigin: true, rewrite: path => path.replace(/^\/go2rtc/, '') },
     },
   },
 })

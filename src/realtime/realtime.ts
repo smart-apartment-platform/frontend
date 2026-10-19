@@ -5,6 +5,10 @@ type Handler = (msg: RealtimeMessage) => void;
 
 export const REALTIME_ALERT_NEW = 'canh-bao.moi';
 export const REALTIME_ALERT_UPDATE = 'canh-bao.cap-nhat';
+/** Cửa tự động (plan 2026-10-19 contract C5). */
+export const REALTIME_DOOR_STATE = 'door.state';
+export const REALTIME_FACE_PENDING = 'face.pending';
+export const REALTIME_FACE_DECIDED = 'face.decided';
 
 /** Lùi dần khi mất kết nối; trần 10 giây. */
 const DELAYS = [1000, 2000, 5000, 10000];
