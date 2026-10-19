@@ -7,6 +7,7 @@ import { ApiError } from '../api/client';
 import { quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
 import { useToast } from '../hooks/useToast';
 import { BangMoCua } from '../components/door/BangMoCua';
+import { camerasApi, type Camera } from '../api/cameras';
 
 /** Nhịp gửi khung hình: 2 khung/giây, đúng nhịp backend thiết kế cho kiosk. */
 const NHIP_MS = 500;
@@ -121,6 +122,26 @@ function catMat(nguon: HTMLCanvasElement, bbox: number[]): string | null {
 export function QuetMatPage() {
   const [gate, setGate] = useState('CONG_CHINH');
   const [direction, setDirection] = useState<Direction>('IN');
+  /** Camera KIOSK đã khai báo ở trang Camera An Ninh. Chọn một cái = lấy cổng, chiều và cửa ghép của nó. */
+  const [kiosks, setKiosks] = useState<Camera[]>([]);
+  const [cameraId, setCameraId] = useState('');
+  const camChon = kiosks.find(c => c.id === cameraId);
+
+  function chonCamera(id: string) {
+    setCameraId(id);
+    const c = kiosks.find(x => x.id === id);
+    if (c) { setGate(c.gate); setDirection(c.direction); }
+  }
+
+  // Chưa khai báo camera KIOSK nào thì giữ nguyên cách cũ: tự chọn cổng + chiều.
+  useEffect(() => {
+    camerasApi.list().then(ds => {
+      const ks = ds.filter(c => c.type === 'KIOSK');
+      setKiosks(ks);
+      const dau = ks.find(c => c.doorId) ?? ks[0];
+      if (dau) { setCameraId(dau.id); setGate(dau.gate); setDirection(dau.direction); }
+    }).catch(() => { /* không tải được thì vẫn dùng chọn cổng tay */ });
+  }, []);
   const [dangQuet, setDangQuet] = useState(false);
 
   const [loiCamera, setLoiCamera] = useState<string | null>(null);
@@ -425,6 +446,21 @@ export function QuetMatPage() {
           <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
             {/* Cổng + chiều */}
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.875rem', flexWrap: 'wrap' }}>
+              {kiosks.length > 0 && (
+                <div className="form-group" style={{ marginBottom: 0, minWidth: 240 }}>
+                  <label className="form-label" htmlFor="quetmat-camera">Camera tại cổng</label>
+                  <select id="quetmat-camera" className="form-input" value={cameraId} onChange={e => chonCamera(e.target.value)}>
+                    {kiosks.map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} · {c.gate} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}{c.doorId ? '' : ' · chưa ghép cửa'}
+                      </option>
+                    ))}
+                    <option value="">Tự chọn cổng…</option>
+                  </select>
+                </div>
+              )}
+
+              {!camChon && <>
               <div className="form-group" style={{ marginBottom: 0, minWidth: 180 }}>
                 <label className="form-label" htmlFor="quetmat-gate">Cổng</label>
                 <select
@@ -453,6 +489,7 @@ export function QuetMatPage() {
                   ))}
                 </div>
               </div>
+              </>}
 
               <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.825rem', color: dangQuet ? '#10b981' : 'var(--text-muted)', fontWeight: 600 }}>
                 <span style={{ width: 9, height: 9, borderRadius: '50%', background: dangQuet ? '#10b981' : 'var(--text-muted)', display: 'inline-block' }} />
@@ -506,7 +543,7 @@ export function QuetMatPage() {
         {/* ── Cột phải: chờ chốt + nhật ký ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Nút mở cửa tay: mỗi cửa một nút, bấm là mở */}
-          <BangMoCua />
+          <BangMoCua doorId={camChon ? camChon.doorId : undefined} />
 
           {/* Đang chờ bảo vệ chốt */}
           <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
