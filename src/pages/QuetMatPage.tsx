@@ -7,8 +7,7 @@ import { ApiError } from '../api/client';
 import { quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
 import { useToast } from '../hooks/useToast';
 import { BangMoCua } from '../components/door/BangMoCua';
-import { camerasApi, type Camera } from '../api/cameras';
-import { doorsApi, type Door } from '../api/doors';
+import { gatesApi, type Gate, type GateCamera } from '../api/gates';
 
 /** Nhịp gửi khung hình: 2 khung/giây, đúng nhịp backend thiết kế cho kiosk. */
 const NHIP_MS = 500;
@@ -40,8 +39,6 @@ const NHAN: Record<FaceDecision, string> = {
   PENDING: 'CHỜ CHỐT',
   DENIED: 'TỪ CHỐI',
 };
-
-const CONG = ['CONG_CHINH', 'CONG_PHU', 'HAM_XE'];
 
 interface DongNhatKy {
   stt: number;
@@ -124,36 +121,35 @@ export function QuetMatPage() {
   const [gate, setGate] = useState('CONG_CHINH');
   const [direction, setDirection] = useState<Direction>('IN');
   /**
-   * Chọn CỔNG (cửa đã duyệt) trước, rồi CAMERA kiosk ghép với cổng đó. Camera quyết định
-   * gate + chiều ghi vào nhật ký; nút mở cửa đi theo cổng đang chọn. doorChon '' = cổng
-   * chưa ghép cửa: chọn cổng + chiều bằng tay như trước.
+   * Chọn CỔNG trước, rồi CAMERA kiosk (webcam) của cổng đó. Camera quyết định chiều ghi vào
+   * nhật ký, `ma` của cổng là gate; nút mở cửa chỉ hiện cửa của cổng đang chọn. congChon '' =
+   * cổng nhập tay (chưa cấu hình ở Cổng ra vào): gõ mã cổng + chọn chiều bằng tay như trước.
    */
-  const [doors, setDoors] = useState<Door[]>([]);
-  const [kiosks, setKiosks] = useState<Camera[]>([]);
-  const [doorChon, setDoorChon] = useState('');
+  const [gates, setGates] = useState<Gate[]>([]);
+  const [congChon, setCongChon] = useState('');
   const [cameraId, setCameraId] = useState('');
-  const camCuaCong = kiosks.filter(c => c.doorId === doorChon);
+  const congDangChon = gates.find(g => g.id === congChon);
+  const kioskCuaCong = congDangChon?.cameras.filter(c => c.loai === 'KIOSK') ?? [];
 
-  function apCamera(c: Camera | undefined) {
+  function apCamera(c: GateCamera | undefined) {
     setCameraId(c?.id ?? '');
-    if (c) { setGate(c.gate); setDirection(c.direction); }
+    if (c) setDirection(c.direction);
   }
 
-  function chonCong(id: string, ks = kiosks) {
-    setDoorChon(id);
-    apCamera(id ? ks.find(c => c.doorId === id) : undefined);
+  function chonCong(id: string, gs = gates) {
+    setCongChon(id);
+    const g = gs.find(x => x.id === id);
+    if (g) setGate(g.ma);
+    apCamera(g?.cameras.find(c => c.loai === 'KIOSK'));
   }
 
   useEffect(() => {
-    Promise.all([doorsApi.list(), camerasApi.list()]).then(([ds, cs]) => {
-      const duyet = ds.filter(d => d.trangThai === 'HOAT_DONG');
-      const ks = cs.filter(c => c.type === 'KIOSK');
-      setDoors(duyet);
-      setKiosks(ks);
-      // Ưu tiên cổng đã có camera kiosk — mở trang là quét được ngay.
-      const dau = duyet.find(d => ks.some(c => c.doorId === d.id)) ?? duyet[0];
-      if (dau) chonCong(dau.id, ks);
-    }).catch(() => { /* không tải được thì vẫn dùng chọn cổng tay */ });
+    gatesApi.list().then(gs => {
+      setGates(gs);
+      // Ưu tiên cổng đã có webcam — mở trang là quét được ngay.
+      const dau = gs.find(g => g.cameras.some(c => c.loai === 'KIOSK')) ?? gs[0];
+      if (dau) chonCong(dau.id, gs);
+    }).catch(() => { /* không tải được thì vẫn dùng cổng nhập tay */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ nạp một lần khi mở trang
   }, []);
   const [dangQuet, setDangQuet] = useState(false);
@@ -337,7 +333,7 @@ export function QuetMatPage() {
       const khung = await chupKhung();
       if (!khung) return;
 
-      const mats = await quetMatApi.identify(khung.blob, gate, direction);
+      const mats = await quetMatApi.identify(khung.blob, gate.trim() || 'CONG_CHINH', direction);
       setCanhBao(null);
       setKhungKetQua({ anhW: khung.w, anhH: khung.h, mats });
       themNhatKy(mats);
@@ -460,40 +456,42 @@ export function QuetMatPage() {
           <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
             {/* Cổng + chiều */}
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.875rem', flexWrap: 'wrap' }}>
-              {doors.length > 0 && (
+              {gates.length > 0 && (
                 <div className="form-group" style={{ marginBottom: 0, minWidth: 180 }}>
                   <label className="form-label" htmlFor="quetmat-cong">Cổng</label>
-                  <select id="quetmat-cong" className="form-input" value={doorChon} onChange={e => chonCong(e.target.value)}>
-                    {doors.map(d => <option key={d.id} value={d.id}>{d.ten?.trim() || d.deviceId}</option>)}
-                    <option value="">Cổng khác (chưa ghép cửa)</option>
+                  <select id="quetmat-cong" className="form-input" value={congChon} onChange={e => chonCong(e.target.value)}>
+                    {gates.map(g => <option key={g.id} value={g.id}>{g.ten}</option>)}
+                    <option value="">Cổng khác (nhập tay)</option>
                   </select>
                 </div>
               )}
 
-              {doorChon && (
+              {congChon && (
                 <div className="form-group" style={{ marginBottom: 0, minWidth: 220 }}>
                   <label className="form-label" htmlFor="quetmat-camera">Camera</label>
-                  {camCuaCong.length > 0
-                    ? <select id="quetmat-camera" className="form-input" value={cameraId} onChange={e => apCamera(camCuaCong.find(c => c.id === e.target.value))}>
-                        {camCuaCong.map(c => <option key={c.id} value={c.id}>{c.name} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}</option>)}
+                  {kioskCuaCong.length > 0
+                    ? <select id="quetmat-camera" className="form-input" value={cameraId} onChange={e => apCamera(kioskCuaCong.find(c => c.id === e.target.value))}>
+                        {kioskCuaCong.map(c => <option key={c.id} value={c.id}>{c.ten} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}</option>)}
                       </select>
-                    : <div className="form-input" style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Chưa có camera kiosk — thêm ở Camera An Ninh</div>}
+                    : <div className="form-input" style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Cổng này chưa có webcam — thêm ở Cổng ra vào</div>}
                 </div>
               )}
 
-              {!doorChon && <>
+              {!congChon && (
               <div className="form-group" style={{ marginBottom: 0, minWidth: 180 }}>
-                <label className="form-label" htmlFor="quetmat-gate">Cổng</label>
-                <select
+                <label className="form-label" htmlFor="quetmat-gate">Mã cổng</label>
+                <input
                   id="quetmat-gate"
                   className="form-input"
+                  placeholder="CONG_CHINH"
+                  maxLength={50}
                   value={gate}
-                  onChange={e => setGate(e.target.value)}
-                >
-                  {CONG.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
+                  onChange={e => setGate(e.target.value.toUpperCase())}
+                />
               </div>
+              )}
 
+              {(!congChon || kioskCuaCong.length === 0) && (
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Chiều</label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -510,7 +508,7 @@ export function QuetMatPage() {
                   ))}
                 </div>
               </div>
-              </>}
+              )}
 
               <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.825rem', color: dangQuet ? '#10b981' : 'var(--text-muted)', fontWeight: 600 }}>
                 <span style={{ width: 9, height: 9, borderRadius: '50%', background: dangQuet ? '#10b981' : 'var(--text-muted)', display: 'inline-block' }} />
@@ -564,7 +562,7 @@ export function QuetMatPage() {
         {/* ── Cột phải: chờ chốt + nhật ký ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Nút mở cửa tay: mỗi cửa một nút, bấm là mở */}
-          <BangMoCua doorId={doorChon || undefined} />
+          <BangMoCua doorId={congChon ? (congDangChon?.door?.id ?? null) : undefined} />
 
           {/* Đang chờ bảo vệ chốt */}
           <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>

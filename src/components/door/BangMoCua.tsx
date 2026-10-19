@@ -16,8 +16,8 @@ function tenCua(d: Door) { return d.ten?.trim() || d.deviceId; }
  * `door.state` — response của lệnh mở chỉ nghĩa là lệnh đã gửi.
  */
 /**
- * @param doorId không truyền = mọi cửa đã duyệt; chuỗi = chỉ cửa ghép với camera đang chọn;
- *               null = camera đang chọn chưa ghép cửa nào.
+ * @param doorId không truyền = mọi cửa đã duyệt; chuỗi = chỉ cửa của cổng đang chọn;
+ *               null = cổng đang chọn chưa có bộ cửa.
  */
 export function BangMoCua({ doorId }: { doorId?: string | null }) {
   const [doors, setDoors] = useState<Door[]>([]);
@@ -74,8 +74,8 @@ export function BangMoCua({ doorId }: { doorId?: string | null }) {
       {hoatDong.length === 0 ? (
         <div style={{ padding: '1.25rem 1rem', color: 'var(--text-muted)', fontSize: '0.825rem' }}>
           {doorId === null
-            ? 'Camera này chưa ghép cửa. Ghép ở trang Camera An Ninh.'
-            : doorId ? 'Cửa ghép với camera này chưa được duyệt hoặc đã vô hiệu.' : 'Chưa có cửa nào. Duyệt cửa ở mục Cửa tự động.'}
+            ? 'Cổng này chưa có bộ cửa. Gắn ở mục Cổng ra vào.'
+            : doorId ? 'Cửa của cổng này chưa được duyệt hoặc đã vô hiệu.' : 'Chưa có cửa nào. Gắn cửa vào cổng ở mục Cổng ra vào.'}
         </div>
       ) : (
         <div style={{ display: 'grid', gap: '0.5rem', padding: '0.75rem' }}>
