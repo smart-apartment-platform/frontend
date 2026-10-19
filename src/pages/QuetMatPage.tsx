@@ -352,8 +352,22 @@ export function QuetMatPage() {
   /* ── Vòng quét: dừng hẳn khi tắt hoặc khi rời trang ── */
   useEffect(() => {
     if (!dangQuet) return;
-    const id = setInterval(() => void motNhip(), NHIP_MS);
-    return () => clearInterval(id);
+    let huy = false;
+    let id: number | undefined;
+
+    // Lên lịch sau khi nhịp trước kết thúc. setInterval cũ tạo các nhịp bị bỏ
+    // khi request trước còn đang chờ, làm kết quả nhìn như chỉ cập nhật 1–2 lần.
+    const lap = async () => {
+      if (huy) return;
+      await motNhip();
+      if (!huy) id = window.setTimeout(lap, NHIP_MS);
+    };
+
+    void lap();
+    return () => {
+      huy = true;
+      if (id !== undefined) window.clearTimeout(id);
+    };
   }, [dangQuet, motNhip]);
 
   const doiTrangThaiQuet = () => {
