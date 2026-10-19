@@ -24,6 +24,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // Camera là nghiệp vụ của bảo vệ; quản lý phương tiện thuộc ban quản lý.
   '/cameras': ['SECURITY'],
   '/security': ['SECURITY'],
+  '/security/face': ['SECURITY'],
   '/operations': ['MANAGER'],
   '/facilities': ['ADMIN', 'MANAGER'],
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập

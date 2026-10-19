@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import type { Trang } from './trang';
 
 export interface ResidentOverview { apartmentCode: string; visitorsToday: number; openRequests: number; unreadNotifications: number; householdMemberCount: number; vehicleCount: number }
 export interface ResidentApartment { id: string; code: string; block: string; floor: number; areaSqm: number; bedrooms: number; bathrooms: number; status: string; monthlyFee: number; note: string | null; moveInDate: string | null }
@@ -24,10 +25,12 @@ export const residentPortalApi = {
   createVehicle: (input: { vehicleType: string; brand: string; color: string; licensePlate: string | null; licensePlateColor: LicensePlateColor | null }) => apiFetch<ResidentVehicle>('/residence/resident/vehicles', { method: 'POST', body: input }),
   updateVehicle: (id: string, input: { vehicleType: string; brand: string; color: string; licensePlate: string | null; licensePlateColor: LicensePlateColor | null }) => apiFetch<ResidentVehicle>(`/residence/resident/vehicles/${id}`, { method: 'PATCH', body: input }),
   deleteVehicle: (id: string) => apiFetch<void>(`/residence/resident/vehicles/${id}`, { method: 'DELETE' }),
-  visitors: () => apiFetch<ResidentVisitor[]>('/residence/resident/visitors'),
-  createVisitor: (input: VisitorInput) => apiFetch<ResidentVisitor>('/residence/resident/visitors', { method: 'POST', body: input }),
-  cancelVisitor: (id: string) => apiFetch<void>(`/residence/resident/visitors/${id}`, { method: 'DELETE' }),
-  decideVisitor: (id: string, status: 'APPROVED' | 'REJECTED') => apiFetch<ResidentVisitor>(`/residence/resident/visitors/${id}/decision`, { method: 'PATCH', body: { status } }),
+  // VisitorController is mounted at /visitors, separate from ResidentPortalController.
+  // The resident endpoint returns a paged response, while the page state consumes an array.
+  visitors: async () => (await apiFetch<Trang<ResidentVisitor>>('/residence/visitors/toi')).items,
+  createVisitor: (input: VisitorInput) => apiFetch<ResidentVisitor>('/residence/visitors', { method: 'POST', body: input }),
+  cancelVisitor: (id: string) => apiFetch<void>(`/residence/visitors/${id}/huy`, { method: 'PATCH' }),
+  decideVisitor: (id: string, status: 'APPROVED' | 'REJECTED') => apiFetch<ResidentVisitor>(`/residence/visitors/${id}/decision`, { method: 'PATCH', body: { status } }),
   requests: () => apiFetch<ResidentRequest[]>('/residence/resident/requests'),
   createRequest: (input: RequestInput) => apiFetch<ResidentRequest>('/residence/resident/requests', { method: 'POST', body: input }),
   cancelRequest: (id: string) => apiFetch<void>(`/residence/resident/requests/${id}`, { method: 'DELETE' }),
