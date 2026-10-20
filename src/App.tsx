@@ -25,6 +25,7 @@ import { SuCoTab } from './pages/security/SuCoTab';
 import { LichSuTab } from './pages/security/LichSuTab';
 import { CuaTab } from './pages/security/CuaTab';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
+import { PatrolAdminPage } from './pages/patrol/PatrolAdminPage';
 import { ParcelsPage } from './pages/ParcelsPage';
 import { EmergencyPage } from './pages/EmergencyPage';
 import BillingReturnPage from './pages/BillingReturnPage';
@@ -92,6 +93,7 @@ function App() {
         <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
         <Route path="parcels" element={<RequireRole><ParcelsPage /></RequireRole>} />
         <Route path="emergencies" element={<RequireRole><EmergencyPage /></RequireRole>} />
+        <Route path="patrol-admin" element={<RequireRole><PatrolAdminPage /></RequireRole>} />
         <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
         {/* Duong dan cu cua nhanh main (289866a) — giu de link da chia se van vao dung trang. */}
         <Route path="security/face" element={<Navigate to="/quet-mat" replace />} />

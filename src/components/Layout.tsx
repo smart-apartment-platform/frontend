@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -96,6 +96,7 @@ export function Layout() {
     { path: '/billing', icon: Receipt, label: 'Quản lý thu phí' },
     { path: '/security', icon: ShieldAlert, label: 'Kiểm soát ra vào' },
     { path: '/emergencies', icon: Siren, label: 'Khẩn cấp' },
+    { path: '/patrol-admin', icon: ClipboardCheck, label: 'Ca trực & tuần tra' },
     { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
     { path: '/quet-mat', icon: ScanFace, label: 'Quét mặt tại cổng' },
     { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
