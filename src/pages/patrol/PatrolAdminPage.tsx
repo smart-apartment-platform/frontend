@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../../auth/useAuth';
+import { KhuVucTab } from './KhuVucTab';
+import { CaTrucTab } from './CaTrucTab';
+import { PhanCongTab } from './PhanCongTab';
 
 type Tab = 'khu-vuc' | 'ca' | 'phan-cong';
 
@@ -28,7 +31,11 @@ export function PatrolAdminPage() {
             onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
       </div>
-      <section className="glass-panel" style={{ padding: '1.25rem' }}>{tab}</section>
+      <section className="glass-panel" style={{ padding: '1.25rem' }}>
+        {tab === 'khu-vuc' && <KhuVucTab chiXem={chiXem} />}
+        {tab === 'ca' && <CaTrucTab chiXem={chiXem} />}
+        {tab === 'phan-cong' && <PhanCongTab chiXem={chiXem} />}
+      </section>
     </div>
   );
 }
