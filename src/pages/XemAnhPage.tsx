@@ -6,7 +6,7 @@ export function XemAnhPage() {
   const [params] = useSearchParams();
   const u = params.get('u') ?? '';
   // Chỉ mở ảnh đã tải lên hệ thống — không cho trang này thành công cụ tải URL bất kỳ kèm token.
-  const hopLe = u.startsWith('/api/v1/residence/files/');
+  const hopLe = /^\/api\/v1\/residence\/files\/[A-Za-z0-9-]+(\.[A-Za-z0-9]{1,10})?$/.test(u);
   return (
     <div className="fade-in" style={{ display: 'flex', justifyContent: 'center', padding: '1rem' }}>
       {hopLe

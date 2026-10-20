@@ -17,6 +17,8 @@ export function BaoCaoPanel({ coLoc }: { coLoc: boolean }) {
   const homNay = new Date();
   const [q, setQ] = useState<BaoCaoQuery>({ from: isoNgay(dauTuan(homNay)), to: isoNgay(congNgay(dauTuan(homNay), 6)) });
   const [bc, setBc] = useState<BaoCao | null>(null);
+  // Truy vấn của báo cáo đang hiển thị — Xuất Excel dùng cái này, không dùng bộ lọc đang sửa dở.
+  const [daXem, setDaXem] = useState<BaoCaoQuery | null>(null);
   const [khuVuc, setKhuVuc] = useState<KhuVuc[]>([]);
   const [ca, setCa] = useState<CaTruc[]>([]);
   const [loi, setLoi] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export function BaoCaoPanel({ coLoc }: { coLoc: boolean }) {
 
   const xem = useCallback(async (truyVan: BaoCaoQuery) => {
     setLoi(null); setDangTai(true);
-    try { setBc(await patrolReportApi.report(truyVan)); } catch (e) { setLoi(loiCua(e)); } finally { setDangTai(false); }
+    try { setBc(await patrolReportApi.report(truyVan)); setDaXem(truyVan); } catch (e) { setLoi(loiCua(e)); } finally { setDangTai(false); }
   }, []);
 
   useEffect(() => {
@@ -39,8 +41,9 @@ export function BaoCaoPanel({ coLoc }: { coLoc: boolean }) {
   }, []);
 
   const xuat = async () => {
+    if (!daXem) return;
     setLoi(null);
-    try { await taiBaoCaoExcel(q); } catch (e) { setLoi(loiCua(e)); }
+    try { await taiBaoCaoExcel(daXem); } catch (e) { setLoi(loiCua(e)); }
   };
 
   return (
@@ -59,7 +62,7 @@ export function BaoCaoPanel({ coLoc }: { coLoc: boolean }) {
           </select>
         </>}
         <button className="btn btn-secondary" type="submit" disabled={dangTai}><Search className="w-4 h-4" /> Xem</button>
-        <button className="btn btn-primary" type="button" onClick={() => void xuat()} disabled={!bc || bc.tongHop.length === 0}><Download className="w-4 h-4" /> Xuất Excel</button>
+        <button className="btn btn-primary" type="button" onClick={() => void xuat()} disabled={!daXem || !bc || bc.tongHop.length === 0}><Download className="w-4 h-4" /> Xuất Excel</button>
       </form>
       {loi && <div className="badge badge-warning" style={{ display: 'block' }}>{loi}</div>}
       {bc && bc.tongHop.length === 0 && <p style={{ color: 'var(--text-muted)' }}>Không có ca trực nào trong khoảng này.</p>}
@@ -79,7 +82,7 @@ export function BaoCaoPanel({ coLoc }: { coLoc: boolean }) {
           <tbody>{bc.chiTiet.map((d, i) => (
             <tr key={`${d.phanCongId}-${i}`}>
               <td>{d.ngay}</td><td>{d.caTruc}</td><td>{d.khuVuc}</td><td>{d.baoVe}</td><td>{d.diem}</td>
-              <td><span className={`badge ${NHAN[d.trangThai].cls}`}>{NHAN[d.trangThai].text}</span></td>
+              <td>{(() => { const n = NHAN[d.trangThai] ?? { text: d.trangThai, cls: 'badge-warning' }; return <span className={`badge ${n.cls}`}>{n.text}</span>; })()}</td>
               <td>{d.ghiChu || '—'}</td>
               <td>{d.anhUrl ? <AuthenticatedImage src={d.anhUrl} alt={`Ảnh ${d.diem}`} style={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 4 }} /> : '—'}</td>
             </tr>))}</tbody>
