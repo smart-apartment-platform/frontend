@@ -338,7 +338,7 @@ export function QuetMatPage() {
         setCanhBao(
           e.status === 401
             ? 'Phiên đăng nhập đã hết hạn. Tải lại trang và đăng nhập lại để quét tiếp.'
-            : 'Tài khoản này không có quyền quét mặt tại cổng (cần vai trò SECURITY).'
+            : e.detail || 'Tài khoản này không có quyền quét mặt tại cổng (cần vai trò SECURITY).'
         );
         return;
       }
