@@ -11,7 +11,7 @@ import { errorText, h2Style, panelStyle, timeText, useSecurityOutlet } from './s
  * bản tin realtime; nối lại WebSocket hoặc bấm Làm mới thì tải lại toàn bộ.
  */
 export function CanhBaoTab() {
-  const { refreshKey, notify } = useSecurityOutlet();
+  const { refreshKey, notify, chiXem } = useSecurityOutlet();
   const [items, setItems] = useState<SecurityAlert[]>([]);
   const [ghiChu, setGhiChu] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -61,8 +61,8 @@ export function CanhBaoTab() {
           <div style={{ fontSize: '.875rem' }}>{alertSubject(a)}{a.canHo ? ` · ${a.canHo}` : ''} — {a.moTa}</div>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <input className="form-input" style={{ flex: '1 1 200px' }} placeholder="Ghi chú (không bắt buộc)" value={ghiChu[a.id] ?? ''} onChange={e => setGhiChu(g => ({ ...g, [a.id]: e.target.value }))} />
-            <button className="btn btn-secondary" disabled={busy === a.id} onClick={() => void chot(a, 'xuLy')}>Đã xử lý</button>
-            <button className="btn btn-secondary" disabled={busy === a.id} onClick={() => void chot(a, 'chuyenSuCo')}>Chuyển thành sự cố</button>
+            <button className="btn btn-secondary" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'xuLy')}>Đã xử lý</button>
+            <button className="btn btn-secondary" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'chuyenSuCo')}>Chuyển thành sự cố</button>
           </div>
         </div>;
       })}

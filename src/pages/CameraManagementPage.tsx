@@ -4,6 +4,8 @@ import { camerasApi, type Camera, type CameraInput } from '../api/cameras';
 import { ApiError } from '../api/client';
 import { doorsApi, type Door } from '../api/doors';
 import { useToast } from '../hooks/useToast';
+import { useTrongCa } from '../auth/useTrongCa';
+import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import {
   Video, Search, Plus, Trash2, X, Save, RefreshCw, AlertTriangle,
   CheckCircle2, MapPin, Settings, Server, Activity, WifiOff, Settings2,
@@ -263,6 +265,7 @@ function DeleteModal({ cam, onClose, onConfirm }: { cam: Camera; onClose: () => 
 
 /* ─── Main Page ─── */
 export function CameraManagementPage() {
+  const { chiXem } = useTrongCa();
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [doors, setDoors] = useState<Door[]>([]);
   const [loading, setLoading] = useState(true);
@@ -325,6 +328,8 @@ export function CameraManagementPage() {
       {modal === 'edit' && selected && <CameraFormModal cam={selected} doors={doors} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'delete' && selected && <DeleteModal cam={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
 
+      {chiXem && <NgoaiCaBanner />}
+
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -335,7 +340,7 @@ export function CameraManagementPage() {
           <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={handleRefresh}>
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới danh sách
           </button>
-          <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} onClick={() => setModal('create')}>
+          <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} disabled={chiXem} onClick={() => setModal('create')}>
             <Plus className="w-4 h-4" /> Thêm Camera
           </button>
         </div>
@@ -437,10 +442,10 @@ export function CameraManagementPage() {
 
                   {/* Overlay Settings Button (appears on hover) */}
                   <div style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', display: 'flex', gap: '0.25rem' }}>
-                     <button className="btn-icon" style={{ background: 'rgba(0,0,0,0.5)', color: 'white', border: 'none', padding: '0.35rem' }} onClick={() => { setSelected(cam); setModal('edit'); }}>
+                     <button className="btn-icon" style={{ background: 'rgba(0,0,0,0.5)', color: 'white', border: 'none', padding: '0.35rem' }} disabled={chiXem} onClick={() => { setSelected(cam); setModal('edit'); }}>
                        <Settings className="w-4 h-4" />
                      </button>
-                     <button className="btn-icon" style={{ background: 'rgba(0,0,0,0.5)', color: '#f43f5e', border: 'none', padding: '0.35rem' }} onClick={() => { setSelected(cam); setModal('delete'); }}>
+                     <button className="btn-icon" style={{ background: 'rgba(0,0,0,0.5)', color: '#f43f5e', border: 'none', padding: '0.35rem' }} disabled={chiXem} onClick={() => { setSelected(cam); setModal('delete'); }}>
                        <Trash2 className="w-4 h-4" />
                      </button>
                   </div>

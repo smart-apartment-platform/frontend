@@ -37,7 +37,7 @@ type HopThoai = { loai: 'mo' | 'voHieu'; door: Door };
  * `door.state` — response của lệnh mở chỉ nghĩa là lệnh đã gửi.
  */
 export function CuaTab() {
-  const { refreshKey, notify } = useSecurityOutlet();
+  const { refreshKey, notify, chiXem } = useSecurityOutlet();
   const [doors, setDoors] = useState<Door[]>([]);
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [pending, setPending] = useState<FacePending[]>([]);
@@ -194,8 +194,8 @@ export function CuaTab() {
             </div>
             <small style={{ color: 'var(--text-muted)' }}>{p.cameraName ?? 'Camera'}{p.gate ? ` · ${p.gate}` : ''}{p.direction ? ` · ${p.direction === 'OUT' ? 'Ra' : 'Vào'}` : ''} · {timeText(p.taoLuc)}</small>
             <div style={{ display: 'flex', gap: '.5rem' }}>
-              <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === p.pendingId} onClick={() => void chot(p, true)}><Check className="w-4 h-4" /> Cho vào</button>
-              <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} disabled={busy === p.pendingId} onClick={() => void chot(p, false)}><ShieldX className="w-4 h-4" /> Chặn</button>
+              <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, true)}><Check className="w-4 h-4" /> Cho vào</button>
+              <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, false)}><ShieldX className="w-4 h-4" /> Chặn</button>
             </div>
           </div>;
         })}
@@ -212,10 +212,10 @@ export function CuaTab() {
             <ChamTrucTuyen on={d.trucTuyen} />
           </div>
           {(d.ip || d.firmware) && <small style={{ color: 'var(--text-muted)' }}>{[d.ip, d.firmware && `FW ${d.firmware}`].filter(Boolean).join(' · ')}</small>}
-          <button className="btn btn-secondary" disabled={busy === d.id || !d.trucTuyen} onClick={() => void moThu(d)}><LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở thử'}</button>
+          <button className="btn btn-secondary" disabled={busy === d.id || !d.trucTuyen || chiXem} onClick={() => void moThu(d)}><LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở thử'}</button>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <input className="form-input" style={{ flex: '1 1 150px' }} placeholder="Tên cửa, VD: Cửa sảnh A" maxLength={120} value={tenMoi[d.id] ?? ''} onChange={e => setTenMoi(t => ({ ...t, [d.id]: e.target.value }))} />
-            <button className="btn btn-primary" disabled={busy === d.id} onClick={() => void duyet(d)}><Check className="w-4 h-4" /> Duyệt</button>
+            <button className="btn btn-primary" disabled={busy === d.id || chiXem} onClick={() => void duyet(d)}><Check className="w-4 h-4" /> Duyệt</button>
           </div>
         </div>)}
       </div>
@@ -248,12 +248,12 @@ export function CuaTab() {
             </div>
             <small style={{ color: 'var(--text-muted)' }}>Camera: {d.cameras.length ? d.cameras.join(', ') : 'chưa ghép'}</small>
             {voHieu
-              ? <button className="btn btn-secondary" disabled={busy === d.id} onClick={() => void kichHoatLai(d)}>Kích hoạt lại</button>
+              ? <button className="btn btn-secondary" disabled={busy === d.id || chiXem} onClick={() => void kichHoatLai(d)}>Kích hoạt lại</button>
               : <div style={{ display: 'flex', gap: '.5rem' }}>
-                <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === d.id || choMo.has(d.id)} onClick={() => moHopThoai('mo', d)}>
+                <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === d.id || choMo.has(d.id) || chiXem} onClick={() => moHopThoai('mo', d)}>
                   <LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở cửa'}
                 </button>
-                <button className="btn btn-secondary" disabled={busy === d.id} onClick={() => moHopThoai('voHieu', d)}>Vô hiệu</button>
+                <button className="btn btn-secondary" disabled={busy === d.id || chiXem} onClick={() => moHopThoai('voHieu', d)}>Vô hiệu</button>
               </div>}
           </div>;
         })}
@@ -278,7 +278,7 @@ export function CuaTab() {
         {loiHopThoai && <div role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>{loiHopThoai}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.6rem' }}>
           <button className="btn btn-secondary" onClick={() => setHopThoai(null)}>Hủy</button>
-          <button className="btn btn-primary" style={hopThoai.loai === 'voHieu' ? { background: 'var(--danger-color)' } : undefined} disabled={busy === hopThoai.door.id} onClick={() => void xacNhanHopThoai()}>
+          <button className="btn btn-primary" style={hopThoai.loai === 'voHieu' ? { background: 'var(--danger-color)' } : undefined} disabled={busy === hopThoai.door.id || chiXem} onClick={() => void xacNhanHopThoai()}>
             {hopThoai.loai === 'mo' ? 'Mở cửa' : 'Vô hiệu'}
           </button>
         </div>

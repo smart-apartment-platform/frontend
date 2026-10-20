@@ -132,6 +132,9 @@ export interface BaoCao { from: string; to: string; tongHop: TongHop[]; chiTiet:
 
 export interface BaoCaoQuery { from: string; to: string; caTrucId?: string; khuVucId?: string }
 
+/** Q5: `chiXem` ở giao diện = batBuoc && !dangTrongCa. */
+export interface TrongCa { dangTrongCa: boolean; batBuoc: boolean }
+
 const ME = '/access/security/patrol/me';
 const R = '/access/security/patrol/reports';
 
@@ -144,6 +147,7 @@ function chuoiTruyVan(q: BaoCaoQuery): string {
 
 export const patrolGuardApi = {
   current: () => apiFetch<CaHienTai>(`${ME}/current`),
+  trongCa: () => apiFetch<TrongCa>(`${ME}/trong-ca`),
   myAssignments: (from: string, to: string) => apiFetch<PhanCong[]>(`${ME}/assignments?from=${from}&to=${to}`),
   mark: (phanCongId: string, diemId: string, i: DanhDauInput) =>
     apiFetch<DiemChecklist>(`${ME}/assignments/${phanCongId}/checkpoints/${diemId}`, { method: 'PUT', body: i }),
