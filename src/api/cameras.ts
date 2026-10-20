@@ -2,8 +2,6 @@ import { apiFetch } from './client';
 
 export type CameraStatus = 'ONLINE' | 'OFFLINE' | 'MAINTENANCE';
 export type CameraResolution = '720p' | '1080p' | '2K' | '4K';
-/** KIOSK = webcam trình duyệt ở trang Quét mặt; RTSP = camera IP do ai-service tự đọc. */
-export type CameraType = 'KIOSK' | 'RTSP';
 
 export interface Camera {
   id: string;
@@ -13,23 +11,14 @@ export interface Camera {
   ipAddress: string;
   resolution: CameraResolution;
   brand: string;
-  type: CameraType;
-  /** Luôn đã che mật khẩu (`rtsp://user:***@ip...`). Gửi lại nguyên chuỗi có `***` = giữ mật khẩu cũ. */
-  rtspUrl: string | null;
-  gate: string;
-  direction: 'IN' | 'OUT';
-  doorId: string | null;
-  /** Do ai-service báo khi đọc được khung hình (chỉ có ý nghĩa với RTSP). */
-  trucTuyen: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export type CameraInput = Omit<Camera, 'id' | 'createdAt' | 'updatedAt' | 'trucTuyen'>;
+export type CameraInput = Omit<Camera, 'id' | 'createdAt' | 'updatedAt'>;
 
-interface CameraResponse extends Omit<Camera, 'resolution' | 'type'> {
+interface CameraResponse extends Omit<Camera, 'resolution'> {
   resolution: string;
-  type: string | null;
 }
 
 function normalizeResolution(value: string): CameraResolution {
@@ -41,7 +30,7 @@ function normalizeResolution(value: string): CameraResolution {
 }
 
 function toCamera(value: CameraResponse): Camera {
-  return { ...value, resolution: normalizeResolution(value.resolution), type: value.type === 'RTSP' ? 'RTSP' : 'KIOSK' };
+  return { ...value, resolution: normalizeResolution(value.resolution) };
 }
 
 export const camerasApi = {

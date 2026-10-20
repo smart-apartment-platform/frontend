@@ -59,7 +59,7 @@ export function Layout() {
   const securityChildren: NavChild[] = [
     { path: '/security', label: 'Tổng quan', icon: LayoutGrid },
     { path: '/security/canh-bao', label: 'Cảnh báo', icon: BellRing },
-    { path: '/security/cua', label: 'Cửa tự động', icon: DoorOpen },
+    { path: '/security/cua', label: 'Cổng ra vào', icon: DoorOpen },
     { path: '/security/khach', label: 'Khách thăm', icon: Users2 },
     { path: '/security/giao-hang', label: 'Giao hàng', icon: Package },
     { path: '/security/tra-cuu', label: 'Tra cứu & xác minh', icon: ScanSearch },

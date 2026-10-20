@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { camerasApi, type Camera, type CameraInput } from '../api/cameras';
 import { ApiError } from '../api/client';
-import { doorsApi, type Door } from '../api/doors';
 import { useToast } from '../hooks/useToast';
 import {
   Video, Search, Plus, Trash2, X, Save, RefreshCw, AlertTriangle,
@@ -47,10 +46,7 @@ function Modal({ title, onClose, children, width = 520 }: { title?: string; onCl
 }
 
 /* ─── Form Modal ─── */
-/** URL đã che do backend trả: `rtsp://user:***@ip:554/streamX` → tách lại để điền form. */
-const RTSP_GHEP = /^rtsp:\/\/([^:/@]+):(.*)@([^:/@]+):554\/(stream[12])$/;
-
-function CameraFormModal({ cam, doors, onClose, onSave }: { cam?: Camera; doors: Door[]; onClose: () => void; onSave: (c: Camera) => void }) {
+function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () => void; onSave: (c: Camera) => void }) {
   const isEdit = !!cam;
   const [form, setForm] = useState<CameraInput>({
     name: cam?.name ?? '',
@@ -59,65 +55,22 @@ function CameraFormModal({ cam, doors, onClose, onSave }: { cam?: Camera; doors:
     ipAddress: cam?.ipAddress ?? '192.168.1.',
     resolution: cam?.resolution ?? '1080p',
     brand: cam?.brand ?? 'Hikvision',
-    type: cam?.type ?? 'KIOSK',
-    rtspUrl: cam?.rtspUrl ?? null,
-    gate: cam?.gate ?? 'CONG_CHINH',
-    direction: cam?.direction ?? 'IN',
-    doorId: cam?.doorId ?? null,
   });
-  // URL cũ ghép được thành các ô riêng thì sửa bằng ô; không thì để ở ô "URL đầy đủ".
-  const tach = cam?.rtspUrl ? RTSP_GHEP.exec(cam.rtspUrl) : null;
-  const daCoMatKhau = !!tach;
-  const [nhapUrl, setNhapUrl] = useState(!!cam?.rtspUrl && !tach);
-  const [urlDayDu, setUrlDayDu] = useState(cam?.rtspUrl ?? '');
-  const [taiKhoan, setTaiKhoan] = useState(tach?.[1] ?? '');
-  const [matKhau, setMatKhau] = useState('');
-  const [luong, setLuong] = useState(tach?.[4] ?? 'stream2');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (key: keyof CameraInput, value: string) => setForm(current => ({ ...current, [key]: value } as CameraInput));
-  const isRtsp = form.type === 'RTSP';
-  // Chỉ cửa đã duyệt mới ghép được; giữ cửa đang ghép trong danh sách dù đã bị vô hiệu để không mất lựa chọn.
-  const cuaChon = doors.filter(d => d.trangThai === 'HOAT_DONG' || d.id === form.doorId);
-
-  /** Ghép URL RTSP từ form; trả chuỗi lỗi nếu thiếu thông tin. */
-  const ghepUrl = (): { url: string } | { loi: string } => {
-    if (nhapUrl) {
-      const url = urlDayDu.trim();
-      if (!/^rtsp:\/\/\S+$/.test(url)) return { loi: 'URL phải bắt đầu bằng rtsp:// và không có dấu cách.' };
-      return { url };
-    }
-    const ip = form.ipAddress.trim();
-    const user = taiKhoan.trim();
-    if (!/^[A-Za-z0-9.-]+$/.test(ip) || ip.endsWith('.')) return { loi: 'Nhập địa chỉ IP đầy đủ của camera.' };
-    if (!user) return { loi: 'Nhập tài khoản camera.' };
-    if (/[:/@]/.test(user)) return { loi: 'Tài khoản camera không được chứa : / @' };
-    if (!matKhau && !daCoMatKhau) return { loi: 'Nhập mật khẩu camera.' };
-    // Để trống mật khẩu khi sửa = gửi lại "***", backend giữ mật khẩu cũ.
-    return { url: `rtsp://${user}:${matKhau || '***'}@${ip}:554/${luong}` };
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    let rtspUrl: string | null = null;
-    if (isRtsp) {
-      const kq = ghepUrl();
-      if ('loi' in kq) { setError(kq.loi); return; }
-      rtspUrl = kq.url;
-    }
-    const body: CameraInput = { ...form, rtspUrl, gate: form.gate.trim() || 'CONG_CHINH', doorId: form.doorId || null };
     setSaving(true);
+    setError('');
     try {
-      const result = isEdit ? await camerasApi.update(cam!.id, body) : await camerasApi.create(body);
+      const result = isEdit ? await camerasApi.update(cam!.id, form) : await camerasApi.create(form);
       onSave(result);
       onClose();
     } catch (err) { setError(errorText(err)); }
     finally { setSaving(false); }
   };
-
-  const nhom = { marginBottom: 0 } as const;
-  const sao = <span style={{ color: 'var(--danger-color)' }}>*</span>;
 
   return (
     <Modal title={isEdit ? 'Cài đặt Camera' : 'Thêm Camera mới'} onClose={onClose} width={560}>
@@ -137,72 +90,10 @@ function CameraFormModal({ cam, doors, onClose, onSave }: { cam?: Camera; doors:
                   {f.select.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
                 </select>
               ) : (
-                <input className="form-input" type="text" placeholder={f.p} value={String(form[f.k as keyof CameraInput] ?? '')} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required={!!f.r} />
+                <input className="form-input" type="text" placeholder={f.p} value={form[f.k as keyof CameraInput]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required={!!f.r} />
               )}
             </div>
           ))}
-
-          <div className="form-group" style={nhom}>
-            <label className="form-label">Loại camera</label>
-            <select className="form-input" value={form.type} onChange={e => set('type', e.target.value)}>
-              <option value="KIOSK">Kiosk (webcam trang Quét mặt)</option>
-              <option value="RTSP">Camera IP (RTSP)</option>
-            </select>
-          </div>
-          <div className="form-group" style={nhom}>
-            <label className="form-label">Cửa ghép</label>
-            <select className="form-input" value={form.doorId ?? ''} onChange={e => setForm(c => ({ ...c, doorId: e.target.value || null }))}>
-              <option value="">Không ghép</option>
-              {cuaChon.map(d => <option key={d.id} value={d.id}>{d.ten || d.deviceId}{d.trangThai !== 'HOAT_DONG' ? ' (đã vô hiệu)' : ''}</option>)}
-            </select>
-          </div>
-          <div className="form-group" style={nhom}>
-            <label className="form-label">Cổng</label>
-            <input className="form-input" type="text" placeholder="CONG_CHINH" maxLength={50} value={form.gate} onChange={e => set('gate', e.target.value)} />
-          </div>
-          <div className="form-group" style={nhom}>
-            <label className="form-label">Chiều</label>
-            <select className="form-input" value={form.direction} onChange={e => set('direction', e.target.value)}>
-              <option value="IN">Vào</option>
-              <option value="OUT">Ra</option>
-            </select>
-          </div>
-
-          {isRtsp && (
-            <div style={{ gridColumn: 'span 2', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem', padding: '.875rem', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)' }}>
-              <label style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.85rem', cursor: 'pointer' }}>
-                <input type="checkbox" checked={nhapUrl} onChange={e => setNhapUrl(e.target.checked)} /> Nhập URL đầy đủ (camera hãng khác)
-              </label>
-              {nhapUrl ? (
-                <div className="form-group" style={{ ...nhom, gridColumn: 'span 2' }}>
-                  <label className="form-label">URL RTSP {sao}</label>
-                  <input className="form-input" type="text" placeholder="rtsp://user:pass@192.168.1.10:554/..." maxLength={300} value={urlDayDu} onChange={e => setUrlDayDu(e.target.value)} />
-                  {urlDayDu.includes('***') && <small style={{ color: 'var(--text-muted)' }}>Giữ nguyên *** để dùng lại mật khẩu cũ.</small>}
-                </div>
-              ) : (
-                <>
-                  <div className="form-group" style={nhom}>
-                    <label className="form-label">Tài khoản camera {sao}</label>
-                    <input className="form-input" type="text" autoComplete="off" value={taiKhoan} onChange={e => setTaiKhoan(e.target.value)} />
-                  </div>
-                  <div className="form-group" style={nhom}>
-                    <label className="form-label">Mật khẩu {!daCoMatKhau && sao}</label>
-                    <input className="form-input" type="password" autoComplete="new-password" placeholder={daCoMatKhau ? 'Để trống = giữ mật khẩu cũ' : ''} value={matKhau} onChange={e => setMatKhau(e.target.value)} />
-                  </div>
-                  <div className="form-group" style={nhom}>
-                    <label className="form-label">Luồng</label>
-                    <select className="form-input" value={luong} onChange={e => setLuong(e.target.value)}>
-                      <option value="stream2">stream2 (nhẹ, khuyên dùng)</option>
-                      <option value="stream1">stream1 (nét)</option>
-                    </select>
-                  </div>
-                  <div style={{ alignSelf: 'end', fontSize: '.75rem', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
-                    rtsp://{taiKhoan || 'user'}:***@{form.ipAddress || 'ip'}:554/{luong}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
 
           <div className="form-group" style={{ marginBottom: 0, gridColumn: 'span 2' }}>
             <label className="form-label">Trạng thái kết nối</label>
@@ -264,7 +155,6 @@ function DeleteModal({ cam, onClose, onConfirm }: { cam: Camera; onClose: () => 
 /* ─── Main Page ─── */
 export function CameraManagementPage() {
   const [cameras, setCameras] = useState<Camera[]>([]);
-  const [doors, setDoors] = useState<Door[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -280,8 +170,6 @@ export function CameraManagementPage() {
     try { setCameras(await camerasApi.list()); }
     catch (err) { setError(errorText(err)); }
     finally { setLoading(false); }
-    // Danh sách cửa chỉ để hiện tên cửa ghép và cho form chọn — lỗi thì bỏ qua, không chặn trang.
-    try { setDoors(await doorsApi.list()); } catch { /* giữ danh sách cũ */ }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -321,8 +209,8 @@ export function CameraManagementPage() {
 
       {error && <div role="alert" style={{ padding: '.75rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.85rem', display: 'flex', alignItems: 'center', gap: '.5rem' }}><AlertTriangle className="w-4 h-4" />{error}</div>}
 
-      {modal === 'create' && <CameraFormModal doors={doors} onClose={() => setModal(null)} onSave={handleSave} />}
-      {modal === 'edit' && selected && <CameraFormModal cam={selected} doors={doors} onClose={() => setModal(null)} onSave={handleSave} />}
+      {modal === 'create' && <CameraFormModal onClose={() => setModal(null)} onSave={handleSave} />}
+      {modal === 'edit' && selected && <CameraFormModal cam={selected} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'delete' && selected && <DeleteModal cam={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
 
       {/* Header */}
@@ -425,12 +313,6 @@ export function CameraManagementPage() {
                       <div style={{ color: 'white', fontWeight: 600, fontSize: '0.875rem', textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>{cam.name}</div>
                       <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         <MapPin className="w-3 h-3" /> {cam.location}
-                      </div>
-                      <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
-                        {cam.type === 'RTSP' && <span title={cam.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'} style={{ width: 7, height: 7, borderRadius: '50%', background: cam.trucTuyen ? '#10b981' : '#f43f5e' }} />}
-                        <span style={{ fontWeight: 700 }}>{cam.type === 'RTSP' ? 'RTSP' : 'Kiosk'}</span>
-                        <span>· {cam.gate} · {cam.direction === 'OUT' ? 'Ra' : 'Vào'}</span>
-                        <span>· {cam.doorId ? `Cửa: ${(() => { const d = doors.find(x => x.id === cam.doorId); return d ? (d.ten || d.deviceId) : 'đã ghép'; })()}` : 'Chưa ghép cửa'}</span>
                       </div>
                     </div>
                   </div>
