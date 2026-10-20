@@ -40,6 +40,12 @@ const NHAN: Record<FaceDecision, string> = {
   DENIED: 'TỪ CHỐI',
 };
 
+/** Đã cho vào trong thời gian nghỉ: không báo xanh lại, cửa không mở lại. */
+const MAU_DA_CHO_QUA = '#64748b';
+const NHAN_DA_CHO_QUA = 'ĐÃ CHO QUA';
+
+const laKhungLapChoQua = (m: FaceResult) => m.decision === 'ALLOWED' && m.recorded === false;
+
 interface DongNhatKy {
   stt: number;
   gio: string;
@@ -175,6 +181,8 @@ export function QuetMatPage() {
   /** Cờ "đang bay": nhịp mới bỏ qua khi nhịp trước chưa trả về, tránh dồn request. */
   const dangBayRef = useRef(false);
   const sttRef = useRef(0);
+  /** pendingId đã có dòng nhật ký — một lượt chờ chốt chỉ lên nhật ký một lần. */
+  const choDaGhiRef = useRef(new Set<string>());
 
   /* ── Camera: mở khi vào trang, TẮT HẲN khi rời trang ── */
   useEffect(() => {
@@ -241,13 +249,14 @@ export function QuetMatPage() {
       const vy = leY + y * tiLe;
       const vw = w * tiLe;
       const vh = h * tiLe;
-      const mau = MAU[mat.decision];
+      const lap = laKhungLapChoQua(mat);
+      const mau = lap ? MAU_DA_CHO_QUA : MAU[mat.decision];
 
       ctx.strokeStyle = mau;
       ctx.lineWidth = 3;
       ctx.strokeRect(vx, vy, vw, vh);
 
-      const diem = `${NHAN[mat.decision]} · ${(mat.similarity * 100).toFixed(0)}%`;
+      const diem = `${lap ? NHAN_DA_CHO_QUA : NHAN[mat.decision]} · ${(mat.similarity * 100).toFixed(0)}%`;
       const chu = mat.reason ? `${diem} · ${mat.reason}` : diem;
       const rongChu = ctx.measureText(chu).width + 12;
       // Nhãn nằm trên khung, tụt xuống trong khung khi mặt sát mép trên.
@@ -307,9 +316,19 @@ export function QuetMatPage() {
   }, []);
 
   const themNhatKy = useCallback((mats: FaceResult[]) => {
-    if (mats.length === 0) return;
+    // Chỉ thêm dòng khi khung thật sự là một sự kiện mới: backend đã ghi (recorded),
+    // hoặc một lượt chờ chốt mới. Kiosk bắn 2 khung/giây, thêm mọi khung là spam.
+    const moi = mats.filter(m => {
+      if (m.decision === 'PENDING') {
+        if (!m.pendingId || choDaGhiRef.current.has(m.pendingId)) return false;
+        choDaGhiRef.current.add(m.pendingId);
+        return true;
+      }
+      return m.recorded !== false;
+    });
+    if (moi.length === 0) return;
     const gio = new Date().toLocaleTimeString('vi-VN');
-    const dong = mats.map(m => ({
+    const dong = moi.map(m => ({
       stt: ++sttRef.current,
       gio,
       decision: m.decision,

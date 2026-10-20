@@ -38,6 +38,11 @@ export interface FaceResult {
    * hiện rõ `MOVED_OUT`, đừng để chìm sau cái tên.
    */
   residentStatus?: 'ACTIVE' | 'MOVED_OUT' | null;
+  /**
+   * Khung này vừa ghi một dòng nhật ký mới (và mở cửa nếu ALLOWED). `false` = khung lặp
+   * của lượt đã ghi, ví dụ trong 60 giây nghỉ sau khi đã cho vào. Vắng ở backend cũ.
+   */
+  recorded?: boolean;
 }
 
 /**
