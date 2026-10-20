@@ -12,6 +12,7 @@ export function CaTrucTab({ chiXem }: { chiXem: boolean }) {
   const [ten, setTen] = useState('');
   const [bd, setBd] = useState('06:00');
   const [kt, setKt] = useState('14:00');
+  const [sua, setSua] = useState<{ id: string; ten: string; bd: string; kt: string } | null>(null);
 
   const tai = useCallback(async () => {
     try { setCa(await patrolAdminApi.shifts()); } catch (e) { setLoi(loiCua(e)); }
@@ -41,16 +42,35 @@ export function CaTrucTab({ chiXem }: { chiXem: boolean }) {
       {ca.length ? (
         <div className="table-container"><table>
           <thead><tr><th>Ca</th><th>Giờ</th><th>Trạng thái</th>{!chiXem && <th />}</tr></thead>
-          <tbody>{ca.map(c => (
+          <tbody>{ca.map(c => sua?.id === c.id ? (
+            <tr key={c.id}>
+              <td><input className="form-input" value={sua.ten} onChange={e => setSua({ ...sua, ten: e.target.value })} required /></td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                <input className="form-input" type="time" value={sua.bd} onChange={e => setSua({ ...sua, bd: e.target.value })} required /> –{' '}
+                <input className="form-input" type="time" value={sua.kt} onChange={e => setSua({ ...sua, kt: e.target.value })} required />
+              </td>
+              <td><span className={`badge ${c.dangDung ? 'badge-success' : 'badge-warning'}`}>{c.dangDung ? 'Đang dùng' : 'Đã tắt'}</span></td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                <button type="button" className="btn btn-primary" disabled={!sua.ten.trim() || !sua.bd || !sua.kt} onClick={() => void lam(async () => {
+                  await patrolAdminApi.updateShift(c.id, { ten: sua.ten, gioBatDau: sua.bd, gioKetThuc: sua.kt, dangDung: c.dangDung });
+                  setSua(null);
+                })}>Lưu</button>{' '}
+                <button type="button" className="btn btn-secondary" onClick={() => setSua(null)}>Hủy</button>
+              </td>
+            </tr>
+          ) : (
             <tr key={c.id} style={{ opacity: c.dangDung ? 1 : 0.55 }}>
               <td><b>{c.ten}</b></td>
               <td>{hhmm(c.gioBatDau)} – {hhmm(c.gioKetThuc)} {c.quaDem && <span title="Qua đêm"><Moon className="w-4 h-4" /></span>}</td>
               <td><span className={`badge ${c.dangDung ? 'badge-success' : 'badge-warning'}`}>{c.dangDung ? 'Đang dùng' : 'Đã tắt'}</span></td>
-              {!chiXem && <td><button type="button" className="btn btn-secondary" onClick={() => void lam(() =>
-                c.dangDung
-                  ? patrolAdminApi.disableShift(c.id)
-                  : patrolAdminApi.updateShift(c.id, { ten: c.ten, gioBatDau: hhmm(c.gioBatDau), gioKetThuc: hhmm(c.gioKetThuc), dangDung: true }))}>
-                {c.dangDung ? 'Tắt' : 'Bật'}</button></td>}
+              {!chiXem && <td style={{ whiteSpace: 'nowrap' }}>
+                <button type="button" className="btn btn-secondary"
+                  onClick={() => setSua({ id: c.id, ten: c.ten, bd: hhmm(c.gioBatDau), kt: hhmm(c.gioKetThuc) })}>Sửa</button>{' '}
+                <button type="button" className="btn btn-secondary" onClick={() => void lam(() =>
+                  c.dangDung
+                    ? patrolAdminApi.disableShift(c.id)
+                    : patrolAdminApi.updateShift(c.id, { ten: c.ten, gioBatDau: hhmm(c.gioBatDau), gioKetThuc: hhmm(c.gioKetThuc), dangDung: true }))}>
+                  {c.dangDung ? 'Tắt' : 'Bật'}</button></td>}
             </tr>))}</tbody>
         </table></div>
       ) : <p style={{ color: 'var(--text-muted)' }}>Chưa có ca trực.</p>}
