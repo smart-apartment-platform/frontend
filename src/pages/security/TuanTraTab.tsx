@@ -4,6 +4,7 @@ import { patrolGuardApi, type CaHienTai, type DiemChecklist } from '../../api/pa
 import { filesApi } from '../../api/files';
 import { ApiError } from '../../api/client';
 import { AuthenticatedImage } from '../../components/AuthenticatedImage';
+import { BaoCaoPanel } from '../patrol/BaoCaoPanel';
 
 const loiCua = (e: unknown) => (e instanceof ApiError ? e.detail : 'Không gọi được máy chủ');
 const gio = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '');
@@ -102,6 +103,8 @@ export function TuanTraTab() {
           ))}
         </>
       )}
+      <h3 style={{ fontSize: '.95rem', marginTop: '.5rem' }}>Báo cáo của tôi</h3>
+      <BaoCaoPanel coLoc={false} />
     </section>
   );
 }
