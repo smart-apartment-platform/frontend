@@ -24,7 +24,7 @@ export function BanGiaoKhoi({ ca, onDoi }: { ca: CaHienTai; onDoi: () => void })
     try { await viec(); await tai(); onDoi(); } catch (e) { setLoi(loiCua(e)); } finally { setDangGui(false); }
   };
 
-  if (!bg) return null;
+  if (!bg) return loi ? <div className="badge badge-warning" style={{ display: 'block' }}>{loi}</div> : null;
   const pc = ca.phanCong;
   const cuaCaNay = pc ? bg.daGiao.find(b => b.phanCongGiaoId === pc.id) : undefined;
 
