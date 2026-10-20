@@ -1,4 +1,5 @@
-import { apiFetch } from './client';
+import { apiFetch, ApiError } from './client';
+import { tokens } from './tokens';
 
 const P = '/access/security/patrol/admin';
 
@@ -72,3 +73,100 @@ export const patrolAdminApi = {
   assign: (i: PhanCongInput) => apiFetch<PhanCong>(`${P}/assignments`, { method: 'POST', body: i }),
   unassign: (id: string) => apiFetch<void>(`${P}/assignments/${id}`, { method: 'DELETE' }),
 };
+
+export type TrangThaiDiem = 'OK' | 'VAN_DE';
+
+/** Nguyên văn `TuanTraDto.DiemChecklist`. `trangThai` null = chưa kiểm tra trong ca này. */
+export interface DiemChecklist {
+  diemId: string;
+  ten: string;
+  huongDan: string | null;
+  thuTu: number;
+  dangDung: boolean;
+  trangThai: TrangThaiDiem | null;
+  ghiChu: string | null;
+  anhUrl: string | null;
+  kiemTraLuc: string | null;
+}
+
+/** `phanCong` null = không có ca đang trực hay sắp tới trong 7 ngày. */
+export interface CaHienTai {
+  phanCong: PhanCong | null;
+  dangTrongCa: boolean;
+  batDau: string | null;
+  ketThuc: string | null;
+  tongDiem: number;
+  daKiemTra: number;
+  diem: DiemChecklist[];
+}
+
+export interface DanhDauInput { trangThai: TrangThaiDiem; ghiChu: string | null; anhUrl: string | null }
+
+export interface DongBaoCao {
+  phanCongId: string;
+  ngay: string;
+  caTruc: string;
+  khuVuc: string;
+  baoVe: string;
+  diem: string;
+  trangThai: TrangThaiDiem | 'CHUA_KIEM_TRA';
+  ghiChu: string | null;
+  anhUrl: string | null;
+  kiemTraLuc: string | null;
+}
+
+export interface TongHop {
+  phanCongId: string;
+  ngay: string;
+  caTruc: string;
+  khuVuc: string;
+  baoVe: string;
+  tongDiem: number;
+  daKiemTra: number;
+  ok: number;
+  vanDe: number;
+  chuaKiemTra: number;
+}
+
+export interface BaoCao { from: string; to: string; tongHop: TongHop[]; chiTiet: DongBaoCao[] }
+
+export interface BaoCaoQuery { from: string; to: string; caTrucId?: string; khuVucId?: string }
+
+const ME = '/access/security/patrol/me';
+const R = '/access/security/patrol/reports';
+
+function chuoiTruyVan(q: BaoCaoQuery): string {
+  const p = new URLSearchParams({ from: q.from, to: q.to });
+  if (q.caTrucId) p.set('caTrucId', q.caTrucId);
+  if (q.khuVucId) p.set('khuVucId', q.khuVucId);
+  return p.toString();
+}
+
+export const patrolGuardApi = {
+  current: () => apiFetch<CaHienTai>(`${ME}/current`),
+  myAssignments: (from: string, to: string) => apiFetch<PhanCong[]>(`${ME}/assignments?from=${from}&to=${to}`),
+  mark: (phanCongId: string, diemId: string, i: DanhDauInput) =>
+    apiFetch<DiemChecklist>(`${ME}/assignments/${phanCongId}/checkpoints/${diemId}`, { method: 'PUT', body: i }),
+};
+
+export const patrolReportApi = {
+  report: (q: BaoCaoQuery) => apiFetch<BaoCao>(`${R}?${chuoiTruyVan(q)}`),
+};
+
+/** Tải file Excel kèm token rồi lưu xuống máy (link thẳng không mang được Authorization). */
+export async function taiBaoCaoExcel(q: BaoCaoQuery): Promise<void> {
+  const headers: Record<string, string> = {};
+  const token = tokens.access();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`/api/v1${R}/export.xlsx?${chuoiTruyVan(q)}`, { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.detail || 'Không xuất được báo cáo');
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `bao-cao-tuan-tra_${q.from}_${q.to}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
