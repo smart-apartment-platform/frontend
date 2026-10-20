@@ -5,6 +5,7 @@ import { filesApi } from '../../api/files';
 import { ApiError } from '../../api/client';
 import { AuthenticatedImage } from '../../components/AuthenticatedImage';
 import { BaoCaoPanel } from '../patrol/BaoCaoPanel';
+import { BanGiaoKhoi } from './BanGiaoKhoi';
 
 const loiCua = (e: unknown) => (e instanceof ApiError ? e.detail : 'Không gọi được máy chủ');
 const gio = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '');
@@ -48,6 +49,7 @@ export function TuanTraTab() {
     <section className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem' }}><Footprints className="w-4 h-4" /> Tuần tra</h2>
       {loi && <div className="badge badge-warning" style={{ display: 'block' }}>{loi}</div>}
+      <BanGiaoKhoi ca={ca} onDoi={() => void tai()} />
       {!pc ? (
         <p style={{ color: 'var(--text-muted)' }}>Bạn không có ca trực nào hôm nay hoặc trong 7 ngày tới.</p>
       ) : (

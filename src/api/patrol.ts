@@ -170,3 +170,34 @@ export async function taiBaoCaoExcel(q: BaoCaoQuery): Promise<void> {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export interface VanDeBanGiao { diem: string; ghiChu: string | null; anhUrl: string | null }
+export interface SuCoBanGiao { id: string; tieuDe: string; mucDo: string; viTri: string; trangThai: string }
+export interface NoiDungBanGiao { tongDiem: number; daKiemTra: number; vanDe: VanDeBanGiao[]; suCoMo: SuCoBanGiao[] }
+
+/** Nguyên văn `BanGiaoDto.BanGiaoView`. `nhanCaTruc` null = không có ca sau; `nguoiNhan` null = chưa nhận. */
+export interface BanGiao {
+  id: string;
+  phanCongGiaoId: string;
+  ngay: string;
+  caTruc: string;
+  khuVuc: string;
+  nguoiGiao: string;
+  ghiChu: string | null;
+  giaoLuc: string;
+  nhanNgay: string | null;
+  nhanCaTruc: string | null;
+  nguoiNhan: string | null;
+  nhanLuc: string | null;
+  noiDung: NoiDungBanGiao;
+}
+
+export interface BanGiaoCuaToi { daGiao: BanGiao[]; choNhan: BanGiao[] }
+
+export const patrolHandoverApi = {
+  mine: () => apiFetch<BanGiaoCuaToi>(`${ME}/handovers`),
+  handover: (phanCongId: string, ghiChu: string | null) =>
+    apiFetch<BanGiao>(`${ME}/assignments/${phanCongId}/handover`, { method: 'POST', body: { ghiChu } }),
+  receive: (id: string) => apiFetch<BanGiao>(`${ME}/handovers/${id}/receive`, { method: 'POST' }),
+  report: (from: string, to: string) => apiFetch<BanGiao[]>(`${R}/handovers?from=${from}&to=${to}`),
+};
