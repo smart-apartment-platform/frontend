@@ -190,6 +190,8 @@ export interface BanGiao {
   nguoiNhan: string | null;
   nhanLuc: string | null;
   noiDung: NoiDungBanGiao;
+  /** true chi trong choNhan khi ca nhan cua toi dang trong ca. */
+  coTheNhan: boolean;
 }
 
 export interface BanGiaoCuaToi { daGiao: BanGiao[]; choNhan: BanGiao[] }

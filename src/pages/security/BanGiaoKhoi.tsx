@@ -17,7 +17,11 @@ export function BanGiaoKhoi({ ca, onDoi }: { ca: CaHienTai; onDoi: () => void })
   const tai = useCallback(async () => {
     try { setBg(await patrolHandoverApi.mine()); } catch (e) { setLoi(loiCua(e)); }
   }, []);
-  useEffect(() => { void tai(); }, [tai]);
+  useEffect(() => {
+    void tai();
+    const t = setInterval(() => { void tai(); }, 60_000);
+    return () => clearInterval(t);
+  }, [tai]);
 
   const lam = async (viec: () => Promise<unknown>) => {
     setLoi(null); setDangGui(true);
@@ -38,10 +42,10 @@ export function BanGiaoKhoi({ ca, onDoi }: { ca: CaHienTai; onDoi: () => void })
           </div>
           <BanGiaoChiTiet bg={b} />
           <button type="button" className="btn btn-primary" style={{ marginTop: '.6rem' }}
-            disabled={dangGui || !ca.dangTrongCa} onClick={() => void lam(() => patrolHandoverApi.receive(b.id))}>
+            disabled={dangGui || !b.coTheNhan} onClick={() => void lam(() => patrolHandoverApi.receive(b.id))}>
             <CheckCircle2 className="w-4 h-4" /> Đã nhận
           </button>
-          {!ca.dangTrongCa && <small style={{ marginLeft: '.5rem', color: 'var(--text-muted)' }}>Xác nhận được khi vào ca.</small>}
+          {!b.coTheNhan && <small style={{ marginLeft: '.5rem', color: 'var(--text-muted)' }}>Xác nhận được khi vào ca</small>}
         </div>
       ))}
       {pc && cuaCaNay && (
