@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { patrolHandoverApi, type BanGiao } from '../../api/patrol';
 import { ApiError } from '../../api/client';
 import { BanGiaoChiTiet } from './BanGiaoChiTiet';
-import { congNgay, dauTuan, isoNgay } from './tuan';
+import { congNgay, dauTuan, isoNgay, nhanCa } from './tuan';
 
 const loiCua = (e: unknown) => (e instanceof ApiError ? e.detail : 'Không gọi được máy chủ');
 const gio = (iso: string | null) =>
@@ -44,7 +44,7 @@ export function BanGiaoPanel() {
               <td>{b.ngay}</td><td>{b.caTruc}</td><td>{b.khuVuc}</td><td>{b.nguoiGiao}</td><td>{gio(b.giaoLuc)}</td>
               <td>{b.nguoiNhan
                 ? <span className="badge badge-success">{b.nguoiNhan} nhận {gio(b.nhanLuc)}</span>
-                : <span className="badge badge-warning">{b.nhanCaTruc ? `Chờ ca ${b.nhanCaTruc} nhận` : 'Không có ca sau'}</span>}</td>
+                : <span className="badge badge-warning">{b.nhanCaTruc ? `Chờ ${nhanCa(b.nhanCaTruc)} nhận` : 'Không có ca sau'}</span>}</td>
             </tr>,
             mo === b.id && <tr key={`${b.id}-ct`}><td /><td colSpan={6}><BanGiaoChiTiet bg={b} /></td></tr>,
           ])}</tbody>

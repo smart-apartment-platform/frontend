@@ -27,5 +27,6 @@ export function nhanNgay(d: Date): string {
 
 /** Tên ca đã có tiền tố "Ca " thì giữ nguyên, tránh "Ca Ca A". */
 export function nhanCa(ten: string): string {
-  return /^ca\s/i.test(ten) ? ten : `Ca ${ten}`;
+  const t = ten.trim();
+  return /^ca\s/i.test(t) ? t : `Ca ${t}`;
 }
