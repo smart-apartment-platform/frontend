@@ -3,6 +3,7 @@ import { ArrowRightLeft, CheckCircle2, Clock } from 'lucide-react';
 import { patrolHandoverApi, type BanGiaoCuaToi, type CaHienTai } from '../../api/patrol';
 import { ApiError } from '../../api/client';
 import { BanGiaoChiTiet } from '../patrol/BanGiaoChiTiet';
+import { nhanCa } from '../patrol/tuan';
 
 const loiCua = (e: unknown) => (e instanceof ApiError ? e.detail : 'Không gọi được máy chủ');
 
@@ -53,7 +54,7 @@ export function BanGiaoKhoi({ ca, onDoi }: { ca: CaHienTai; onDoi: () => void })
           <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
             {cuaCaNay.nguoiNhan
               ? <><CheckCircle2 className="w-4 h-4" style={{ color: 'var(--success-color)' }} /> Đã bàn giao — {cuaCaNay.nguoiNhan} đã nhận</>
-              : <><Clock className="w-4 h-4" /> Đã bàn giao — {cuaCaNay.nhanCaTruc ? `chờ ca ${cuaCaNay.nhanCaTruc} nhận` : 'không có ca sau, chờ quản lý xem'}</>}
+              : <><Clock className="w-4 h-4" /> Đã bàn giao — {cuaCaNay.nhanCaTruc ? `chờ ${nhanCa(cuaCaNay.nhanCaTruc)} nhận` : 'không có ca sau, chờ quản lý xem'}</>}
           </div>
         </div>
       )}

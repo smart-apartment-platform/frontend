@@ -1,5 +1,6 @@
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import type { BanGiao } from '../../api/patrol';
+import { nhanCa } from './tuan';
 import { AuthenticatedImage } from '../../components/AuthenticatedImage';
 
 const gio = (iso: string | null) =>
@@ -13,7 +14,7 @@ export function BanGiaoChiTiet({ bg }: { bg: BanGiao }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>
       <div>
-        <b>{bg.khuVuc}</b> · Ca {bg.caTruc} {bg.ngay} · Giao bởi <b>{bg.nguoiGiao}</b> lúc {gio(bg.giaoLuc)}
+        <b>{bg.khuVuc}</b> · {nhanCa(bg.caTruc)} {bg.ngay} · Giao bởi <b>{bg.nguoiGiao}</b> lúc {gio(bg.giaoLuc)}
       </div>
       <div>Tuần tra: <b>{n.daKiemTra}/{n.tongDiem}</b> điểm đã kiểm tra</div>
       {bg.ghiChu && <div style={{ whiteSpace: 'pre-wrap' }}>Ghi chú: {bg.ghiChu}</div>}

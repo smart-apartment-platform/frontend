@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Search } from 'lucide-react';
 import { patrolAdminApi, patrolReportApi, taiBaoCaoExcel, type BaoCao, type BaoCaoQuery, type CaTruc, type KhuVuc } from '../../api/patrol';
 import { ApiError } from '../../api/client';
@@ -13,7 +13,7 @@ const NHAN: Record<string, { text: string; cls: string }> = {
 };
 
 /** Báo cáo tuần tra: lọc ngày (+ ca, khu vực nếu coLoc), bảng tổng hợp/chi tiết, xuất Excel. */
-export function BaoCaoPanel({ coLoc }: { coLoc: boolean }) {
+export function BaoCaoPanel({ coLoc, lamMoi }: { coLoc: boolean; lamMoi?: number }) {
   const homNay = new Date();
   const [q, setQ] = useState<BaoCaoQuery>({ from: isoNgay(dauTuan(homNay)), to: isoNgay(congNgay(dauTuan(homNay), 6)) });
   const [bc, setBc] = useState<BaoCao | null>(null);
@@ -39,6 +39,15 @@ export function BaoCaoPanel({ coLoc }: { coLoc: boolean }) {
     // Chỉ tải lần đầu; sau đó người dùng bấm "Xem".
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // `lamMoi` đổi (không tính lần đầu) → chạy lại truy vấn đang hiển thị.
+  const lamMoiTruoc = useRef(lamMoi);
+  useEffect(() => {
+    if (lamMoiTruoc.current === lamMoi) return;
+    lamMoiTruoc.current = lamMoi;
+    void xem(daXem ?? q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lamMoi]);
 
   const xuat = async () => {
     if (!daXem) return;

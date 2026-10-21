@@ -98,6 +98,7 @@ export interface CaHienTai {
   tongDiem: number;
   daKiemTra: number;
   diem: DiemChecklist[];
+  daBanGiao: boolean;
 }
 
 export interface DanhDauInput { trangThai: TrangThaiDiem; ghiChu: string | null; anhUrl: string | null }

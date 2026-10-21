@@ -24,3 +24,8 @@ const THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 export function nhanNgay(d: Date): string {
   return `${THU[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
 }
+
+/** Tên ca đã có tiền tố "Ca " thì giữ nguyên, tránh "Ca Ca A". */
+export function nhanCa(ten: string): string {
+  return /^ca\s/i.test(ten) ? ten : `Ca ${ten}`;
+}
