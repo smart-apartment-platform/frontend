@@ -2,7 +2,7 @@ import { apiFetch } from './client';
 
 export type DoorStatus = 'CHO_DUYET' | 'HOAT_DONG' | 'VO_HIEU';
 
-/** Nguyên văn `AccessDto.DoorResponse`. `cameras` là TÊN các camera đang ghép, không phải id. */
+/** Nguyên văn `AccessDto.DoorResponse`. `cameras` là TÊN các camera quét mặt của cổng gắn cửa này, không phải id. */
 export interface Door {
   id: string;
   deviceId: string;
