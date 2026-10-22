@@ -34,6 +34,11 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/parcels': ['ADMIN', 'MANAGER'],
   // Lịch sử ca khẩn cấp: bảo vệ và ban quản lý cùng xem (gateway cho GET). Tiếp nhận/đóng ca nằm ở banner.
   '/emergencies': ['ADMIN', 'MANAGER', 'SECURITY'],
+  // Admin cấu hình tuần tra; ban quản lý xem lịch trực (gateway chỉ cho MANAGER GET).
+  '/patrol-admin': ['ADMIN', 'MANAGER'],
+  '/patrol-reports': ['ADMIN', 'MANAGER'],
+  // Đích của link ảnh trong file Excel báo cáo tuần tra.
+  '/xem-anh': ['ADMIN', 'MANAGER', 'SECURITY'],
   '/facilities': ['ADMIN', 'MANAGER'],
   // Chỉ SECURITY: gateway đặt /api/v1/access/** là hasRole("SECURITY"), cư dân và
   // cả ADMIN/MANAGER đều bị 403. Cho họ thấy menu chỉ tổ dẫn vào màn hình chết.

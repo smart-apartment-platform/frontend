@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { CheckCircle2, RefreshCw } from 'lucide-react';
 import type { SecurityOutlet } from './shared';
+import { useTrongCa } from '../../auth/useTrongCa';
+import { NgoaiCaBanner } from '../../components/NgoaiCaBanner';
 
 /**
  * Khung chung của nhóm "Kiểm soát ra vào". Không tự gọi API: mỗi tab tự lấy dữ liệu của
@@ -12,6 +14,7 @@ export function SecurityLayout() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [notice, setNotice] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
 
+  const { chiXem } = useTrongCa();
   const { pathname } = useLocation();
   useEffect(() => { setNotice(null); }, [pathname]);
 
@@ -22,7 +25,7 @@ export function SecurityLayout() {
   }, [autoRefresh]);
 
   const notify = useCallback<SecurityOutlet['notify']>((text, kind = 'ok') => setNotice(text ? { text, kind } : null), []);
-  const context = useMemo<SecurityOutlet>(() => ({ refreshKey, notify }), [refreshKey, notify]);
+  const context = useMemo<SecurityOutlet>(() => ({ refreshKey, notify, chiXem }), [refreshKey, notify, chiXem]);
 
   return <div className="fade-in" style={{ display: 'grid', gap: '1.25rem' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -32,6 +35,7 @@ export function SecurityLayout() {
         <button className="btn btn-secondary" onClick={() => { setNotice(null); setRefreshKey(k => k + 1); }}><RefreshCw className="w-4 h-4" /> Làm mới</button>
       </div>
     </div>
+    {chiXem && <NgoaiCaBanner />}
     {notice?.kind === 'ok' && <div style={{ color: 'var(--success-color)', display: 'flex', alignItems: 'center', gap: '.5rem' }}><CheckCircle2 className="w-4 h-4" />{notice.text}</div>}
     {notice?.kind === 'error' && <div role="alert" style={{ color: 'var(--danger-color)' }}>{notice.text}</div>}
     <Outlet context={context} />

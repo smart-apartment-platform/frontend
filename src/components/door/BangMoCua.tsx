@@ -19,7 +19,8 @@ function tenCua(d: Door) { return d.ten?.trim() || d.deviceId; }
  * @param doorId không truyền = mọi cửa đã duyệt; chuỗi = chỉ cửa của cổng đang chọn;
  *               null = cổng đang chọn chưa có bộ cửa.
  */
-export function BangMoCua({ doorId }: { doorId?: string | null }) {
+/** chiXem: bảo vệ ngoài ca (spec Q5) — khóa nút mở cửa, gateway cũng chặn. */
+export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; chiXem?: boolean }) {
   const [doors, setDoors] = useState<Door[]>([]);
   const [dangGui, setDangGui] = useState<Set<string>>(new Set());
   const [loi, setLoi] = useState('');
@@ -87,7 +88,7 @@ export function BangMoCua({ doorId }: { doorId?: string | null }) {
                 key={d.id}
                 className="btn btn-primary"
                 style={{ justifyContent: 'space-between', padding: '0.8rem 1rem', background: dangMo ? 'var(--success-color)' : undefined }}
-                disabled={!d.trucTuyen || cho || dangMo}
+                disabled={!d.trucTuyen || cho || dangMo || chiXem}
                 onClick={() => void mo(d)}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>

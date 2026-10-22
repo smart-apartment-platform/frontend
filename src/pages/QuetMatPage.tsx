@@ -6,6 +6,8 @@ import {
 import { ApiError } from '../api/client';
 import { quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
 import { useToast } from '../hooks/useToast';
+import { useTrongCa } from '../auth/useTrongCa';
+import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import { BangMoCua } from '../components/door/BangMoCua';
 import { gatesApi, type Gate } from '../api/gates';
 
@@ -124,6 +126,7 @@ function catMat(nguon: HTMLCanvasElement, bbox: number[]): string | null {
 }
 
 export function QuetMatPage() {
+  const { chiXem } = useTrongCa();
   const [gate, setGate] = useState('CONG_CHINH');
   const [direction, setDirection] = useState<Direction>('IN');
   /**
@@ -383,7 +386,7 @@ export function QuetMatPage() {
         setCanhBao(
           e.status === 401
             ? 'Phiên đăng nhập đã hết hạn. Tải lại trang và đăng nhập lại để quét tiếp.'
-            : 'Tài khoản này không có quyền quét mặt tại cổng (cần vai trò SECURITY).'
+            : e.detail || 'Tài khoản này không có quyền quét mặt tại cổng (cần vai trò SECURITY).'
         );
         return;
       }
@@ -462,6 +465,8 @@ export function QuetMatPage() {
         </div>
       )}
 
+      {chiXem && <NgoaiCaBanner />}
+
       {/* Tiêu đề + điều khiển */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -474,7 +479,7 @@ export function QuetMatPage() {
           className={`btn ${dangQuet ? 'btn-secondary' : 'btn-primary'}`}
           style={{ padding: '0.625rem 1.25rem', fontSize: '0.9rem' }}
           onClick={doiTrangThaiQuet}
-          disabled={!!loiCamera || !quetDuoc}
+          disabled={!!loiCamera || !quetDuoc || (chiXem && !dangQuet)}
         >
           {dangQuet ? <><Square className="w-4 h-4" /> Dừng quét</> : <><Play className="w-4 h-4" /> Bắt đầu quét</>}
         </button>
@@ -589,7 +594,7 @@ export function QuetMatPage() {
         {/* ── Cột phải: chờ chốt + nhật ký ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Nút mở cửa tay: mỗi cửa một nút, bấm là mở */}
-          <BangMoCua doorId={congChon ? (doorCong?.id ?? null) : undefined} />
+          <BangMoCua doorId={congChon ? (doorCong?.id ?? null) : undefined} chiXem={chiXem} />
 
           {/* Đang chờ bảo vệ chốt */}
           <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
@@ -676,7 +681,7 @@ export function QuetMatPage() {
                       <button
                         className="btn btn-primary"
                         style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
-                        disabled={dangChot === p.pendingId}
+                        disabled={dangChot === p.pendingId || chiXem}
                         onClick={() => void chot(p.pendingId, true)}
                       >
                         {dangChot === p.pendingId ? <Loader2 className="w-4 h-4 spin" /> : <Check className="w-4 h-4" />} Cho vào
@@ -684,7 +689,7 @@ export function QuetMatPage() {
                       <button
                         className="btn btn-secondary"
                         style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.8rem', color: '#f43f5e' }}
-                        disabled={dangChot === p.pendingId}
+                        disabled={dangChot === p.pendingId || chiXem}
                         onClick={() => void chot(p.pendingId, false)}
                       >
                         <Ban className="w-4 h-4" /> Từ chối

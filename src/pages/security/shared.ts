@@ -3,7 +3,7 @@ import type { AccessEvent, SecurityIncident } from '../../api/access';
 import { ApiError } from '../../api/client';
 
 /** Layout truyền xuống mọi tab: tín hiệu làm mới + cách báo thông điệp lên dải chung. */
-export type SecurityOutlet = { refreshKey: number; notify: (text: string, kind?: 'ok' | 'error') => void };
+export type SecurityOutlet = { refreshKey: number; notify: (text: string, kind?: 'ok' | 'error') => void; chiXem: boolean };
 export function useSecurityOutlet() { return useOutletContext<SecurityOutlet>(); }
 
 export function errorText(error: unknown) { return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.'; }

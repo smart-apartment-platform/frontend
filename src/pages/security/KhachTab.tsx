@@ -33,7 +33,7 @@ function endOfTodayLocal() {
 const emptyWalkIn = () => ({ fullName: '', phone: '', apartmentCode: '', plateNumber: '', validToLocal: endOfTodayLocal() });
 
 export function KhachTab() {
-  const { refreshKey, notify } = useSecurityOutlet();
+  const { refreshKey, notify, chiXem } = useSecurityOutlet();
   const [code, setCode] = useState('');
   const [direction, setDirection] = useState<'IN' | 'OUT'>('IN');
   const [result, setResult] = useState<(GateScanResult & { direction: 'IN' | 'OUT'; kind: 'allowed' | 'denied' | 'error'; code: string; at: Date }) | null>(null);
@@ -153,10 +153,10 @@ export function KhachTab() {
           <button type="button" className={`btn ${direction === 'OUT' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setDirection('OUT')}><LogOut className="w-4 h-4" /> Ra</button>
         </div>
         <label className="form-group" style={{ marginBottom: 0, flex: '1 1 220px' }}>Mã khách<input className="form-input" value={code} onChange={e => setCode(e.target.value)} placeholder="Gõ mã 12 ký tự, có hay không có gạch đều được" autoComplete="off" /></label>
-        <button className="btn btn-primary" type="submit" disabled={scanning}>{scanning ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Kiểm tra</button>
+        <button className="btn btn-primary" type="submit" disabled={scanning || chiXem}>{scanning ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Kiểm tra</button>
       </form>
       <div style={{ marginTop: '.75rem' }}>
-        <button type="button" className="btn btn-secondary" onClick={() => setCameraOn(on => !on)}>
+        <button type="button" className="btn btn-secondary" disabled={chiXem} onClick={() => setCameraOn(on => !on)}>
           {cameraOn ? <><CameraOff className="w-4 h-4" /> Tắt camera</> : <><Camera className="w-4 h-4" /> Mở camera quét QR</>}
         </button>
         {cameraOn && <QuetQrCamera paused={scanning} direction={direction} resetKey={cameraReset} onCode={qr => void scan(qr, direction)} />}
@@ -186,7 +186,7 @@ export function KhachTab() {
         <label className="form-group" style={{ marginBottom: 0 }}>Căn hộ<input className="form-input" required maxLength={20} value={walkIn.apartmentCode} onChange={e => setWalkIn({ ...walkIn, apartmentCode: e.target.value })} placeholder="A1-101" /></label>
         <label className="form-group" style={{ marginBottom: 0 }}>Biển số<input className="form-input" maxLength={20} value={walkIn.plateNumber} onChange={e => setWalkIn({ ...walkIn, plateNumber: e.target.value })} placeholder="Không bắt buộc" /></label>
         <label className="form-group" style={{ marginBottom: 0 }}>Hiệu lực đến<input className="form-input" type="datetime-local" required value={walkIn.validToLocal} onChange={e => setWalkIn({ ...walkIn, validToLocal: e.target.value })} /></label>
-        <button className="btn btn-primary" type="submit" disabled={creating}>{creating ? <RefreshCw className="w-4 h-4 spin" /> : <UserPlus className="w-4 h-4" />} Tạo lượt</button>
+        <button className="btn btn-primary" type="submit" disabled={creating || chiXem}>{creating ? <RefreshCw className="w-4 h-4 spin" /> : <UserPlus className="w-4 h-4" />} Tạo lượt</button>
       </form>
     </section>
 
@@ -198,13 +198,13 @@ export function KhachTab() {
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           {v.status === 'CHO_DUYET' && <>
             <span className="badge badge-warning">Chờ cư dân</span>
-            <button className="btn btn-secondary" disabled={busyId === v.id} onClick={() => confirmByPhone(v)}><Phone className="w-4 h-4" /> Đã xác nhận qua điện thoại</button>
-            <button className="btn btn-secondary" disabled={busyId === v.id} onClick={() => rejectForResident(v)}><XCircle className="w-4 h-4" /> Từ chối hộ</button>
-            <button className="btn btn-secondary" disabled={busyId === v.id} onClick={() => void act(v, () => visitorsApi.cancel(v.id), 'Đã hủy lượt khách.')}>Hủy</button>
+            <button className="btn btn-secondary" disabled={busyId === v.id || chiXem} onClick={() => confirmByPhone(v)}><Phone className="w-4 h-4" /> Đã xác nhận qua điện thoại</button>
+            <button className="btn btn-secondary" disabled={busyId === v.id || chiXem} onClick={() => rejectForResident(v)}><XCircle className="w-4 h-4" /> Từ chối hộ</button>
+            <button className="btn btn-secondary" disabled={busyId === v.id || chiXem} onClick={() => void act(v, () => visitorsApi.cancel(v.id), 'Đã hủy lượt khách.')}>Hủy</button>
           </>}
           {v.status === 'HIEU_LUC' && <>
             <span className="badge badge-success">{v.approvalMethod === 'BAO_VE_GOI_DIEN' ? 'Đã xác nhận qua điện thoại' : 'Cư dân đã đồng ý'}</span>
-            <button className="btn btn-primary" disabled={scanning} onClick={() => void scan(v.code, 'IN')}><LogIn className="w-4 h-4" /> Cho vào</button>
+            <button className="btn btn-primary" disabled={scanning || chiXem} onClick={() => void scan(v.code, 'IN')}><LogIn className="w-4 h-4" /> Cho vào</button>
           </>}
           {v.status === 'TU_CHOI' && <button className="btn btn-secondary" onClick={() => setHidden(h => new Set(h).add(v.id))}>Ẩn</button>}
         </div>
@@ -221,7 +221,7 @@ export function KhachTab() {
         {inside.length ? inside.map(v => <div key={v.code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '.6rem 0', borderTop: '1px solid var(--surface-border)' }}>
           <div><b>{v.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {v.apartmentCode ?? '—'} · vào {timeText(v.enteredAt)}</small>
             {v.overdue && <small style={{ display: 'block', color: 'var(--warning-color)' }}>⚠ Quá giờ, chưa ra</small>}</div>
-          <button className="btn btn-secondary" disabled={scanning} onClick={() => void scan(v.code, 'OUT')}><LogOut className="w-4 h-4" /> Ghi ra</button>
+          <button className="btn btn-secondary" disabled={scanning || chiXem} onClick={() => void scan(v.code, 'OUT')}><LogOut className="w-4 h-4" /> Ghi ra</button>
         </div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Không có khách trong tòa.</p>}
       </section>
     </div>
