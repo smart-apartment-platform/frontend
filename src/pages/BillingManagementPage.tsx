@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { invoicesApi, type Invoice, type InvoiceItemInput, type GenerateResult } from '../api/invoices';
+import {
+  invoicesApi, coChiSo, tienTheoChiSo, LOAI_PHI_CHI_SO,
+  type Invoice, type InvoiceItemInput, type GenerateResult, type FeeType,
+} from '../api/invoices';
 import { apartmentsApi, type Apartment } from '../api/apartments';
 import { TEN_LOAI_PHI } from '../api/phiCuaToi';
 import { ApiError } from '../api/client';
@@ -133,9 +136,23 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
    */
   const [dongPhi, setDongPhi] = useState<InvoiceItemInput[]>(
     inv?.items.length
-      ? inv.items.map(i => ({ feeTypeCode: i.feeTypeCode, amount: i.amount }))
+      ? inv.items.map(i => ({
+          feeTypeCode: i.feeTypeCode, amount: i.amount,
+          chiSoCu: i.chiSoCu, chiSoMoi: i.chiSoMoi, donGia: i.donGia,
+        }))
       : [{ feeTypeCode: 'MANAGEMENT', amount: 0 }],
   );
+  // Đơn giá gợi ý cho dòng điện/nước (bảng `fee_type`). Không nạp được thì vẫn nhập tay được.
+  const [loaiPhi, setLoaiPhi] = useState<FeeType[]>([]);
+  useEffect(() => {
+    let huy = false;
+    invoicesApi.feeTypes().then(ds => { if (!huy) setLoaiPhi(ds); }).catch(() => {});
+    return () => { huy = true; };
+  }, []);
+  const giaMacDinh = (ma: string) => loaiPhi.find(f => f.code === ma)?.unitPrice ?? 0;
+  const donVi = (ma: string) => loaiPhi.find(f => f.code === ma)?.unit ?? (ma === 'ELECTRIC' ? 'kWh' : 'm3');
+  /** Ô số để trống -> undefined (khác 0). */
+  const soHoacTrong = (v: string) => (v.trim() === '' ? undefined : Number(v));
   const [saving, setSaving] = useState(false);
   const [loi, setLoi] = useState('');
 
@@ -204,9 +221,20 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
     try {
       // Backend đánh @NotEmpty trên items: gửi danh sách rỗng là 400 với thông điệp khó hiểu,
       // nên chặn ngay ở đây bằng câu nói được việc hơn.
-      const items = dongPhi
-        .map(d => ({ feeTypeCode: d.feeTypeCode, amount: Number(d.amount) || 0 }))
-        .filter(d => d.amount > 0);
+      const dongChiSo = dongPhi.filter(coChiSo);
+      if (dongChiSo.some(d => d.chiSoCu == null || d.chiSoMoi == null)) {
+        setLoi('Dòng điện/nước cần nhập đủ chỉ số cũ và chỉ số mới (hoặc để trống cả hai để nhập số tiền).');
+        setSaving(false);
+        return;
+      }
+      if (dongChiSo.some(d => d.chiSoMoi! < d.chiSoCu!)) {
+        setLoi('Chỉ số mới phải lớn hơn hoặc bằng chỉ số cũ.');
+        setSaving(false);
+        return;
+      }
+      const items: InvoiceItemInput[] = dongPhi
+        .map(d => (coChiSo(d) ? d : { feeTypeCode: d.feeTypeCode, amount: Number(d.amount) || 0 }))
+        .filter(d => coChiSo(d) || d.amount > 0);
       if (items.length === 0) {
         setLoi('Hóa đơn phải có ít nhất một khoản phí lớn hơn 0.');
         setSaving(false);
@@ -341,15 +369,55 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   {idx === 0 && <label className="form-label">Số tiền</label>}
-                  <input className="form-input" type="number" min="0" placeholder="0" value={d.amount}
-                    onChange={e => suaDong(idx, { amount: Number(e.target.value) })}
-                    disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
+                  {coChiSo(d) ? (
+                    <input className="form-input" type="text" readOnly tabIndex={-1}
+                      title="Tự tính từ chỉ số × đơn giá"
+                      value={(() => {
+                        const t = tienTheoChiSo(d, giaMacDinh(d.feeTypeCode));
+                        return t == null ? '—' : (t / 1000).toLocaleString('vi-VN');
+                      })()}
+                      style={{ opacity: 0.7 }} />
+                  ) : (
+                    <input className="form-input" type="number" min="0" placeholder="0" value={d.amount}
+                      onChange={e => suaDong(idx, { amount: Number(e.target.value) })}
+                      disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
+                  )}
                 </div>
                 <button type="button" className="btn-icon" aria-label="Xóa khoản phí"
                   onClick={() => xoaDong(idx)} disabled={!canEditFull || dongPhi.length === 1}
                   style={{ height: 38, opacity: !canEditFull || dongPhi.length === 1 ? 0.4 : 1 }}>
                   <Trash2 className="w-4 h-4" />
                 </button>
+                {LOAI_PHI_CHI_SO.includes(d.feeTypeCode) && (
+                  <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.625rem' }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" style={{ fontSize: '0.75rem' }}>Chỉ số cũ</label>
+                      <input className="form-input" type="number" min="0" max="99999999" step="0.01" value={d.chiSoCu ?? ''}
+                        onChange={e => suaDong(idx, { chiSoCu: soHoacTrong(e.target.value) })}
+                        disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" style={{ fontSize: '0.75rem' }}>Chỉ số mới</label>
+                      <input className="form-input" type="number" min="0" max="99999999" step="0.01" value={d.chiSoMoi ?? ''}
+                        onChange={e => suaDong(idx, { chiSoMoi: soHoacTrong(e.target.value) })}
+                        disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" style={{ fontSize: '0.75rem' }}>Đơn giá (đ/{donVi(d.feeTypeCode)})</label>
+                      <input className="form-input" type="number" min="1" max="10000000" step="1" value={d.donGia ?? ''}
+                        placeholder={giaMacDinh(d.feeTypeCode) > 0 ? String(giaMacDinh(d.feeTypeCode)) : 'Nhập đơn giá'}
+                        onChange={e => suaDong(idx, { donGia: soHoacTrong(e.target.value) })}
+                        disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
+                    </div>
+                    {coChiSo(d) && d.chiSoCu != null && d.chiSoMoi != null && (
+                      <div style={{ gridColumn: '1 / -1', fontSize: '0.75rem', color: d.chiSoMoi < d.chiSoCu ? 'var(--danger-color)' : 'var(--text-muted)' }}>
+                        {d.chiSoMoi < d.chiSoCu
+                          ? 'Chỉ số mới nhỏ hơn chỉ số cũ'
+                          : `${(d.chiSoMoi - d.chiSoCu).toLocaleString('vi-VN')} ${donVi(d.feeTypeCode)} × ${(d.donGia ?? giaMacDinh(d.feeTypeCode)).toLocaleString('vi-VN')} đ — số tiền do hệ thống tính khi lưu`}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
             <button type="button" className="btn btn-secondary" onClick={themDong} disabled={!canEditFull}

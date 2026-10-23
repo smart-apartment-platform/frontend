@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, apiFetchBlob } from './client';
 import type { Trang } from './trang';
 
 /**
@@ -12,6 +12,12 @@ export interface DongKhoanPhi {
   name: string;
   amount: number;
   feeTypeCode: string;
+  // Chỉ dòng điện/nước nhập chỉ số mới có; đơn giá là VND đầy đủ, snapshot lúc lập hóa đơn.
+  unit: string | null;
+  chiSoCu: number | null;
+  chiSoMoi: number | null;
+  soLuong: number | null;
+  donGia: number | null;
 }
 
 export type TrangThaiHoaDon = 'UNPAID' | 'PROCESSING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
@@ -159,6 +165,31 @@ export const phiCuaToiApi = {
     return res;
   },
 
+  /** PDF hóa đơn / biên nhận của căn mình (404 nếu hóa đơn thuộc căn khác). */
+  taiPdf: async (hd: Pick<HoaDon, 'id' | 'apartmentCode' | 'period'>) => {
+    const blob = await apiFetchBlob(`/billing/invoices/toi/${hd.id}/pdf`);
+    luuFile(blob, `hoa-don-${hd.apartmentCode}-${hd.period}.pdf`);
+  },
+
   lichSu: (page = 0, size = 50) =>
     apiFetch<Trang<GiaoDich>>(`/billing/payments/toi?page=${page}&size=${size}`),
 };
+
+/** Cho trình duyệt tải một Blob về máy dưới tên cho trước. */
+export function luuFile(blob: Blob, tenFile: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = tenFile;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** "chỉ số cũ → mới = N kWh × đơn giá" cho dòng điện/nước; null với dòng thường. */
+export function moTaChiSo(d: DongKhoanPhi): string | null {
+  if (d.soLuong == null || d.donGia == null) return null;
+  const so = (v: number | null) => (v == null ? '—' : v.toLocaleString('vi-VN'));
+  return `${so(d.chiSoCu)} → ${so(d.chiSoMoi)} = ${so(d.soLuong)}${d.unit ? ' ' + d.unit : ''} × ${d.donGia.toLocaleString('vi-VN')} đ`;
+}
