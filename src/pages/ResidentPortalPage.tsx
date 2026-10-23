@@ -131,7 +131,9 @@ function ApartmentActions({ profile, data, onChange }: { profile: ResidentProfil
 function pad2(n: number) { return String(n).padStart(2, '0'); }
 function toLocalInput(d: Date) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
 function endOfToday() { const d = new Date(); d.setHours(23, 59, 0, 0); return d; }
-const emptyGuestForm = () => ({ fullName: '', phone: '', plateNumber: '', fromLocal: toLocalInput(new Date()), toLocal: toLocalInput(endOfToday()) });
+const emptyGuestForm = () => ({ fullName: '', phone: '', plateNumber: '', fromLocal: toLocalInput(new Date()), toLocal: toLocalInput(endOfToday()), quaDem: false, cccd: '', soDem: 1 });
+// Qua đêm: hạn ra = lúc vào + N×24h (đúng N đêm theo lịch, không quá 7 ngày).
+function overnightEnd(fromLocal: string, nights: number) { return new Date(new Date(fromLocal).getTime() + nights * 24 * 3600 * 1000); }
 function timeRangeText(v: Pick<Visitor, 'validFrom' | 'validTo'>) { const opts: Intl.DateTimeFormatOptions = { dateStyle: 'short', timeStyle: 'short' }; return `${new Date(v.validFrom).toLocaleString('vi-VN', opts)} – ${new Date(v.validTo).toLocaleString('vi-VN', opts)}`; }
 function isGuestToday(v: Visitor) { const s = new Date(); s.setHours(0, 0, 0, 0); const e = endOfToday(); return (v.status === 'CHO_DUYET' || v.status === 'HIEU_LUC') && new Date(v.validTo) >= s && new Date(v.validFrom) <= e; }
 /** HET_HAN không lưu ở DB mà suy ra từ `expired` (spec 2026-10-02 mục 3.1). */
@@ -191,8 +193,10 @@ function VisitorPage({ guests, setGuests }: { guests: Visitor[]; setGuests: (v: 
         plateNumber: form.plateNumber.trim() || null,
         apartmentCode: null, // backend lấy căn từ hồ sơ cư dân, không tin thân request
         validFrom: new Date(form.fromLocal).toISOString(),
-        validTo: new Date(form.toLocal).toISOString(),
+        validTo: (form.quaDem ? overnightEnd(form.fromLocal, form.soDem) : new Date(form.toLocal)).toISOString(),
         note: null,
+        quaDem: form.quaDem,
+        cccdKhach: form.quaDem ? form.cccd.trim() : null,
       });
       setForm(emptyGuestForm());
       setOpen(false);
@@ -229,12 +233,16 @@ function VisitorPage({ guests, setGuests }: { guests: Visitor[]; setGuests: (v: 
         <label className="form-group">Biển số xe<input className="form-input" maxLength={20} value={form.plateNumber} onChange={e => setForm({ ...form, plateNumber: e.target.value })} placeholder="Không bắt buộc" /></label>
         <span />
         <label className="form-group">Từ lúc<input className="form-input" type="datetime-local" required value={form.fromLocal} onChange={e => setForm({ ...form, fromLocal: e.target.value })} /></label>
-        <label className="form-group">Đến lúc<input className="form-input" type="datetime-local" required min={form.fromLocal} value={form.toLocal} onChange={e => setForm({ ...form, toLocal: e.target.value })} /></label>
+        <label className="form-group" style={{ gridColumn: '1 / -1', flexDirection: 'row', alignItems: 'center', gap: '.5rem' }}><input type="checkbox" checked={form.quaDem} onChange={e => setForm({ ...form, quaDem: e.target.checked })} /> Ở qua đêm</label>
+        {form.quaDem ? <>
+          <label className="form-group">CCCD của khách<input className="form-input" required inputMode="numeric" pattern="[0-9]{12}" maxLength={12} value={form.cccd} onChange={e => setForm({ ...form, cccd: e.target.value.replace(/\D/g, '') })} placeholder="12 chữ số" /></label>
+          <label className="form-group">Số đêm<select className="form-input" value={form.soDem} onChange={e => setForm({ ...form, soDem: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n} đêm</option>)}</select><small style={{ color: 'var(--text-muted)' }}>Hết hạn: {timeRangeText({ validFrom: new Date(form.fromLocal).toISOString(), validTo: overnightEnd(form.fromLocal, form.soDem).toISOString() }).split(' – ')[1]}</small></label>
+        </> : <label className="form-group">Đến lúc<input className="form-input" type="datetime-local" required min={form.fromLocal} value={form.toLocal} onChange={e => setForm({ ...form, toLocal: e.target.value })} /></label>}
         <div style={{ gridColumn: '1 / -1' }}><button className="btn btn-primary" disabled={saving} type="submit">{saving ? 'Đang gửi…' : 'Gửi đăng ký'}</button><button className="btn btn-secondary" type="button" style={{ marginLeft: '.5rem' }} onClick={() => setOpen(false)}>Hủy</button></div>
       </form>
     </Panel>}
     {qrVisitor && <GuestQr visitor={qrVisitor} onClose={() => setQrId('')} />}
-    <Panel title="Lịch sử khách thăm" icon={<Users className="w-4 h-4" />}><div className="table-container">{guests.length ? <table><thead><tr><th>Khách thăm</th><th>Thời gian</th><th>Mã ra vào</th><th>Trạng thái</th><th /></tr></thead><tbody>{guests.map(v => { const s = guestStatus(v); const usable = v.status === 'HIEU_LUC' && !v.expired; return <tr key={v.id}><td><b>{v.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{[v.phone, v.plateNumber].filter(Boolean).join(' · ')}{v.createdBy === 'BAO_VE' ? ' · Vãng lai' : ''}</small></td><td>{timeRangeText(v)}</td><td>{usable ? <button className="btn btn-secondary" onClick={() => setQrId(v.id)}><QrCode className="w-4 h-4" /> Xem QR</button> : <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace' }}>{v.code}</span>}</td><td><Status tone={s.tone}>{s.label}</Status>{v.status === 'TU_CHOI' && v.rejectReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{v.rejectReason}</small>}</td><td>{v.createdBy === 'CU_DAN' && (v.status === 'CHO_DUYET' || v.status === 'HIEU_LUC') && !v.expired && <button className="btn btn-secondary" disabled={busyId === v.id} onClick={() => cancel(v)}>Hủy</button>}</td></tr>; })}</tbody></table> : <Empty>Chưa có lượt khách thăm nào.</Empty>}</div></Panel>
+    <Panel title="Lịch sử khách thăm" icon={<Users className="w-4 h-4" />}><div className="table-container">{guests.length ? <table><thead><tr><th>Khách thăm</th><th>Thời gian</th><th>Mã ra vào</th><th>Trạng thái</th><th /></tr></thead><tbody>{guests.map(v => { const s = guestStatus(v); const usable = v.status === 'HIEU_LUC' && !v.expired; return <tr key={v.id}><td><b>{v.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{[v.phone, v.plateNumber].filter(Boolean).join(' · ')}{v.createdBy === 'BAO_VE' ? ' · Vãng lai' : ''}</small>{v.quaDem && <Status tone="primary">Qua đêm · {v.soDem} đêm</Status>}</td><td>{timeRangeText(v)}</td><td>{usable ? <button className="btn btn-secondary" onClick={() => setQrId(v.id)}><QrCode className="w-4 h-4" /> Xem QR</button> : <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace' }}>{v.code}</span>}</td><td><Status tone={s.tone}>{s.label}</Status>{v.status === 'TU_CHOI' && v.rejectReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{v.rejectReason}</small>}</td><td>{v.createdBy === 'CU_DAN' && (v.status === 'CHO_DUYET' || v.status === 'HIEU_LUC') && !v.expired && <button className="btn btn-secondary" disabled={busyId === v.id} onClick={() => cancel(v)}>Hủy</button>}</td></tr>; })}</tbody></table> : <Empty>Chưa có lượt khách thăm nào.</Empty>}</div></Panel>
   </>;
 }
 

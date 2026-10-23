@@ -219,7 +219,7 @@ export function KhachTab() {
       <section className="glass-panel" style={panelStyle}>
         <h2 style={h2Style}><LogOut className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Đang trong tòa <span style={{ color: 'var(--text-muted)', fontSize: '.8rem', fontWeight: 400 }}>· {inside.length}</span></h2>
         {inside.length ? inside.map(v => <div key={v.code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '.6rem 0', borderTop: '1px solid var(--surface-border)' }}>
-          <div><b>{v.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {v.apartmentCode ?? '—'} · vào {timeText(v.enteredAt)}</small>
+          <div><b>{v.fullName}</b>{v.quaDem && <span className="badge badge-primary" style={{ marginLeft: '.4rem' }}>Qua đêm</span>}<small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {v.apartmentCode ?? '—'} · vào {timeText(v.enteredAt)}{v.quaDem && v.validTo ? ` · hạn ra ${timeText(v.validTo)}` : ''}</small>
             {v.overdue && <small style={{ display: 'block', color: 'var(--warning-color)' }}>⚠ Quá giờ, chưa ra</small>}</div>
           <button className="btn btn-secondary" disabled={scanning || chiXem} onClick={() => void scan(v.code, 'OUT')}><LogOut className="w-4 h-4" /> Ghi ra</button>
         </div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Không có khách trong tòa.</p>}
