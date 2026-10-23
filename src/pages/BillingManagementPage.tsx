@@ -392,19 +392,19 @@ function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onClose: ()
                   <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.625rem' }}>
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label" style={{ fontSize: '0.75rem' }}>Chỉ số cũ</label>
-                      <input className="form-input" type="number" min="0" step="0.01" value={d.chiSoCu ?? ''}
+                      <input className="form-input" type="number" min="0" max="99999999" step="0.01" value={d.chiSoCu ?? ''}
                         onChange={e => suaDong(idx, { chiSoCu: soHoacTrong(e.target.value) })}
                         disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label" style={{ fontSize: '0.75rem' }}>Chỉ số mới</label>
-                      <input className="form-input" type="number" min="0" step="0.01" value={d.chiSoMoi ?? ''}
+                      <input className="form-input" type="number" min="0" max="99999999" step="0.01" value={d.chiSoMoi ?? ''}
                         onChange={e => suaDong(idx, { chiSoMoi: soHoacTrong(e.target.value) })}
                         disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label" style={{ fontSize: '0.75rem' }}>Đơn giá (đ/{donVi(d.feeTypeCode)})</label>
-                      <input className="form-input" type="number" min="1" step="1" value={d.donGia ?? ''}
+                      <input className="form-input" type="number" min="1" max="10000000" step="1" value={d.donGia ?? ''}
                         placeholder={giaMacDinh(d.feeTypeCode) > 0 ? String(giaMacDinh(d.feeTypeCode)) : 'Nhập đơn giá'}
                         onChange={e => suaDong(idx, { donGia: soHoacTrong(e.target.value) })}
                         disabled={!canEditFull} style={!canEditFull ? { opacity: 0.5 } : undefined} />
