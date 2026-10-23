@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
   Wallet, Receipt, History, AlertTriangle, RefreshCw, CheckSquare, Clock, XSquare, Ban, Loader2,
-  Smartphone, Banknote,
+  Smartphone, Banknote, Download,
 } from 'lucide-react';
 import {
-  phiCuaToiApi, TEN_LOAI_PHI, xoaKhoaIdempotency,
+  phiCuaToiApi, TEN_LOAI_PHI, xoaKhoaIdempotency, moTaChiSo,
   type GiaoDich, type HoaDon, type TrangThaiHoaDon, type HoaDonCuaToi,
 } from '../api/phiCuaToi';
 import { ApiError } from '../api/client';
@@ -70,6 +70,7 @@ export default function ResidentBillingPage() {
   const [chuaCoHoSo, setChuaCoHoSo] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const [dangTra, setDangTra] = useState<string | null>(null);
+  const [dangTaiPdf, setDangTaiPdf] = useState<string | null>(null);
 
   useEffect(() => {
     phiCuaToiApi.danhSach()
@@ -134,6 +135,18 @@ export default function ResidentBillingPage() {
         setLoi('Không kết nối được máy chủ, vui lòng thử lại.');
       }
       setDangTra(null);
+    }
+  }
+
+  async function taiPdf(hd: HoaDon) {
+    setLoi(null);
+    setDangTaiPdf(hd.id);
+    try {
+      await phiCuaToiApi.taiPdf(hd);
+    } catch (e: unknown) {
+      setLoi(e instanceof ApiError ? e.detail : 'Không tải được file PDF.');
+    } finally {
+      setDangTaiPdf(null);
     }
   }
 
@@ -210,7 +223,12 @@ export default function ResidentBillingPage() {
                           <td style={{ padding: '0.4rem 0.75rem 0.4rem 0', color: 'var(--text-muted)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                             {TEN_LOAI_PHI[d.feeTypeCode] ?? d.feeTypeCode}
                           </td>
-                          <td style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem' }}>{d.name}</td>
+                          <td style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem' }}>
+                            {d.name}
+                            {moTaChiSo(d) && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{moTaChiSo(d)}</div>
+                            )}
+                          </td>
                           <td style={{ padding: '0.4rem 0', textAlign: 'right', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>{tien(d.amount)}</td>
                         </tr>
                       ))}
@@ -220,15 +238,20 @@ export default function ResidentBillingPage() {
 
                 {hd.note && <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>{hd.note}</p>}
 
-                {coTheTra && (
-                  <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
+                <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button className="btn btn-secondary" onClick={() => taiPdf(hd)} disabled={dangTaiPdf === hd.id}>
+                    {dangTaiPdf === hd.id
+                      ? <><RefreshCw className="w-4 h-4 spin" /> Đang tải…</>
+                      : <><Download className="w-4 h-4" /> {hd.status === 'PAID' ? 'Tải biên nhận PDF' : 'Tải PDF'}</>}
+                  </button>
+                  {coTheTra && (
                     <button className="btn btn-primary" onClick={() => traTien(hd)} disabled={dangTra === hd.id}>
                       {dangTra === hd.id
                         ? <><RefreshCw className="w-4 h-4 spin" /> Đang chuyển tới MoMo…</>
                         : <><Smartphone className="w-4 h-4" /> Thanh toán MoMo</>}
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
                 {hd.status === 'PROCESSING' && (
                   <p style={{ marginTop: '1rem', fontSize: '0.825rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Loader2 className="w-4 h-4 spin" /> Đang chờ kết quả từ cổng thanh toán…

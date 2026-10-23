@@ -134,3 +134,25 @@ export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
+
+/**
+ * GET trả về nhị phân (ví dụ PDF hóa đơn). Cùng cách gắn token và gia hạn một lần khi 401
+ * như `apiFetch`, nhưng trả `Blob` thay vì `res.json()`.
+ */
+export async function apiFetchBlob(path: string): Promise<Blob> {
+  const send = () => {
+    const token = tokens.access();
+    return fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  };
+
+  let res = await send();
+  if (res.status === 401 && tokens.refresh() && await refreshOnce()) {
+    res = await send();
+  }
+  if (res.status === 401) {
+    tokens.clear();
+    onSessionLost();
+  }
+  if (!res.ok) throw await readError(res);
+  return res.blob();
+}
