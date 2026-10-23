@@ -102,7 +102,7 @@ export function LoginPage() {
         </form>
 
         <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '1.25rem', lineHeight: 1.6 }}>
-          Chưa có tài khoản thì nhờ quản trị viên tạo giúp, hoặc <Link to="/dang-ky">đăng ký bằng mã mời của chủ hộ</Link>.
+          Có mã mời từ chủ hộ? <Link to="/dang-ky">Tạo tài khoản</Link>
         </p>
       </div>
     </div>

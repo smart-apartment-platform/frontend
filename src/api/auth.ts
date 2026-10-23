@@ -30,17 +30,17 @@ export interface UpdateMeInput {
   newPassword?: string;
 }
 
-/** Tự đăng ký. Có `inviteCode` (mã mời của chủ hộ) thì không cần các trường hồ sơ cư dân. */
+/**
+ * Tự đăng ký CHỈ bằng mã mời của chủ hộ. `ngaySinh` (yyyy-MM-dd) phải khớp sổ hộ thì
+ * tài khoản mới được gắn vào hồ sơ — việc gắn chạy bất đồng bộ sau vài giây.
+ */
 export interface RegisterInput {
   username: string;
   password: string;
   fullName: string;
   email?: string;
-  inviteCode?: string;
-  idCard?: string;
-  apartmentCode?: string;
-  block?: string;
-  gender?: 'MALE' | 'FEMALE';
+  inviteCode: string;
+  ngaySinh: string;
 }
 
 export const authApi = {
