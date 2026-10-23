@@ -5,6 +5,7 @@ import { RequireRole } from './auth/RequireRole';
 import { useAuth } from './auth/useAuth';
 import { landingPath } from './auth/permissions';
 import { LoginPage } from './pages/LoginPage';
+import { DangKyPage } from './pages/DangKyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AccountManagementPage } from './pages/AccountManagementPage';
 import { ResidentManagementPage } from './pages/ResidentManagementPage';
@@ -55,6 +56,7 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/dang-ky" element={<DangKyPage />} />
 
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<HomeRedirect />} />
