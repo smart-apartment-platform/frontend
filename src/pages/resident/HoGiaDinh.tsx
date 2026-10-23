@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Plus, ScanFace, Trash2, Users, X } from 'lucide-react';
-import { hoGiaDinhApi, type HoGiaDinhView, type ThanhVienHo, type ThemThanhVienInput } from '../../api/hoGiaDinh';
+import { Copy, Plus, ScanFace, Send, Trash2, Users, X } from 'lucide-react';
+import { hoGiaDinhApi, type HoGiaDinhView, type MaMoi, type ThanhVienHo, type ThemThanhVienInput } from '../../api/hoGiaDinh';
 import { facesApiFor } from '../../api/faces';
 import { DangKyKhuonMat } from '../../components/DangKyKhuonMat';
 
@@ -24,6 +24,7 @@ export function HoGiaDinh() {
   const [form, setForm] = useState<ThemThanhVienInput>(FORM_TRONG);
   const [dangLuu, setDangLuu] = useState(false);
   const [dangKyCho, setDangKyCho] = useState<ThanhVienHo | null>(null);
+  const [maMoi, setMaMoi] = useState<{ ten: string; ma: MaMoi } | null>(null);
 
   const tai = () => hoGiaDinhApi.xem().then(v => { setHo(v); setLoiTai(''); }).catch(err => setLoiTai(loi(err, 'Không tải được hộ gia đình.')));
   useEffect(() => { void tai(); }, []);
@@ -51,6 +52,12 @@ export function HoGiaDinh() {
     catch (err) { setThongBao(loi(err, 'Không xóa được khuôn mặt.')); }
   }
 
+  async function moiTaoTaiKhoan(m: ThanhVienHo) {
+    setThongBao('');
+    try { setMaMoi({ ten: m.fullName, ma: await hoGiaDinhApi.moi(m.memberId) }); }
+    catch (err) { setThongBao(loi(err, 'Không tạo được mã mời.')); }
+  }
+
   const laChuHo = ho?.laChuHo ?? false;
   return <>
     <section className="glass-panel" style={{ padding: '1.25rem' }}>
@@ -60,6 +67,11 @@ export function HoGiaDinh() {
       </div>
       {loiTai && <div style={{ color: 'var(--danger-color)', marginBottom: '.75rem' }}>{loiTai}</div>}
       {thongBao && <div style={{ color: 'var(--text-muted)', fontSize: '.85rem', marginBottom: '.75rem' }}>{thongBao}</div>}
+      {maMoi && <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap', padding: '.75rem', border: '1px dashed var(--primary-color)', borderRadius: 'var(--radius-md)', marginBottom: '1rem' }}>
+        <span style={{ flex: 1, minWidth: 200 }}>Mã mời cho <b>{maMoi.ten}</b>: <b style={{ fontSize: '1.15rem', letterSpacing: '.12em' }}>{maMoi.ma.code}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Hết hạn {new Date(maMoi.ma.expiresAt).toLocaleString('vi-VN')} · nhập ở trang Đăng ký tài khoản</small></span>
+        <button type="button" className="btn btn-secondary" onClick={() => { void navigator.clipboard?.writeText(maMoi.ma.code); setThongBao('Đã sao chép mã mời.'); }}><Copy className="w-4 h-4" /> Sao chép</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setMaMoi(null)}><X className="w-4 h-4" /></button>
+      </div>}
       {moForm && <form onSubmit={them} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.75rem', marginBottom: '1rem' }}>
         <label className="form-group">Họ tên<input className="form-input" required maxLength={100} value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} /></label>
         <label className="form-group">Quan hệ với chủ hộ<select className="form-input" value={form.relation} onChange={e => setForm({ ...form, relation: e.target.value })}>{Object.entries(NHAN_QUAN_HE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -82,6 +94,7 @@ export function HoGiaDinh() {
         </div>
         {laChuHo && m.residentId && <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-secondary" onClick={() => setDangKyCho(m)}><ScanFace className="w-4 h-4" /> Đăng ký khuôn mặt</button>
+          {!m.isHead && !m.coTaiKhoan && <button type="button" className="btn btn-secondary" onClick={() => void moiTaoTaiKhoan(m)}><Send className="w-4 h-4" /> Mời tạo tài khoản</button>}
           {m.soAnhKhuonMat > 0 && <button type="button" className="btn btn-secondary" onClick={() => void xoaKhuonMat(m)}>Xóa khuôn mặt</button>}
           {!m.isHead && !m.coTaiKhoan && <button type="button" className="btn btn-secondary" style={{ color: 'var(--danger-color)' }} onClick={() => void xoaThanhVien(m)}><Trash2 className="w-4 h-4" /> Xóa thành viên</button>}
         </div>}

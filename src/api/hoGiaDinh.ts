@@ -24,8 +24,11 @@ export interface ThemThanhVienInput {
   phone?: string;
 }
 
+export interface MaMoi { code: string; expiresAt: string }
+
 export const hoGiaDinhApi = {
   xem: () => apiFetch<HoGiaDinhView>('/residence/resident/household'),
   them: (input: ThemThanhVienInput) => apiFetch<ThanhVienHo>('/residence/resident/household/members', { method: 'POST', body: input }),
+  moi: (memberId: string) => apiFetch<MaMoi>(`/residence/resident/household/members/${memberId}/invite`, { method: 'POST' }),
   xoa: (memberId: string) => apiFetch<void>(`/residence/resident/household/members/${memberId}`, { method: 'DELETE' }),
 };

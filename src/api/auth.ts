@@ -30,7 +30,27 @@ export interface UpdateMeInput {
   newPassword?: string;
 }
 
+/** Tự đăng ký. Có `inviteCode` (mã mời của chủ hộ) thì không cần các trường hồ sơ cư dân. */
+export interface RegisterInput {
+  username: string;
+  password: string;
+  fullName: string;
+  email?: string;
+  inviteCode?: string;
+  idCard?: string;
+  apartmentCode?: string;
+  block?: string;
+  gender?: 'MALE' | 'FEMALE';
+}
+
 export const authApi = {
+  register: (input: RegisterInput) =>
+    apiFetch<{ userId: string; username: string; roles: string[] }>('/identity/auth/register', {
+      method: 'POST',
+      body: input,
+      anonymous: true,
+    }),
+
   login: (username: string, password: string) =>
     apiFetch<TokenResponse>('/identity/auth/login', {
       method: 'POST',

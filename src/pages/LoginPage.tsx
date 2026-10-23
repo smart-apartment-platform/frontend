@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Shield, LogIn, RefreshCw, AlertTriangle } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/useAuth';
@@ -102,7 +102,7 @@ export function LoginPage() {
         </form>
 
         <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '1.25rem', lineHeight: 1.6 }}>
-          Chưa có tài khoản thì nhờ quản trị viên tạo giúp — hệ thống không mở đăng ký tự do.
+          Chưa có tài khoản thì nhờ quản trị viên tạo giúp, hoặc <Link to="/dang-ky">đăng ký bằng mã mời của chủ hộ</Link>.
         </p>
       </div>
     </div>
