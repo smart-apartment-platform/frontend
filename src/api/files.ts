@@ -3,6 +3,7 @@ import { tokens } from './tokens';
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+const DUOI_HOP_LE = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'mp4', 'webm', 'mov'];
 export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
 export const filesApi = {
@@ -10,6 +11,10 @@ export const filesApi = {
   upload: async (file: File): Promise<string> => {
     if (!file || file.size === 0) {
       throw new ApiError(400, 'Vui lòng chọn một file hình ảnh hợp lệ.');
+    }
+    const duoi = file.name.split('.').pop()?.toLowerCase() ?? '';
+    if (!DUOI_HOP_LE.includes(duoi)) {
+      throw new ApiError(400, 'Chỉ chấp nhận ảnh jpg, png, webp, heic hoặc video mp4, webm, mov.');
     }
     const video = VIDEO_TYPES.includes(file.type);
     if (!video && !file.type.startsWith('image/')) {

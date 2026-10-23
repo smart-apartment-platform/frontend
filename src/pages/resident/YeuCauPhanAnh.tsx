@@ -69,7 +69,7 @@ function FormTaoYeuCau({ onCreated }: { onCreated: (r: ResidentRequest) => void 
         <div style={{ display: 'grid', gap: '.35rem', margin: '.35rem 0' }}>
           {tep.map(t => <div key={t.url} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', fontSize: '.85rem' }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.kind === 'VIDEO' ? 'Video' : 'Ảnh'}: {t.ten}</span><button type="button" className="btn btn-secondary" aria-label={`Bỏ ${t.ten}`} onClick={() => setTep(cu => cu.filter(x => x.url !== t.url))}><X className="w-4 h-4" /></button></div>)}
         </div>
-        <input ref={input} type="file" hidden multiple accept="image/*,video/mp4,video/webm,video/quicktime" onChange={e => void chonTep(e.target.files)} />
+        <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={e => void chonTep(e.target.files)} />
         <button type="button" className="btn btn-secondary" disabled={dangTai || tep.length >= TOI_DA_DINH_KEM} onClick={() => input.current?.click()}><Paperclip className="w-4 h-4" /> {dangTai ? 'Đang tải lên…' : 'Thêm ảnh/video'}</button>
         <small style={{ display: 'block', color: 'var(--text-muted)', marginTop: '.3rem' }}>Ảnh tối đa 10 MB, video tối đa 50 MB.</small>
       </div>

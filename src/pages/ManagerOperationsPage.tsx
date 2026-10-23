@@ -196,7 +196,7 @@ export function ManagerOperationsPage() {
     // Ghi chú hiển thị cho cư dân trên dòng thời gian; Hủy hộp thoại = không đổi trạng thái.
     const note = window.prompt('Ghi chú cho cư dân (không bắt buộc)', '');
     if (note === null) return;
-    void updateRequest(request, status, note.trim());
+    void updateRequest(request, status, note.trim().slice(0, 1000));
   }
 
   async function sendNotification(event: FormEvent) {
