@@ -2,18 +2,24 @@ import { ApiError } from './client';
 import { tokens } from './tokens';
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
 export const filesApi = {
-  /** Upload ảnh/file lên máy chủ và nhận về đường dẫn lưu trữ vĩnh viễn */
+  /** Upload ảnh/video lên máy chủ và nhận về đường dẫn lưu trữ vĩnh viễn */
   upload: async (file: File): Promise<string> => {
     if (!file || file.size === 0) {
       throw new ApiError(400, 'Vui lòng chọn một file hình ảnh hợp lệ.');
     }
-    if (!file.type.startsWith('image/')) {
-      throw new ApiError(400, 'Chỉ chấp nhận file hình ảnh.');
+    const video = VIDEO_TYPES.includes(file.type);
+    if (!video && !file.type.startsWith('image/')) {
+      throw new ApiError(400, 'Chỉ chấp nhận file hình ảnh hoặc video (mp4, webm, mov).');
     }
-    if (file.size > MAX_IMAGE_SIZE) {
+    if (!video && file.size > MAX_IMAGE_SIZE) {
       throw new ApiError(413, 'Ảnh không được lớn hơn 10 MB.');
+    }
+    if (video && file.size > MAX_VIDEO_SIZE) {
+      throw new ApiError(413, 'Video không được lớn hơn 50 MB.');
     }
 
     const formData = new FormData();
