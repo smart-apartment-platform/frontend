@@ -3,6 +3,9 @@ import { Bell, CalendarDays, CheckCircle2, ClipboardList, Filter, RefreshCw, Sea
 import { managerApi, type ManagerBooking, type ManagerBookingStatus, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerRevenueSummary } from '../api/manager';
 import { visitorsApi, type Visitor } from '../api/visitors';
 import { ApiError } from '../api/client';
+import { DinhKemPhanAnh, DongThoiGianPhanAnh, SaoDanhGia } from '../components/PhanAnh';
+import { nhanLoai } from '../components/phanAnhNhan';
+import { LichBaoTriQuanLy } from './manager/LichBaoTriQuanLy';
 
 const emptyOverview: ManagerOverview = { residentCount: 0, pendingVisitors: 0, openRequests: 0, activeFacilities: 0, generalNotifications: 0 };
 const emptyRevenue: ManagerRevenueSummary = { totalInvoices: 0, paidInvoices: 0, unpaidInvoices: 0, processingInvoices: 0, overdueInvoices: 0, cancelledInvoices: 0, billedAmount: 0, collectedAmount: 0, outstandingAmount: 0 };
@@ -165,13 +168,13 @@ export function ManagerOperationsPage() {
     }
   }
 
-  async function updateRequest(request: ManagerRequest, status: ManagerRequestStatus) {
+  async function updateRequest(request: ManagerRequest, status: ManagerRequestStatus, note?: string) {
     if (request.status === status) return;
     setSavingId(request.id);
     setError('');
     setMessage('');
     try {
-      const updated = await managerApi.updateRequestStatus(request.id, status);
+      const updated = await managerApi.updateRequestStatus(request.id, status, note);
       setRequests(current => current.map(item => item.id === updated.id ? updated : item));
       const wasOpen = request.status === 'NEW' || request.status === 'PROCESSING';
       const isOpen = status === 'NEW' || status === 'PROCESSING';
@@ -190,7 +193,10 @@ export function ManagerOperationsPage() {
       const action = request.status === 'NEW' ? 'Hủy yêu cầu' : 'Hủy xử lý';
       if (!window.confirm(`${action} yêu cầu "${request.title}" của căn hộ ${request.apartmentCode}?`)) return;
     }
-    void updateRequest(request, status);
+    // Ghi chú hiển thị cho cư dân trên dòng thời gian; Hủy hộp thoại = không đổi trạng thái.
+    const note = window.prompt('Ghi chú cho cư dân (không bắt buộc)', '');
+    if (note === null) return;
+    void updateRequest(request, status, note.trim().slice(0, 1000));
   }
 
   async function sendNotification(event: FormEvent) {
@@ -285,11 +291,13 @@ export function ManagerOperationsPage() {
       {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleBookings.length ? <div className="table-container" style={{ marginTop: '1rem' }}><table><thead><tr><th>Tiện ích</th><th>Căn hộ</th><th>Ngày đặt</th><th>Khung giờ</th><th>Trạng thái</th></tr></thead><tbody>{visibleBookings.map(booking => <tr key={booking.id}><td><b>{booking.facility}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{timeText(booking.createdAt)}</small></td><td>{booking.apartmentCode}</td><td>{dateText(booking.date)}</td><td>{booking.startTime.slice(0, 5)}–{booking.endTime.slice(0, 5)}</td><td><select aria-label={`Trạng thái lịch ${booking.facility}`} className="form-input" style={{ minWidth: 145 }} value={booking.status} disabled={savingId === booking.id || booking.status === 'CANCELLED'} onChange={event => void updateBooking(booking, event.target.value as ManagerBookingStatus)}>{bookingOptions(booking.status).map(status => <option key={status} value={status}>{bookingStatusText(status)}</option>)}</select><small style={{ display: 'block', color: 'var(--text-muted)', marginTop: '.25rem' }}>{bookingStatusText(booking.status)}</small></td></tr>)}</tbody></table></div> : <EmptyState>{bookings.length ? 'Không có lịch đặt phù hợp với bộ lọc.' : 'Chưa có lịch đặt tiện ích.'}</EmptyState>}
     </section>
 
+    <LichBaoTriQuanLy />
+
     <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.25rem', alignItems: 'start' }}>
       <section className="glass-panel" style={{ padding: '1.25rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}><div><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.25rem' }}><Wrench className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Xử lý yêu cầu dịch vụ</h2><p style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Luồng xử lý: <b>Mới</b> → <b>Đang xử lý</b> → <b>Hoàn tất</b>. Nếu không thể xử lý, hãy hủy yêu cầu.</p></div><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>{visibleRequests.length} yêu cầu</span></div>
         <div className="filter-bar solid-panel" style={{ marginTop: '1rem' }}><div className="filter-group" style={{ flex: 1 }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.75rem', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.25rem' }} value={requestQuery} onChange={event => setRequestQuery(event.target.value)} placeholder="Tìm yêu cầu, căn hộ..." aria-label="Tìm yêu cầu dịch vụ" /></div><select className="form-input" style={{ minWidth: 155 }} value={requestFilter} onChange={event => setRequestFilter(event.target.value as RequestFilter)} aria-label="Lọc yêu cầu dịch vụ"><option value="OPEN">Đang cần xử lý</option><option value="ALL">Tất cả trạng thái</option><option value="DONE">Hoàn tất</option><option value="CANCELLED">Đã hủy</option></select></div></div>
-        {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleRequests.length ? <div className="request-list">{visibleRequests.map(request => { const actions = requestActions(request.status); return <article className="request-card" key={request.id}><div className="request-card-main"><div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}><span className="badge badge-primary">{request.category}</span><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Căn hộ {request.apartmentCode}</span></div><h3 className="request-card-title">{request.title}</h3><p className="request-card-detail">{request.detail || 'Cư dân chưa cung cấp mô tả chi tiết.'}</p><div className="request-card-meta"><span>Gửi lúc {timeText(request.createdAt)}</span><span>Cập nhật {timeText(request.updatedAt)}</span></div></div><div className="request-card-actions"><div className="request-card-status"><span className="request-card-label">Trạng thái</span><span className={badgeClass(request.status)}>{requestStatusText(request.status)}</span></div><div><span className="request-card-label">Thao tác</span>{actions.length > 0 ? <div className="request-card-buttons">{actions.map(action => <button key={action.status} className={`btn ${action.className}`} style={{ padding: '.5rem .7rem', fontSize: '.78rem' }} disabled={savingId === request.id} onClick={() => handleRequestAction(request, action.status)}>{action.label}</button>)}</div> : <div style={{ color: 'var(--text-muted)', fontSize: '.8rem', marginTop: '.35rem' }}>Yêu cầu đã kết thúc</div>}</div></div></article>; })}</div> : <EmptyState>{requests.length ? 'Không có yêu cầu phù hợp với bộ lọc.' : 'Chưa có yêu cầu dịch vụ.'}</EmptyState>}
+        {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleRequests.length ? <div className="request-list">{visibleRequests.map(request => { const actions = requestActions(request.status); return <article className="request-card" key={request.id}><div className="request-card-main"><div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}><span className="badge badge-primary">{nhanLoai(request.category)}</span><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Căn hộ {request.apartmentCode}</span></div><h3 className="request-card-title">{request.title}</h3><p className="request-card-detail">{request.detail || 'Cư dân chưa cung cấp mô tả chi tiết.'}</p><div className="request-card-meta"><span>Gửi lúc {timeText(request.createdAt)}</span><span>Cập nhật {timeText(request.updatedAt)}</span></div><DinhKemPhanAnh items={request.attachments} /><DongThoiGianPhanAnh history={request.history} />{request.rating != null && <div style={{ marginTop: '.5rem', fontSize: '.8rem' }}>Cư dân đánh giá: <SaoDanhGia value={request.rating} />{request.ratingComment && <span style={{ color: 'var(--text-secondary)' }}> — {request.ratingComment}</span>}</div>}</div><div className="request-card-actions"><div className="request-card-status"><span className="request-card-label">Trạng thái</span><span className={badgeClass(request.status)}>{requestStatusText(request.status)}</span></div><div><span className="request-card-label">Thao tác</span>{actions.length > 0 ? <div className="request-card-buttons">{actions.map(action => <button key={action.status} className={`btn ${action.className}`} style={{ padding: '.5rem .7rem', fontSize: '.78rem' }} disabled={savingId === request.id} onClick={() => handleRequestAction(request, action.status)}>{action.label}</button>)}</div> : <div style={{ color: 'var(--text-muted)', fontSize: '.8rem', marginTop: '.35rem' }}>Yêu cầu đã kết thúc</div>}</div></div></article>; })}</div> : <EmptyState>{requests.length ? 'Không có yêu cầu phù hợp với bộ lọc.' : 'Chưa có yêu cầu dịch vụ.'}</EmptyState>}
       </section>
 
       <section className="glass-panel" style={{ padding: '1.25rem' }}>

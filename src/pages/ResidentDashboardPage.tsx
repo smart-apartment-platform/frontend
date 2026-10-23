@@ -9,6 +9,7 @@ import {
   type LoaiThongBao, type ThongBao, type TrangThaiYeuCau, type YeuCau,
 } from '../api/bangDieuKhienCuDan';
 import { ApiError } from '../api/client';
+import { LichSapToi } from './resident/LichSapToi';
 
 /**
  * Bảng điều khiển của CƯ DÂN — tách hẳn khỏi `DashboardPage` (bảng quản trị cả tòa nhà).
@@ -342,6 +343,8 @@ export default function ResidentDashboardPage() {
         <TheThongBao ds={d.thongBao.duLieu} />
         <TheYeuCau ds={d.yeuCau.duLieu} />
       </div>
+
+      <LichSapToi />
     </div>
   );
 }
