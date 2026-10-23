@@ -4,7 +4,10 @@ import { tatCaTrang, type Trang } from './trang';
 // (V4__fee_type.sql), nên một bản sao thứ hai ở đây sẽ trôi khỏi bản gốc lúc nào không hay.
 import { TEN_LOAI_PHI } from './phiCuaToi';
 
-interface InvoiceItemResponse { id: string; name: string; amount: number; feeTypeCode: string }
+interface InvoiceItemResponse {
+  id: string; name: string; amount: number; feeTypeCode: string;
+  unit: string | null; chiSoCu: number | null; chiSoMoi: number | null; soLuong: number | null; donGia: number | null;
+}
 interface PaymentResponse { id: string; amount: number; method: string; status: string; paidAt: string | null }
 interface InvoiceResponse {
   id: string; code: string; apartmentCode: string; period: string; status: string;
@@ -27,7 +30,8 @@ export interface Invoice {
   id: string; code: string; apartment: string; period: string; status: string;
   dueDate: string; total: number;                    // nghìn đồng
   note?: string;
-  items: { name: string; amount: number; feeTypeCode: string }[];   // nghìn đồng
+  items: { name: string; amount: number; feeTypeCode: string;      // nghìn đồng
+           chiSoCu?: number; chiSoMoi?: number; donGia?: number }[]; // donGia: VND đầy đủ
   paidDate?: string;
 }
 
@@ -37,16 +41,37 @@ export interface Invoice {
  * `active` trong `billing.fee_type` — thiếu hoặc sai là 400 cho cả lần tạo lẫn lần sửa dòng
  * mục. Tên khoản suy ra từ chính loại phí (`TEN_LOAI_PHI`) nên hai thứ không thể lệch nhau.
  */
-export type InvoiceItemInput = { feeTypeCode: string; amount: number }; // nghìn đồng
+export type InvoiceItemInput = {
+  feeTypeCode: string;
+  amount: number;      // nghìn đồng
+  // Dòng điện/nước: có đủ hai chỉ số thì backend tự tính tiền (bỏ qua `amount`).
+  chiSoCu?: number;
+  chiSoMoi?: number;
+  donGia?: number;     // VND đầy đủ / đơn vị; bỏ trống = đơn giá của loại phí
+};
+
+export const LOAI_PHI_CHI_SO = ['ELECTRIC', 'WATER'];
+
+export const coChiSo = (i: InvoiceItemInput) =>
+  LOAI_PHI_CHI_SO.includes(i.feeTypeCode) && (i.chiSoCu != null || i.chiSoMoi != null);
+
+/** Tiền (VND đầy đủ) của dòng chỉ số, tính giống backend — chỉ để hiển thị; null khi chưa đủ dữ liệu. */
+export function tienTheoChiSo(i: InvoiceItemInput, donGiaMacDinh = 0): number | null {
+  const gia = i.donGia ?? donGiaMacDinh;
+  if (i.chiSoCu == null || i.chiSoMoi == null || i.chiSoMoi < i.chiSoCu || gia <= 0) return null;
+  return Math.round((i.chiSoMoi - i.chiSoCu) * gia);
+}
 
 /** Đổi một dòng của giao diện thành `ItemRequest` của backend. */
 function toItemRequest(i: InvoiceItemInput) {
-  return {
-    name: TEN_LOAI_PHI[i.feeTypeCode] ?? i.feeTypeCode,
-    amount: i.amount * 1000,
-    feeTypeCode: i.feeTypeCode,
-  };
+  const base = { name: TEN_LOAI_PHI[i.feeTypeCode] ?? i.feeTypeCode, feeTypeCode: i.feeTypeCode };
+  if (coChiSo(i)) {
+    return { ...base, amount: 0, chiSoCu: i.chiSoCu, chiSoMoi: i.chiSoMoi, donGia: i.donGia || undefined };
+  }
+  return { ...base, amount: i.amount * 1000 };
 }
+
+export interface FeeType { code: string; name: string; unit: string; unitPrice: number } // unitPrice: VND
 
 function toInvoice(r: InvoiceResponse): Invoice {
   const ganNhat = r.payments
@@ -56,7 +81,10 @@ function toInvoice(r: InvoiceResponse): Invoice {
     id: r.id, code: r.code, apartment: r.apartmentCode, period: r.period, status: r.status,
     dueDate: r.dueDate, total: Math.round(r.totalAmount / 1000),
     note: r.note ?? undefined,
-    items: r.items.map(i => ({ name: i.name, amount: Math.round(i.amount / 1000), feeTypeCode: i.feeTypeCode })),
+    items: r.items.map(i => ({
+      name: i.name, amount: Math.round(i.amount / 1000), feeTypeCode: i.feeTypeCode,
+      chiSoCu: i.chiSoCu ?? undefined, chiSoMoi: i.chiSoMoi ?? undefined, donGia: i.donGia ?? undefined,
+    })),
     paidDate: ganNhat?.paidAt,
   };
 }
@@ -161,6 +189,8 @@ export const invoicesApi = {
 
   payMoMo: (invoiceId: string): Promise<{ payUrl: string }> =>
     apiFetch(`/billing/invoices/${invoiceId}/pay/momo`, { method: 'POST' }),
+
+  feeTypes: (): Promise<FeeType[]> => apiFetch('/billing/fee-types'),
 
   confirm: (orderId: string): Promise<PaymentResponse> =>
     apiFetch(`/billing/payments/${orderId}/confirm`),
