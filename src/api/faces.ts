@@ -95,87 +95,98 @@ export class FaceEnrollError extends ApiError {
   }
 }
 
-export const facesApi = {
-  /**
-   * Xem trạng thái đăng ký khuôn mặt của chính mình.
-   * Gọi: GET /api/v1/residence/residents/me/faces
-   */
-  getMine: (): Promise<FaceEnrollResult> =>
-    apiFetch<FaceEnrollResult>('/residence/residents/me/faces'),
+/**
+ * API khuôn mặt cho chính mình (`memberId` bỏ trống → `/residents/me/faces`) hoặc cho một
+ * thành viên trong sổ hộ (`/resident/household/members/{memberId}/faces` — chủ hộ hoặc
+ * chính thành viên). Với thành viên, backend bắt buộc `dongY=true` khi đăng ký.
+ */
+export function facesApiFor(memberId?: string) {
+  const duong = memberId ? `/residence/resident/household/members/${memberId}/faces` : '/residence/residents/me/faces';
+  return {
+    /**
+     * Xem trạng thái đăng ký khuôn mặt của chính mình.
+     * Gọi: GET /api/v1/residence/residents/me/faces
+     */
+    getMine: (): Promise<FaceEnrollResult> =>
+      apiFetch<FaceEnrollResult>(duong),
 
-  /**
-   * Đăng ký khuôn mặt: gửi nhiều ảnh cùng tên phần `images`.
-   *
-   * Cần TỐI THIỂU `ANH_TOI_THIEU` ảnh ĐẠT YÊU CẦU, nếu không backend trả 422 và giữ
-   * nguyên đăng ký cũ (nó chỉ ghi đè khi đủ ảnh tốt).
-   *
-   * Gọi: POST /api/v1/residence/residents/me/faces (multipart/form-data)
-   */
-  enroll: async (images: Blob[]): Promise<FaceEnrollResult> => {
-    const formData = new FormData();
-    // Đặt tên file tường minh: phần multipart không có filename bị Spring coi là chuỗi
-    // chứ không phải MultipartFile.
-    images.forEach((anh, i) => formData.append('images', anh, `khuon-mat-${i + 1}.jpg`));
+    /**
+     * Đăng ký khuôn mặt: gửi nhiều ảnh cùng tên phần `images`.
+     *
+     * Cần TỐI THIỂU `ANH_TOI_THIEU` ảnh ĐẠT YÊU CẦU, nếu không backend trả 422 và giữ
+     * nguyên đăng ký cũ (nó chỉ ghi đè khi đủ ảnh tốt).
+     *
+     * Gọi: POST /api/v1/residence/residents/me/faces (multipart/form-data)
+     */
+    enroll: async (images: Blob[]): Promise<FaceEnrollResult> => {
+      const formData = new FormData();
+      // Đặt tên file tường minh: phần multipart không có filename bị Spring coi là chuỗi
+      // chứ không phải MultipartFile.
+      images.forEach((anh, i) => formData.append('images', anh, `khuon-mat-${i + 1}.jpg`));
+      if (memberId) formData.append('dongY', 'true');
 
-    const headers: Record<string, string> = {};
-    const token = tokens.access();
-    if (token) headers.Authorization = `Bearer ${token}`;
+      const headers: Record<string, string> = {};
+      const token = tokens.access();
+      if (token) headers.Authorization = `Bearer ${token}`;
 
-    const res = await fetch('/api/v1/residence/residents/me/faces', {
-      method: 'POST',
-      headers,
-      body: formData,
-    });
+      const res = await fetch(`/api/v1${duong}`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
 
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new FaceEnrollError(
-        res.status,
-        data.detail || 'Đăng ký khuôn mặt thất bại',
-        data.rejected ?? []
-      );
-    }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new FaceEnrollError(
+          res.status,
+          data.detail || 'Đăng ký khuôn mặt thất bại',
+          data.rejected ?? []
+        );
+      }
 
-    return res.json() as Promise<FaceEnrollResult>;
-  },
+      return res.json() as Promise<FaceEnrollResult>;
+    },
 
-  /**
-   * Soi thử một ảnh trước khi đăng ký: có thấy mặt không, đủ sáng/đủ nét không, quay góc nào.
-   *
-   * KHÔNG lưu gì cả, gọi bao nhiêu lần cũng được — dùng cho luồng chụp có hướng dẫn.
-   *
-   * Gọi: POST /api/v1/residence/residents/me/faces/check (multipart/form-data, field `image`)
-   */
-  check: async (image: Blob): Promise<FaceCheckResult> => {
-    const formData = new FormData();
-    // Có filename thì Spring mới coi là MultipartFile — giống hệt `enroll`.
-    formData.append('image', image, 'kiem-tra.jpg');
+    /**
+     * Soi thử một ảnh trước khi đăng ký: có thấy mặt không, đủ sáng/đủ nét không, quay góc nào.
+     *
+     * KHÔNG lưu gì cả, gọi bao nhiêu lần cũng được — dùng cho luồng chụp có hướng dẫn.
+     *
+     * Gọi: POST /api/v1/residence/residents/me/faces/check (multipart/form-data, field `image`)
+     */
+    check: async (image: Blob): Promise<FaceCheckResult> => {
+      const formData = new FormData();
+      // Có filename thì Spring mới coi là MultipartFile — giống hệt `enroll`.
+      formData.append('image', image, 'kiem-tra.jpg');
 
-    const headers: Record<string, string> = {};
-    const token = tokens.access();
-    if (token) headers.Authorization = `Bearer ${token}`;
+      const headers: Record<string, string> = {};
+      const token = tokens.access();
+      if (token) headers.Authorization = `Bearer ${token}`;
 
-    const res = await fetch('/api/v1/residence/residents/me/faces/check', {
-      method: 'POST',
-      headers,
-      body: formData,
-    });
+      const res = await fetch(`/api/v1${duong}/check`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
 
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new ApiError(res.status, data.detail || moTaLoiKiemTra(res.status));
-    }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new ApiError(res.status, data.detail || moTaLoiKiemTra(res.status));
+      }
 
-    return res.json() as Promise<FaceCheckResult>;
-  },
+      return res.json() as Promise<FaceCheckResult>;
+    },
 
-  /**
-   * Xóa toàn bộ đăng ký khuôn mặt của chính mình.
-   * Gọi: DELETE /api/v1/residence/residents/me/faces
-   */
-  remove: (): Promise<{ deleted: number }> =>
-    apiFetch<{ deleted: number }>('/residence/residents/me/faces', { method: 'DELETE' }),
-};
+    /**
+     * Xóa toàn bộ đăng ký khuôn mặt của chính mình.
+     * Gọi: DELETE /api/v1/residence/residents/me/faces
+     */
+    remove: (): Promise<{ deleted: number }> =>
+      apiFetch<{ deleted: number }>(duong, { method: 'DELETE' }),
+  };
+}
+
+export const facesApi = facesApiFor();
 
 /**
  * Câu tiếng Việt cho những mã lỗi `/check` hay gặp khi thân lỗi không có `detail`:

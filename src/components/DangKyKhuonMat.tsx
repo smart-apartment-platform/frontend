@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   ScanFace, Video, VideoOff, Camera, Trash2, RefreshCw,
   CheckCircle2, XCircle, AlertTriangle, Gauge, Sun,
@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import {
-  facesApi,
+  facesApiFor,
   FaceEnrollError,
   ANH_TOI_THIEU,
   ANH_TOI_DA,
@@ -84,7 +84,11 @@ interface PhanHoiChup {
  * Camera là tài nguyên độc quyền của máy: mọi đường thoát (tắt xem trước, rời trang,
  * lỗi giữa chừng) đều phải stop() từng track, nếu không đèn webcam sáng mãi.
  */
-export function DangKyKhuonMat() {
+export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
+  // Không có memberId → khuôn mặt của chính mình (/me) như cũ.
+  const api = useMemo(() => facesApiFor(memberId), [memberId]);
+  // Chủ hộ đăng ký thay thành viên: phải xác nhận đã được người đó đồng ý.
+  const [daDongY, setDaDongY] = useState(false);
   // --- Trạng thái đã đăng ký (GET) ---
   const [trangThai, setTrangThai] = useState<FaceEnrollResult | null>(null);
   const [dangTai, setDangTai] = useState(true);
@@ -129,14 +133,14 @@ export function DangKyKhuonMat() {
   // Tải trạng thái hiện tại khi vào mục
   useEffect(() => {
     let huy = false;
-    facesApi.getMine()
+    api.getMine()
       .then(kq => { if (!huy) setTrangThai(kq); })
       .catch((err: unknown) => {
         if (!huy) setLoiTai(err instanceof ApiError ? err.detail : 'Không tải được trạng thái khuôn mặt.');
       })
       .finally(() => { if (!huy) setDangTai(false); });
     return () => { huy = true; };
-  }, []);
+  }, [api]);
 
   // Bật/tắt webcam + vòng đo độ sáng. Cleanup chạy cả khi tắt xem trước lẫn khi component
   // bị gỡ bỏ (chuyển tab, rời trang) — đó là chỗ duy nhất tắt được camera chắc chắn,
@@ -236,7 +240,7 @@ export function DangKyKhuonMat() {
   /** Soi thử tấm vừa chụp; chỉ nhận khi ảnh dùng được VÀ đúng góc bước đang hướng dẫn. */
   const kiemTraRoiNhan = async (blob: Blob, goc: GocCanChup) => {
     try {
-      const kq = await facesApi.check(blob);
+      const kq = await api.check(blob);
       const so = { yaw: kq.yaw, angle: kq.angle, brightness: kq.brightness, quality: kq.quality };
 
       // `ok` chỉ nói về chất lượng ảnh, không nói gì về góc — đó là việc của giao diện.
@@ -323,7 +327,7 @@ export function DangKyKhuonMat() {
     setAnhBiLoai([]);
     setThongBaoXoa('');
     try {
-      const kq = await facesApi.enroll(anhTheoThuTu.map(a => a.blob));
+      const kq = await api.enroll(anhTheoThuTu.map(a => a.blob));
       setKetQuaGui(kq);
       setTrangThai(kq);
       setAnhBiLoai(kq.rejected);
@@ -358,7 +362,7 @@ export function DangKyKhuonMat() {
     setDangXoa(true);
     setLoiXoa('');
     try {
-      const { deleted } = await facesApi.remove();
+      const { deleted } = await api.remove();
       setTrangThai({ enrolled: 0, rejected: [], qualityAvg: 0, enrolledAt: null });
       setKetQuaGui(null);
       setHoiXoa(false);
@@ -784,11 +788,18 @@ export function DangKyKhuonMat() {
             <ScanFace className="w-4 h-4" /> Đăng ký lại khuôn mặt
           </button>
         ) : (
+        <>
+        {memberId && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.85rem', marginBottom: '.75rem' }}>
+            <input type="checkbox" checked={daDongY} onChange={e => setDaDongY(e.target.checked)} />
+            Tôi xác nhận đã được thành viên đồng ý
+          </label>
+        )}
         <button
           id="btn-gui-khuon-mat"
           className="btn btn-primary w-full"
           onClick={guiDangKy}
-          disabled={!duBaGoc || soAnh < ANH_TOI_THIEU || dangGui}
+          disabled={!duBaGoc || soAnh < ANH_TOI_THIEU || dangGui || (!!memberId && !daDongY)}
         >
           {dangGui ? (
             <><RefreshCw className="w-4 h-4 spin" /> Đang gửi {soAnh} ảnh…</>
@@ -796,6 +807,7 @@ export function DangKyKhuonMat() {
             <><ScanFace className="w-4 h-4" /> {daDangKy ? 'Đăng ký lại' : 'Gửi đăng ký'} ({soAnh} ảnh)</>
           )}
         </button>
+        </>
         )}
       </div>
     </div>
