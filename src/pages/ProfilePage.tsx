@@ -260,7 +260,7 @@ export function ProfilePage() {
               <div style={{ paddingBottom: '0.5rem' }}>
                 <h2 style={{ fontSize: '1.875rem', marginBottom: '0.25rem', color: '#ffffff', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>{user.fullName}</h2>
                 <div className="flex items-center gap-3">
-                  {user.roles.map(r => (
+                  {(user.roles.includes('ADMIN') ? ['ADMIN'] : user.roles).map(r => (
                     <span key={r} className="badge badge-primary" style={{ background: '#4f46e5', color: '#ffffff', border: 'none' }}>{r}</span>
                   ))}
                   <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.875rem', textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>@{user.username}</span>

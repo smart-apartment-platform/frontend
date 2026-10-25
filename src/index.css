@@ -557,6 +557,8 @@ a.stat-card:hover { border-color: var(--primary-color); }
 
 /* Điều hướng: nhóm menu, breadcrumb, thanh đáy cho cư dân */
 .sidebar-nav { overflow-y: auto; gap: .15rem; }
+/* Menu dài hơn màn hình (ADMIN) thì cuộn, không ép các mục co dẹt lại. */
+.sidebar-nav > * { flex-shrink: 0; }
 .nav-group-label { font-size: .7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; padding: 1rem .75rem .35rem; }
 .nav-group-label:first-child { padding-top: 0; }
 .nav-item { padding: .6rem .85rem; }
