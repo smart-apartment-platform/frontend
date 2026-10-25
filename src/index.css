@@ -434,6 +434,10 @@ svg { flex-shrink: 0; }
 .grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-4); }
 .grid-main-side { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 
+.mr-auto { margin-right: auto; } .row.nowrap { flex-wrap: nowrap; }
+/* Trong .stack* khoảng cách do gap lo; bỏ lề dưới riêng của các khối đầu trang. */
+:is(.stack, .stack-sm, .stack-lg) > :is(.toolbar, .page-header, .stat-grid) { margin-bottom: 0; }
+
 /* Chữ */
 .text-xs { font-size: var(--text-xs); } .text-sm { font-size: var(--text-sm); } .text-lg { font-size: var(--text-lg); }
 .text-primary { color: var(--text-primary); } .text-secondary { color: var(--text-secondary); } .text-muted { color: var(--text-muted); }
@@ -441,6 +445,8 @@ svg { flex-shrink: 0; }
 .text-right { text-align: right; } .text-center { text-align: center; }
 .font-medium { font-weight: 500; } .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; }
 .tabular { font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .eyebrow { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
 
@@ -472,6 +478,8 @@ svg { flex-shrink: 0; }
 .kv-grid dd, .kv-value { font-weight: 600; margin-top: .15rem; overflow-wrap: anywhere; }
 
 /* Tiêu đề trang */
+.header-actions { flex-wrap: wrap; gap: var(--space-2); }
+.header-actions .btn { white-space: nowrap; }
 .page-header h1 { margin: 0; font-size: 1.5rem; }
 .page-header .page-subtitle { margin-top: .25rem; color: var(--text-secondary); font-size: var(--text-sm); }
 .page-header .page-title-icon { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-md); background: var(--primary-light); color: var(--primary-color); }
@@ -590,6 +598,7 @@ a.stat-card:hover { border-color: var(--primary-color); }
 @media (max-width: 768px) {
   .grid-2, .grid-3, .form-grid { grid-template-columns: 1fr; }
   .search-box { max-width: none; }
+  .header-actions { justify-content: flex-start; }
   .toolbar > * { flex: 1 1 auto; }
   .panel-body { padding: var(--space-4); }
   .page-header h1 { font-size: 1.3rem; }
