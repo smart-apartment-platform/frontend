@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Shield, LogIn, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Shield, LogIn, RefreshCw } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/useAuth';
 import { canSee, landingPath } from '../auth/permissions';
+import { Alert, Field } from '../components/ui';
+import '../styles/quan-tri.css';
+import '../styles/ho-so.css';
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -41,20 +44,19 @@ export function LoginPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '1.5rem', background: 'var(--bg-color)' }}>
-      <div className="fade-in solid-panel" style={{ width: '100%', maxWidth: 400, padding: '2rem' }}>
+    <main className="login-page">
+      <div className="fade-in solid-panel login-card">
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.375rem' }}>
-          <Shield className="w-6 h-6" style={{ color: 'var(--primary-color)' }} />
-          <span style={{ fontSize: '1.25rem', fontWeight: 700 }}>SmartRes</span>
+        <div className="login-brand">
+          <span className="login-logo"><Shield className="w-6 h-6" /></span>
+          <div>
+            <h1>SmartRes</h1>
+            <div className="text-sm text-muted">Đăng nhập để vào hệ thống quản trị chung cư</div>
+          </div>
         </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem', marginBottom: '1.5rem' }}>
-          Đăng nhập để vào hệ thống quản trị chung cư
-        </p>
 
-        <form onSubmit={handleSubmit} autoComplete="off">
-          <div className="form-group">
-            <label className="form-label" htmlFor="username">Tên đăng nhập</label>
+        <form onSubmit={handleSubmit} autoComplete="off" aria-busy={submitting}>
+          <Field label="Tên đăng nhập" htmlFor="username">
             <input
               id="username"
               name="srp-tendangnhap"
@@ -64,15 +66,16 @@ export function LoginPage() {
                  khác, Chrome điền đè vào đây và người dùng phải xóa đi mới gõ được.
                  Tên trường cũng đặt lạ để Chrome không đoán ra đây là ô tài khoản. */
               autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
               autoFocus
               value={form.username}
               onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
               required
             />
-          </div>
+          </Field>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="password">Mật khẩu</label>
+          <Field label="Mật khẩu" htmlFor="password">
             <input
               id="password"
               name="srp-matkhau"
@@ -85,27 +88,21 @@ export function LoginPage() {
               onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
               required
             />
-          </div>
+          </Field>
 
-          {error && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.825rem', marginBottom: '1rem' }}>
-              <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} />
-              <span>{error}</span>
-            </div>
-          )}
+          {error && <Alert tone="danger">{error}</Alert>}
 
-          <button type="submit" className="btn btn-primary w-full" disabled={submitting}>
+          <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
             {submitting
               ? <><RefreshCw className="w-4 h-4 spin" /> Đang đăng nhập…</>
               : <><LogIn className="w-4 h-4" /> Đăng nhập</>}
           </button>
         </form>
 
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '1.25rem', lineHeight: 1.6 }}>
+        <p className="auth-foot">
           Có mã mời từ chủ hộ? <Link to="/dang-ky">Tạo tài khoản</Link>
         </p>
       </div>
-    </div>
+    </main>
   );
 }
-

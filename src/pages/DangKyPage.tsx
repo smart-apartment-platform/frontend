@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, RefreshCw, Shield, UserPlus } from 'lucide-react';
+import { RefreshCw, UserPlus } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { authApi } from '../api/auth';
+import { Alert, Field } from '../components/ui';
+import '../styles/quan-tri.css';
+import '../styles/ho-so.css';
 
 /** Tạo tài khoản bằng mã mời của chủ hộ: tài khoản gắn vào hồ sơ đã có trong sổ hộ. */
 export function DangKyPage() {
@@ -30,32 +33,47 @@ export function DangKyPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '1.5rem', background: 'var(--bg-color)' }}>
-      <div className="fade-in solid-panel" style={{ width: '100%', maxWidth: 440, padding: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.375rem' }}>
-          <Shield className="w-6 h-6" style={{ color: 'var(--primary-color)' }} />
-          <span style={{ fontSize: '1.25rem', fontWeight: 700 }}>Tạo tài khoản</span>
-        </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem', marginBottom: '1.5rem' }}>Dùng mã mời chủ hộ gửi cho bạn. Ngày sinh phải khớp với sổ hộ.</p>
-        {xong ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--success-color)', fontSize: '0.9rem' }}>
-            <CheckCircle2 className="w-5 h-5" style={{ flexShrink: 0 }} />
-            <span>Đăng ký xong, tài khoản sẽ được liên kết sau vài giây. Đang chuyển về trang đăng nhập…</span>
+    <main className="login-page">
+      <div className="fade-in solid-panel login-card wide">
+        <div className="login-brand">
+          <span className="login-logo"><UserPlus className="w-6 h-6" /></span>
+          <div>
+            <h1>Tạo tài khoản</h1>
+            <div className="text-sm text-muted">Dùng mã mời chủ hộ gửi cho bạn. Ngày sinh phải khớp với sổ hộ.</div>
           </div>
+        </div>
+        {xong ? (
+          <Alert tone="success" title="Đăng ký xong">
+            Tài khoản sẽ được liên kết sau vài giây. Đang chuyển về trang đăng nhập…
+          </Alert>
         ) : (
-        <form onSubmit={gui} autoComplete="off">
-          <div className="form-group"><label className="form-label" htmlFor="inviteCode">Mã mời</label><input id="inviteCode" className="form-input" required maxLength={12} value={form.inviteCode} onChange={doi('inviteCode')} placeholder="VD: ABCD2345EF" /></div>
-          <div className="form-group"><label className="form-label" htmlFor="reg-dob">Ngày sinh</label><input id="reg-dob" type="date" className="form-input" required max={new Date().toISOString().slice(0, 10)} value={form.ngaySinh} onChange={doi('ngaySinh')} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="reg-username">Tên đăng nhập</label><input id="reg-username" className="form-input" required minLength={3} maxLength={50} autoComplete="off" value={form.username} onChange={doi('username')} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="reg-password">Mật khẩu</label><input id="reg-password" type="password" className="form-input" required minLength={8} autoComplete="new-password" value={form.password} onChange={doi('password')} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="reg-fullName">Họ tên</label><input id="reg-fullName" className="form-input" required maxLength={100} value={form.fullName} onChange={doi('fullName')} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="reg-email">Email (nếu có)</label><input id="reg-email" type="email" className="form-input" maxLength={150} value={form.email} onChange={doi('email')} /></div>
-          {error && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.825rem', marginBottom: '1rem' }}><AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} /><span>{error}</span></div>}
-          <button type="submit" className="btn btn-primary w-full" disabled={submitting}>{submitting ? <><RefreshCw className="w-4 h-4 spin" /> Đang tạo…</> : <><UserPlus className="w-4 h-4" /> Tạo tài khoản</>}</button>
+        <form onSubmit={gui} autoComplete="off" aria-busy={submitting}>
+          <div className="form-grid">
+            <Field label="Mã mời" htmlFor="inviteCode" required>
+              <input id="inviteCode" className="form-input mono" required maxLength={12} autoCapitalize="characters" spellCheck={false} value={form.inviteCode} onChange={doi('inviteCode')} placeholder="VD: ABCD2345EF" />
+            </Field>
+            <Field label="Ngày sinh" htmlFor="reg-dob" required>
+              <input id="reg-dob" type="date" className="form-input" required max={new Date().toISOString().slice(0, 10)} value={form.ngaySinh} onChange={doi('ngaySinh')} />
+            </Field>
+            <Field label="Họ tên" htmlFor="reg-fullName" required className="span-2">
+              <input id="reg-fullName" className="form-input" required maxLength={100} autoComplete="name" value={form.fullName} onChange={doi('fullName')} />
+            </Field>
+            <Field label="Tên đăng nhập" htmlFor="reg-username" required hint="3–50 ký tự" className="span-2">
+              <input id="reg-username" className="form-input" required minLength={3} maxLength={50} autoComplete="off" autoCapitalize="none" spellCheck={false} value={form.username} onChange={doi('username')} />
+            </Field>
+            <Field label="Mật khẩu" htmlFor="reg-password" required hint="Ít nhất 8 ký tự" className="span-2">
+              <input id="reg-password" type="password" className="form-input" required minLength={8} autoComplete="new-password" value={form.password} onChange={doi('password')} />
+            </Field>
+            <Field label="Email (nếu có)" htmlFor="reg-email" className="span-2">
+              <input id="reg-email" type="email" inputMode="email" className="form-input" maxLength={150} value={form.email} onChange={doi('email')} />
+            </Field>
+          </div>
+          {error && <Alert tone="danger">{error}</Alert>}
+          <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>{submitting ? <><RefreshCw className="w-4 h-4 spin" /> Đang tạo…</> : <><UserPlus className="w-4 h-4" /> Tạo tài khoản</>}</button>
         </form>
         )}
-        <p style={{ fontSize: '0.8rem', marginTop: '1rem' }}><Link to="/login">Đã có tài khoản? Đăng nhập</Link></p>
+        <p className="auth-foot">Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
       </div>
-    </div>
+    </main>
   );
 }

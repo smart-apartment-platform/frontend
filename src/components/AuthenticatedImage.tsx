@@ -1,18 +1,24 @@
 import { useEffect, useState, type ImgHTMLAttributes } from 'react';
 import { tokens } from '../api/tokens';
 
-type AuthenticatedImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
+type AuthenticatedImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'placeholder'> & {
   src: string;
+  /** Hiện trong lúc đang tải ảnh. Mặc định không hiện gì (giữ như cũ cho các chỗ đang dùng). */
+  placeholder?: React.ReactNode;
+  /** Hiện khi tải ảnh lỗi. Mặc định không hiện gì. */
+  fallback?: React.ReactNode;
 };
 
 /** Tải ảnh qua fetch để gắn Bearer token trước khi hiển thị bằng object URL. */
-export function AuthenticatedImage({ src, alt, onError, ...props }: AuthenticatedImageProps) {
+export function AuthenticatedImage({ src, alt, onError, placeholder = null, fallback = null, ...props }: AuthenticatedImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let disposed = false;
     let createdUrl: string | null = null;
     setObjectUrl(null);
+    setFailed(false);
 
     if (!src) return () => { disposed = true; };
     if (src.startsWith('blob:') || src.startsWith('data:')) {
@@ -27,6 +33,7 @@ export function AuthenticatedImage({ src, alt, onError, ...props }: Authenticate
     try {
       resolved = new URL(src, window.location.href);
     } catch {
+      setFailed(true);
       return () => { disposed = true; };
     }
     if (resolved.origin !== window.location.origin) {
@@ -46,7 +53,7 @@ export function AuthenticatedImage({ src, alt, onError, ...props }: Authenticate
         createdUrl = URL.createObjectURL(blob);
         setObjectUrl(createdUrl);
       } catch {
-        if (!disposed) setObjectUrl(null);
+        if (!disposed) { setObjectUrl(null); setFailed(true); }
       }
     };
 
@@ -57,6 +64,6 @@ export function AuthenticatedImage({ src, alt, onError, ...props }: Authenticate
     };
   }, [src]);
 
-  if (!objectUrl) return null;
+  if (!objectUrl) return <>{failed ? fallback : placeholder}</>;
   return <img {...props} src={objectUrl} alt={alt} onError={onError} />;
 }

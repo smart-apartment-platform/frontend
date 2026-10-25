@@ -1,9 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   ScanFace, Video, VideoOff, Camera, Trash2, RefreshCw,
-  CheckCircle2, XCircle, AlertTriangle, Gauge, Sun,
-  ArrowLeft, ArrowRight, UserRound,
-  type LucideIcon,
+  CheckCircle2, AlertTriangle, Gauge,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import {
@@ -12,31 +10,13 @@ import {
   ANH_TOI_THIEU,
   ANH_TOI_DA,
   NGUONG_DO_SANG,
-  NGUONG_YAW_GIUA_MIN,
-  NGUONG_YAW_GIUA_MAX,
-  NGUONG_YAW_TRAI,
-  NGUONG_YAW_PHAI,
   type FaceEnrollResult,
   type FaceRejected,
-  type GocMat,
 } from '../api/faces';
-
-/** Ba góc luồng hướng dẫn bắt buộc phải có — KHÁC `GocMat` vì `CHUA_DU` không bao giờ được nhận. */
-type GocCanChup = 'GIUA' | 'TRAI' | 'PHAI';
-
-interface Buoc {
-  goc: GocCanChup;
-  nhan: string;
-  huongDan: string;
-  Icon: LucideIcon;
-}
-
-/** Thứ tự chụp: nhìn thẳng trước cho dễ, rồi mới quay trái/phải. */
-const CAC_BUOC: Buoc[] = [
-  { goc: 'GIUA', nhan: 'Nhìn thẳng', huongDan: 'Nhìn thẳng vào camera, giữ khuôn mặt ở giữa khung hình.', Icon: UserRound },
-  { goc: 'TRAI', nhan: 'Quay sang TRÁI', huongDan: 'Giữ nguyên người, quay đầu sang bên TRÁI của bạn.', Icon: ArrowLeft },
-  { goc: 'PHAI', nhan: 'Quay sang PHẢI', huongDan: 'Giữ nguyên người, quay đầu sang bên PHẢI của bạn.', Icon: ArrowRight },
-];
+import { Alert, LoadingState, Panel, useConfirm } from './ui';
+import { CAC_BUOC, goiYGoc, moTaLoiCamera, type AnhChup, type GocCanChup, type PhanHoiChup } from './khuonMatBuoc';
+import { BuocChup, KetQuaSoiThu, ThanhDoSang } from './DangKyKhuonMatPhan';
+import '../styles/ho-so.css';
 
 /** Nhịp đo độ sáng. Đủ nhanh để thấy tức thì, đủ thưa để không đốt CPU. */
 const CHU_KY_DO_SANG_MS = 250;
@@ -50,29 +30,6 @@ const TY_LE_VUNG_DO_SANG = 0.5;
 /** Canvas đo cố tình bé: 64×48 điểm ảnh là quá đủ cho một con số trung bình, mà rất rẻ. */
 const RONG_CANVAS_DO = 64;
 const CAO_CANVAS_DO = 48;
-
-/** Một tấm ảnh vừa chụp, còn nằm trong trình duyệt — chưa gửi lên máy chủ. */
-interface AnhChup {
-  id: number;
-  /** Bước nào sinh ra tấm này. Mỗi góc giữ đúng một ảnh, chụp lại là thay tấm cũ. */
-  goc: GocCanChup;
-  blob: Blob;
-  /** Object URL cho thumbnail. PHẢI revoke khi xóa ảnh và khi rời trang, nếu không rò bộ nhớ. */
-  url: string;
-  /** Số yaw thô lúc ảnh được nhận — giữ lại để còn hiệu chỉnh ngưỡng góc. */
-  yaw: number | null;
-}
-
-/** Kết quả soi thử tấm ảnh vừa chụp cho bước đang làm. */
-interface PhanHoiChup {
-  goc: GocCanChup;
-  dat: boolean;
-  thongBao: string;
-  yaw: number | null;
-  angle: GocMat | null;
-  brightness: number | null;
-  quality: number | null;
-}
 
 /**
  * Đăng ký khuôn mặt cho cư dân bằng webcam của máy.
@@ -125,7 +82,7 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
   const [daThuGon, setDaThuGon] = useState(false);
 
   // --- Xóa đăng ký (DELETE) ---
-  const [hoiXoa, setHoiXoa] = useState(false);
+  const confirm = useConfirm();
   const [dangXoa, setDangXoa] = useState(false);
   const [loiXoa, setLoiXoa] = useState('');
   const [thongBaoXoa, setThongBaoXoa] = useState('');
@@ -365,7 +322,6 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
       const { deleted } = await api.remove();
       setTrangThai({ enrolled: 0, rejected: [], qualityAvg: 0, enrolledAt: null });
       setKetQuaGui(null);
-      setHoiXoa(false);
       setThongBaoXoa(`Đã xóa ${deleted} ảnh khuôn mặt khỏi hệ thống.`);
     } catch (err) {
       setLoiXoa(doiLoi(err));
@@ -374,245 +330,149 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
     }
   };
 
+  const hoiRoiXoa = async () => {
+    setLoiXoa('');
+    setThongBaoXoa('');
+    const ok = await confirm({
+      title: 'Xóa đăng ký khuôn mặt?',
+      message: `Xóa toàn bộ ${trangThai?.enrolled ?? 0} ảnh đã đăng ký? Sau khi xóa bạn không mở được cửa bằng khuôn mặt cho tới khi đăng ký lại.`,
+      confirmText: 'Xóa hẳn',
+      tone: 'danger',
+    });
+    if (ok) await xoaDangKy();
+  };
+
   const duBaGoc = soAnh === CAC_BUOC.length;
   const daDangKy = (trangThai?.enrolled ?? 0) > 0;
   const lyDoLoai = new Map(anhBiLoai.map(r => [r.index, r.reason]));
   const buoc = CAC_BUOC[buocHienTai];
   const IconBuoc = buoc.Icon;
 
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
+    <div className="hs-grid">
       {/* ---------------------------------------------------------------- */}
       {/* Trạng thái đăng ký hiện tại                                       */}
       {/* ---------------------------------------------------------------- */}
-      <div className="solid-panel" style={{ padding: '1.5rem' }}>
-        <h3 style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <ScanFace className="w-4 h-4" /> Trạng thái đăng ký
-        </h3>
+      <Panel title="Trạng thái đăng ký" icon={<ScanFace className="w-4 h-4" />}>
+        {dangTai && <LoadingState label="Đang tải trạng thái…" />}
 
-        {dangTai && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--text-muted)' }}>
-            <RefreshCw className="w-5 h-5 spin" /> Đang tải trạng thái…
-          </div>
-        )}
-
-        {loiTai && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', fontSize: '0.85rem' }}>
-            <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} /> {loiTai}
-          </div>
-        )}
+        {loiTai && <Alert tone="danger" title="Không tải được trạng thái">{loiTai}</Alert>}
 
         {!dangTai && !loiTai && trangThai && (
-          <>
-            <div style={{
-              display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
-              padding: '0.6rem 1rem', borderRadius: 'var(--radius-md)',
-              background: daDangKy ? 'rgba(22, 163, 74, 0.1)' : 'rgba(234, 88, 12, 0.1)',
-              color: daDangKy ? '#16a34a' : '#ea580c',
-              fontWeight: 600, fontSize: '0.9rem',
-            }}>
+          <div className="stack">
+            <div className={`hs-verify ${daDangKy ? 'success' : 'warning'}`}>
               {daDangKy ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
               {daDangKy ? `Đã đăng ký ${trangThai.enrolled} ảnh` : 'Chưa đăng ký khuôn mặt'}
             </div>
 
-            <div style={{ marginTop: '1.25rem', display: 'grid', gap: '0.75rem' }}>
-              {daDangKy && trangThai.enrolledAt && (
-                <ThongTin label="Đăng ký lúc" value={new Date(trangThai.enrolledAt).toLocaleString('vi-VN')} />
-              )}
-              {/* Chủ ý KHÔNG hiện qualityAvg ở đây: backend không lưu điểm chất lượng nên
-                  GET luôn trả 0.0, hiện ra người dùng sẽ tưởng ảnh của mình tệ. */}
-              {!daDangKy && (
-                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                  Đăng ký khuôn mặt để mở cửa bằng camera thay cho thẻ. Dùng webcam bên cạnh
-                  để chụp {ANH_TOI_THIEU}–{ANH_TOI_DA} ảnh.
-                </p>
-              )}
-            </div>
-
-            {thongBaoXoa && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.25rem', background: 'var(--success-light)', color: 'var(--success-color)', border: '1px solid var(--success-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', fontSize: '0.85rem' }}>
-                <CheckCircle2 className="w-4 h-4" style={{ flexShrink: 0 }} /> {thongBaoXoa}
+            {daDangKy && trangThai.enrolledAt && (
+              <div className="hs-kv-line">
+                <span>Đăng ký lúc</span>
+                <span>{new Date(trangThai.enrolledAt).toLocaleString('vi-VN')}</span>
               </div>
             )}
+            {/* Chủ ý KHÔNG hiện qualityAvg ở đây: backend không lưu điểm chất lượng nên
+                GET luôn trả 0.0, hiện ra người dùng sẽ tưởng ảnh của mình tệ. */}
+            {!daDangKy && (
+              <p className="text-sm text-muted m-0">
+                Đăng ký khuôn mặt để mở cửa bằng camera thay cho thẻ. Dùng webcam bên cạnh
+                để chụp {ANH_TOI_THIEU}–{ANH_TOI_DA} ảnh.
+              </p>
+            )}
 
-            {loiXoa && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.25rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', fontSize: '0.85rem' }}>
-                <XCircle className="w-4 h-4" style={{ flexShrink: 0 }} /> {loiXoa}
+            {thongBaoXoa && <Alert tone="success">{thongBaoXoa}</Alert>}
+            {loiXoa && <Alert tone="danger">{loiXoa}</Alert>}
+
+            {daDangKy && (
+              <div>
+                <button
+                  id="btn-xoa-khuon-mat"
+                  type="button"
+                  className="btn btn-outline-danger"
+                  onClick={() => void hoiRoiXoa()}
+                  disabled={dangXoa}
+                >
+                  {dangXoa ? <><RefreshCw className="w-4 h-4 spin" /> Đang xóa…</> : <><Trash2 className="w-4 h-4" /> Xóa đăng ký khuôn mặt</>}
+                </button>
               </div>
             )}
-
-            {daDangKy && !hoiXoa && (
-              <button
-                id="btn-xoa-khuon-mat"
-                className="btn btn-secondary"
-                style={{ marginTop: '1.25rem', color: 'var(--danger-color)', borderColor: 'var(--danger-light)', background: 'var(--danger-light)' }}
-                onClick={() => { setHoiXoa(true); setLoiXoa(''); setThongBaoXoa(''); }}
-              >
-                <Trash2 className="w-4 h-4" /> Xóa đăng ký khuôn mặt
-              </button>
-            )}
-
-            {hoiXoa && (
-              <div className="fade-in" style={{ marginTop: '1.25rem', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', borderRadius: 'var(--radius-md)', padding: '1rem' }}>
-                <p style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', color: 'var(--danger-color)', lineHeight: 1.6 }}>
-                  Xóa toàn bộ {trangThai.enrolled} ảnh đã đăng ký? Sau khi xóa bạn không mở
-                  được cửa bằng khuôn mặt cho tới khi đăng ký lại.
-                </p>
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
-                  <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setHoiXoa(false)} disabled={dangXoa}>
-                    Hủy bỏ
-                  </button>
-                  <button
-                    id="btn-xac-nhan-xoa-khuon-mat"
-                    className="btn btn-secondary"
-                    style={{ flex: 1, color: 'var(--danger-color)', borderColor: 'var(--danger-color)' }}
-                    onClick={xoaDangKy}
-                    disabled={dangXoa}
-                  >
-                    {dangXoa ? <><RefreshCw className="w-4 h-4 spin" /> Đang xóa…</> : <><Trash2 className="w-4 h-4" /> Xóa hẳn</>}
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
+          </div>
         )}
-      </div>
+      </Panel>
 
       {/* ---------------------------------------------------------------- */}
       {/* Chụp ảnh bằng webcam — ba bước có hướng dẫn                       */}
       {/* ---------------------------------------------------------------- */}
-      <div className="solid-panel" style={{ padding: '1.5rem' }}>
-        <h3 style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Camera className="w-4 h-4" /> Chụp ảnh khuôn mặt
-        </h3>
-
+      <Panel title="Chụp ảnh khuôn mặt" icon={<Camera className="w-4 h-4" />}>
+        <div className="stack">
         {!daThuGon && (<>
-        <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-          Làm lần lượt <strong style={{ color: 'var(--text-secondary)' }}>{CAC_BUOC.length} bước</strong>: nhìn thẳng,
+        <p className="text-sm text-muted m-0">
+          Làm lần lượt <strong className="text-secondary">{CAC_BUOC.length} bước</strong>: nhìn thẳng,
           quay trái, quay phải — mỗi bước một ảnh, đúng {ANH_TOI_THIEU} ảnh tối thiểu hệ thống cần
           (hệ thống nhận tối đa {ANH_TOI_DA}). Mỗi tấm được máy chủ soi thử ngay, chỉ ảnh đạt mới
           được nhận. Hãy đứng nơi đủ sáng và chỉ có một mình bạn trong khung hình.
         </p>
 
         {/* Khung xem trước */}
-        <div style={{
-          position: 'relative',
-          borderRadius: 'var(--radius-lg)',
-          overflow: 'hidden',
-          background: '#0f172a',
-          aspectRatio: '4 / 3',
-          display: 'grid',
-          placeItems: 'center',
-          marginBottom: '1rem',
-        }}>
+        <div className="fk-camera">
           {moCamera ? (
             <>
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
+              <video ref={videoRef} autoPlay playsInline muted />
               {/* Nhắc việc đang phải làm, ngay trên khung hình cho khỏi phải nhìn đi chỗ khác */}
-              <div style={{
-                position: 'absolute', top: 10, left: 10, right: 10,
-                display: 'flex', alignItems: 'center', gap: '0.6rem',
-                background: 'rgba(0,0,0,0.6)', color: '#fff',
-                padding: '0.55rem 0.8rem', borderRadius: 'var(--radius-md)',
-              }}>
-                <IconBuoc className="w-6 h-6" style={{ flexShrink: 0 }} />
-                <span style={{ fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.25 }}>
-                  Bước {buocHienTai + 1}/{CAC_BUOC.length} — {buoc.nhan}
-                </span>
+              <div className="fk-camera-step" aria-live="polite">
+                <IconBuoc className="w-6 h-6" />
+                <span>Bước {buocHienTai + 1}/{CAC_BUOC.length} — {buoc.nhan}</span>
               </div>
               {/* Vùng đo độ sáng: đúng 50% chính giữa, vẽ ra cho người dùng biết phải đưa mặt vào đâu */}
-              <div style={{
-                position: 'absolute',
-                left: `${(1 - TY_LE_VUNG_DO_SANG) * 50}%`,
-                top: `${(1 - TY_LE_VUNG_DO_SANG) * 50}%`,
-                width: `${TY_LE_VUNG_DO_SANG * 100}%`,
-                height: `${TY_LE_VUNG_DO_SANG * 100}%`,
-                border: `2px dashed ${quaToi ? 'var(--danger-color)' : 'rgba(255,255,255,0.45)'}`,
-                borderRadius: 'var(--radius-lg)',
-                pointerEvents: 'none',
-              }} />
+              <div
+                className={`fk-camera-zone ${quaToi ? 'dark' : ''}`}
+                style={{
+                  left: `${(1 - TY_LE_VUNG_DO_SANG) * 50}%`,
+                  top: `${(1 - TY_LE_VUNG_DO_SANG) * 50}%`,
+                  width: `${TY_LE_VUNG_DO_SANG * 100}%`,
+                  height: `${TY_LE_VUNG_DO_SANG * 100}%`,
+                }}
+              />
             </>
           ) : (
-            <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.6)', padding: '1rem' }}>
-              <VideoOff className="w-10 h-10" style={{ margin: '0 auto 0.75rem' }} />
-              <p style={{ margin: 0, fontSize: '0.875rem' }}>Camera đang tắt</p>
+            <div className="fk-camera-off">
+              <VideoOff className="w-10 h-10" />
+              <span>Camera đang tắt — bấm “Bật camera” để bắt đầu</span>
             </div>
           )}
         </div>
 
         {/* Canvas chỉ dùng để lấy khung hình, không cho người dùng thấy */}
-        <canvas ref={canvasRef} style={{ display: 'none' }} />
+        <canvas ref={canvasRef} hidden />
 
         {/* Hướng dẫn chữ to của bước đang làm */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '0.75rem',
-          border: '1px solid var(--primary-color)', background: 'var(--primary-light)',
-          borderRadius: 'var(--radius-md)', padding: '0.85rem', marginBottom: '1rem',
-        }}>
-          <IconBuoc className="w-8 h-8" style={{ flexShrink: 0, color: 'var(--primary-color)' }} />
+        <div className="fk-guide">
+          <IconBuoc />
           <div>
-            <p style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              {buoc.nhan}
-            </p>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              {buoc.huongDan}
-            </p>
+            <p className="fk-guide-title">{buoc.nhan}</p>
+            <p className="fk-guide-desc">{buoc.huongDan}</p>
           </div>
         </div>
 
         {/* Độ sáng đo tại chỗ — hiện TRƯỚC khi bấm chụp, không phải sau khi gửi */}
-        {moCamera && (
-          <div style={{ marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', fontSize: '0.8rem' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)' }}>
-                <Sun className="w-4 h-4" /> Độ sáng vùng giữa khung hình
-              </span>
-              <span style={{ fontWeight: 600, color: quaToi ? 'var(--danger-color)' : 'var(--success-color)' }}>
-                {doSang === null ? '—' : doSang.toFixed(2)} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>/ ngưỡng {NGUONG_DO_SANG}</span>
-              </span>
-            </div>
-            <div style={{ position: 'relative', height: 8, borderRadius: 'var(--radius-full)', background: 'var(--input-bg)', overflow: 'hidden' }}>
-              <div style={{
-                width: `${Math.min(100, (doSang ?? 0) * 100)}%`, height: '100%',
-                background: quaToi ? 'var(--danger-color)' : 'var(--success-color)',
-                transition: 'width 0.2s linear',
-              }} />
-              {/* Vạch ngưỡng: nhìn là biết còn thiếu bao nhiêu */}
-              <div style={{ position: 'absolute', left: `${NGUONG_DO_SANG * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--text-secondary)' }} />
-            </div>
-            {quaToi && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.6rem', background: 'var(--warning-light)', color: 'var(--warning-color)', border: '1px solid var(--warning-color)', borderRadius: 'var(--radius-md)', padding: '0.7rem', fontSize: '0.85rem', lineHeight: 1.5 }}>
-                <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} /> Quá tối — bật thêm đèn hoặc quay về phía nguồn sáng.
-              </div>
-            )}
-          </div>
-        )}
+        {moCamera && <ThanhDoSang doSang={doSang} quaToi={quaToi} />}
 
-        {loiCamera && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: '0.75rem', fontSize: '0.85rem' }}>
-            <XCircle className="w-4 h-4" style={{ flexShrink: 0 }} /> {loiCamera}
-          </div>
-        )}
+        {loiCamera && <Alert tone="danger">{loiCamera}</Alert>}
 
-        <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
+        <div className="fk-actions">
           <button
             id="btn-bat-camera"
-            className="btn btn-secondary"
-            style={{ flex: 1 }}
+            type="button"
+            className="btn btn-secondary btn-lg"
             onClick={() => { setLoiCamera(''); setMoCamera(m => !m); }}
           >
             {moCamera ? <><VideoOff className="w-4 h-4" /> Tắt camera</> : <><Video className="w-4 h-4" /> Bật camera</>}
           </button>
           <button
             id="btn-chup-anh"
-            className="btn btn-primary"
-            style={{ flex: 1 }}
+            type="button"
+            className="btn btn-primary btn-lg"
             onClick={chupAnh}
             disabled={!moCamera || dangKiemTra || quaToi}
           >
@@ -623,115 +483,27 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
         </div>
 
         {/* Kết quả soi thử tấm vừa chụp */}
-        {phanHoi && (
-          <div
-            className="fade-in"
-            style={{
-              borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: '1rem', fontSize: '0.85rem',
-              background: phanHoi.dat ? 'var(--success-light)' : 'var(--danger-light)',
-              color: phanHoi.dat ? 'var(--success-color)' : 'var(--danger-color)',
-              border: `1px solid ${phanHoi.dat ? 'var(--success-color)' : 'var(--danger-color)'}`,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', lineHeight: 1.5 }}>
-              {phanHoi.dat
-                ? <CheckCircle2 className="w-4 h-4" style={{ flexShrink: 0 }} />
-                : <XCircle className="w-4 h-4" style={{ flexShrink: 0 }} />}
-              {phanHoi.thongBao}
-            </div>
-            {/* Còn cách mốc bao xa: người dùng nhìn số nhích dần là biết phải quay thêm bao nhiêu */}
-            {!phanHoi.dat && laSo(phanHoi.yaw) && (
-              <p style={{ margin: '0.45rem 0 0', fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                {moTaKhoangCachYaw(phanHoi.goc, phanHoi.yaw, yawChinhDien)}
-              </p>
-            )}
-            {/* Số thô để hiệu chỉnh ngưỡng góc — ngưỡng hiện còn là tạm, đừng ẩn đi */}
-            <p style={{ margin: '0.45rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-              yaw {soTho(phanHoi.yaw)} · angle {phanHoi.angle ?? '—'} · brightness {soTho(phanHoi.brightness)} · quality {soTho(phanHoi.quality)}
-            </p>
-          </div>
-        )}
+        {phanHoi && <KetQuaSoiThu phanHoi={phanHoi} yawChinhDien={yawChinhDien} />}
 
         {/* Ba bước: bấm vào bước bất kỳ để chụp lại bước đó */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-            Đã đạt: {soAnh}/{CAC_BUOC.length} góc
-          </span>
-          {!duBaGoc && (
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              còn thiếu {CAC_BUOC.length - soAnh} góc
-            </span>
-          )}
-        </div>
-
-        <div style={{ display: 'grid', gap: '0.6rem', marginBottom: '1rem' }}>
+        <div className="stack-sm">
+          <div className="fk-steps-head">
+            <span className="text-secondary font-medium">Đã đạt: {soAnh}/{CAC_BUOC.length} góc</span>
+            {!duBaGoc && <span className="text-xs text-muted">còn thiếu {CAC_BUOC.length - soAnh} góc</span>}
+          </div>
           {CAC_BUOC.map((b, i) => {
             const anh = anhTheoBuoc[i];
-            const dangLam = i === buocHienTai;
-            const lyDo = anh ? lyDoLoai.get(anhTheoThuTu.indexOf(anh)) : undefined;
-            const IconGoc = b.Icon;
             return (
-              <div key={b.goc} style={{ position: 'relative' }}>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => chonBuoc(i)}
-                  style={{
-                    width: '100%', justifyContent: 'flex-start', gap: '0.75rem',
-                    padding: '0.6rem 0.75rem', textAlign: 'left',
-                    border: `1px solid ${lyDo ? 'var(--danger-color)' : dangLam ? 'var(--primary-color)' : 'var(--surface-border)'}`,
-                    background: dangLam ? 'var(--primary-light)' : 'transparent',
-                    borderRadius: 'var(--radius-md)',
-                  }}
-                >
-                  {anh ? (
-                    <img
-                      src={anh.url}
-                      alt={`Ảnh góc ${b.nhan}`}
-                      style={{
-                        width: 52, height: 52, objectFit: 'cover', flexShrink: 0,
-                        borderRadius: 'var(--radius-md)',
-                        border: lyDo ? '2px solid var(--danger-color)' : '1px solid var(--surface-border)',
-                      }}
-                    />
-                  ) : (
-                    <span style={{
-                      width: 52, height: 52, flexShrink: 0, display: 'grid', placeItems: 'center',
-                      borderRadius: 'var(--radius-md)', border: '1px dashed var(--surface-border)',
-                      color: 'var(--text-muted)',
-                    }}>
-                      <IconGoc className="w-6 h-6" />
-                    </span>
-                  )}
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      Bước {i + 1} · {b.nhan}
-                    </span>
-                    <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                      {anh
-                        ? `Đã đạt — yaw ${soTho(anh.yaw)}${dangLam ? ' · bấm Chụp để làm lại' : ' · bấm để chụp lại'}`
-                        : dangLam ? 'Đang làm bước này' : 'Chưa chụp'}
-                    </span>
-                  </span>
-                  {anh
-                    ? <CheckCircle2 className="w-5 h-5" style={{ flexShrink: 0, color: 'var(--success-color)' }} />
-                    : <span style={{ width: 20, flexShrink: 0 }} />}
-                </button>
-                {anh && (
-                  <button
-                    className="btn-icon"
-                    title={`Xóa ảnh bước ${i + 1}`}
-                    onClick={() => xoaAnh(anh.id)}
-                    style={{
-                      position: 'absolute', top: -6, right: -6,
-                      background: 'var(--surface-solid)', border: '1px solid var(--surface-border)',
-                      borderRadius: '50%', padding: '0.25rem', color: 'var(--danger-color)',
-                    }}
-                  >
-                    <XCircle className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
+              <BuocChup
+                key={b.goc}
+                buoc={b}
+                so={i + 1}
+                anh={anh}
+                dangLam={i === buocHienTai}
+                lyDo={anh ? lyDoLoai.get(anhTheoThuTu.indexOf(anh)) : undefined}
+                onChon={() => chonBuoc(i)}
+                onXoa={() => { if (anh) xoaAnh(anh.id); }}
+              />
             );
           })}
         </div>
@@ -739,65 +511,55 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
 
         {/* Kết quả gửi */}
         {loiGui && (
-          <div style={{ background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: '0.75rem', fontSize: '0.85rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <XCircle className="w-4 h-4" style={{ flexShrink: 0 }} /> {loiGui}
-            </div>
-            <p style={{ margin: '0.5rem 0 0', lineHeight: 1.6 }}>
-              {daDangKy
-                ? 'Đăng ký cũ của bạn VẪN CÒN NGUYÊN, không mất gì cả.'
-                : 'Chưa có ảnh nào được lưu.'}
-              {anhBiLoai.length > 0 && ' Hãy chụp lại những bước bị đánh dấu đỏ.'}
-            </p>
-          </div>
+          <Alert tone="danger" title={loiGui}>
+            {daDangKy
+              ? 'Đăng ký cũ của bạn VẪN CÒN NGUYÊN, không mất gì cả.'
+              : 'Chưa có ảnh nào được lưu.'}
+            {anhBiLoai.length > 0 && ' Hãy chụp lại những bước bị đánh dấu đỏ.'}
+          </Alert>
         )}
 
         {ketQuaGui && (
-          <div className="fade-in" style={{ background: 'var(--success-light)', color: 'var(--success-color)', border: '1px solid var(--success-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: '0.75rem', fontSize: '0.85rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <CheckCircle2 className="w-4 h-4" style={{ flexShrink: 0 }} />
-              Đăng ký thành công {ketQuaGui.enrolled} ảnh.
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.4rem' }}>
-              <Gauge className="w-4 h-4" style={{ flexShrink: 0 }} />
-              Chất lượng trung bình: {ketQuaGui.qualityAvg.toFixed(4)}
+          <div className="verdict verdict-allow fade-in" role="status">
+            <CheckCircle2 />
+            <div>
+              <div className="verdict-title">Đăng ký thành công {ketQuaGui.enrolled} ảnh.</div>
+              <div className="verdict-sub row gap-1"><Gauge className="w-4 h-4" /> Chất lượng trung bình: {ketQuaGui.qualityAvg.toFixed(4)}</div>
             </div>
           </div>
         )}
 
         {anhBiLoai.length > 0 && (
-          <div style={{ border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', padding: '0.75rem', marginBottom: '0.75rem' }}>
-            <p style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              {anhBiLoai.length} ảnh bị loại:
-            </p>
-            <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'grid', gap: '0.35rem' }}>
+          <Alert tone="warning" title={`${anhBiLoai.length} ảnh bị loại:`}>
+            <ul className="fk-rejected-list">
               {anhBiLoai.map(r => (
-                <li key={r.index} style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                <li key={r.index} className="text-sm">
                   {/* Ảnh gửi đi theo đúng thứ tự bước nên `index` trỏ thẳng về bước tương ứng. */}
-                  <strong style={{ color: 'var(--danger-color)' }}>
+                  <strong className="text-danger">
                     Bước {r.index + 1}{CAC_BUOC[r.index] ? ` · ${CAC_BUOC[r.index].nhan}` : ''}
                   </strong>: {r.reason}
                 </li>
               ))}
             </ul>
-          </div>
+          </Alert>
         )}
 
         {daThuGon ? (
-          <button className="btn btn-secondary w-full" onClick={moLaiChup}>
+          <button type="button" className="btn btn-secondary btn-block btn-lg" onClick={moLaiChup}>
             <ScanFace className="w-4 h-4" /> Đăng ký lại khuôn mặt
           </button>
         ) : (
         <>
         {memberId && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.85rem', marginBottom: '.75rem' }}>
+          <label className="fk-consent">
             <input type="checkbox" checked={daDongY} onChange={e => setDaDongY(e.target.checked)} />
             Tôi xác nhận đã được thành viên đồng ý
           </label>
         )}
         <button
           id="btn-gui-khuon-mat"
-          className="btn btn-primary w-full"
+          type="button"
+          className="btn btn-primary btn-block btn-lg"
           onClick={guiDangKy}
           disabled={!duBaGoc || soAnh < ANH_TOI_THIEU || dangGui || (!!memberId && !daDongY)}
         >
@@ -809,87 +571,8 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
         </button>
         </>
         )}
-      </div>
+        </div>
+      </Panel>
     </div>
   );
-}
-
-/** Dòng label + value, cùng kiểu với bảng thông tin ở tab CCCD. */
-function ThongTin({ label, value }: { label: string; value: string }) {
-  return (
-    <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.875rem' }}>
-      <span style={{ color: 'var(--text-muted)', minWidth: 120, flexShrink: 0 }}>{label}:</span>
-      <span style={{ color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
-    </div>
-  );
-}
-
-/**
- * "0.552 → cần ≥ 0.60 (lệch +0.062 so với chính diện của bạn)".
- *
- * Mốc lấy từ hằng số ngưỡng — phải khớp ai-service. Độ lệch so với chính diện chỉ hiện ở
- * hai bước quay đầu và CHỈ để xem: đạt hay không vẫn theo `angle` backend trả về.
- */
-function moTaKhoangCachYaw(goc: GocCanChup, yaw: number, yawChinhDien: number | null | undefined): string {
-  const moc =
-    goc === 'TRAI' ? `cần ≥ ${NGUONG_YAW_TRAI.toFixed(2)}`
-    : goc === 'PHAI' ? `cần ≤ ${NGUONG_YAW_PHAI.toFixed(2)}`
-    : `cần ${NGUONG_YAW_GIUA_MIN.toFixed(2)}–${NGUONG_YAW_GIUA_MAX.toFixed(2)}`;
-  let dong = `${yaw.toFixed(3)} → ${moc}`;
-  // Bước GIUA có thể đã đạt mà vẫn không có yaw (ảnh hỏng) — khi đó bỏ hẳn phần độ lệch.
-  if (goc !== 'GIUA' && laSo(yawChinhDien)) {
-    const lech = yaw - yawChinhDien;
-    dong += ` (lệch ${lech >= 0 ? '+' : ''}${lech.toFixed(3)} so với chính diện của bạn)`;
-  }
-  return dong;
-}
-
-/**
- * Backend trả `null` cho CẢ BỐN số đo (`yaw`/`angle`/`brightness`/`quality`) khi không thấy
- * mặt HOẶC khi ảnh hỏng không đọc được. Lọc qua đây trước khi tính hay in, để không bao giờ
- * nổ `undefined.toFixed` và không bao giờ hiện "NaN".
- */
-function laSo(v: number | null | undefined): v is number {
-  return typeof v === 'number' && Number.isFinite(v);
-}
-
-/** Số đo thô của ai-service, in nguyên để còn hiệu chỉnh ngưỡng; "—" khi không đo được. */
-function soTho(v: number | null | undefined): string {
-  return laSo(v) ? v.toFixed(3) : '—';
-}
-
-/**
- * Câu nhắc khi ảnh dùng được nhưng góc chưa khớp bước đang hướng dẫn.
- *
- * `angle` KHÔNG ảnh hưởng `ok` của máy chủ — quyết định nhận hay không là ở giao diện,
- * nên lời nhắc cũng viết ở đây.
- */
-function goiYGoc(canGoc: GocCanChup, nhanDuoc: GocMat | null): string {
-  if (canGoc === 'GIUA') {
-    if (nhanDuoc === 'CHUA_DU') return 'Bạn đang quay đầu nhẹ — hãy nhìn thẳng vào camera rồi chụp lại.';
-    if (nhanDuoc === 'TRAI') return 'Bạn đang quay sang trái — hãy nhìn thẳng vào camera rồi chụp lại.';
-    if (nhanDuoc === 'PHAI') return 'Bạn đang quay sang phải — hãy nhìn thẳng vào camera rồi chụp lại.';
-    return 'Chưa đọc được góc mặt. Hãy nhìn thẳng vào camera rồi chụp lại.';
-  }
-  const ben = canGoc === 'TRAI' ? 'trái' : 'phải';
-  const nguoc = canGoc === 'TRAI' ? 'phải' : 'trái';
-  if (nhanDuoc === 'CHUA_DU') return `Quay thêm sang ${ben} một chút rồi chụp lại.`;
-  if (nhanDuoc === 'GIUA') return `Bạn vẫn đang nhìn thẳng — hãy quay đầu sang ${ben}.`;
-  if (nhanDuoc === 'TRAI' || nhanDuoc === 'PHAI') return `Bạn đang quay sang ${nguoc} — cần quay sang ${ben}.`;
-  return `Chưa đọc được góc mặt. Hãy quay đầu sang ${ben} rồi chụp lại.`;
-}
-
-/** Đổi lỗi của getUserMedia thành câu tiếng Việt nói rõ người dùng phải làm gì. */
-function moTaLoiCamera(err: unknown): string {
-  const ten = err instanceof Error ? err.name : '';
-  if (ten === 'NotAllowedError' || ten === 'SecurityError') {
-    return 'Bạn đã từ chối quyền dùng camera. Hãy mở cài đặt trình duyệt, cấp lại quyền camera cho trang này rồi bấm Bật camera lần nữa.';
-  }
-  if (ten === 'NotFoundError' || ten === 'DevicesNotFoundError') {
-    return 'Không tìm thấy camera nào trên máy. Hãy cắm webcam hoặc dùng máy có camera rồi thử lại.';
-  }
-  if (ten === 'NotReadableError' || ten === 'TrackStartError') {
-    return 'Không mở được camera — có thể một ứng dụng khác đang chiếm (Zoom, Meet, Teams…). Hãy đóng ứng dụng đó rồi thử lại.';
-  }
-  return 'Không bật được camera. Hãy kiểm tra lại thiết bị và quyền truy cập rồi thử lại.';
 }
