@@ -253,7 +253,7 @@ export function ProfilePage() {
           <div className="hs-name">
             <h2>{user.fullName}</h2>
             <div className="row gap-1">
-              {user.roles.map(r => <span key={r} className="badge badge-primary">{r}</span>)}
+              {(user.roles.includes('ADMIN') ? ['ADMIN'] : user.roles).map(r => <span key={r} className="badge badge-primary">{r}</span>)}
               <span className="text-sm text-muted">@{user.username}</span>
             </div>
           </div>
