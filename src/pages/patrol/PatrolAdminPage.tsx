@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { ClipboardCheck } from 'lucide-react';
+import { ClipboardCheck, Eye } from 'lucide-react';
 import { useAuth } from '../../auth/useAuth';
+import { Badge, PageHeader } from '../../components/ui';
 import { KhuVucTab } from './KhuVucTab';
 import { CaTrucTab } from './CaTrucTab';
 import { PhanCongTab } from './PhanCongTab';
+import '../../styles/tuan-tra.css';
 
 type Tab = 'khu-vuc' | 'ca' | 'phan-cong';
 
@@ -20,22 +22,24 @@ export function PatrolAdminPage() {
   const [tab, setTab] = useState<Tab>('khu-vuc');
 
   return (
-    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: '.6rem', fontSize: '1.4rem' }}>
-        <ClipboardCheck className="w-5 h-5" /> Ca trực & tuần tra
-        {chiXem && <span className="badge badge-warning" style={{ fontSize: '.7rem' }}>Chỉ xem</span>}
-      </h1>
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+    <div className="fade-in stack-lg">
+      <PageHeader
+        title="Ca trực & tuần tra"
+        icon={<ClipboardCheck className="w-5 h-5" />}
+        subtitle="Khu vực, điểm kiểm tra, ca trực và lịch phân công bảo vệ theo tuần."
+        actions={chiXem && <Badge tone="warning"><Eye className="w-3 h-3" /> Chỉ xem — chỉ quản trị viên được sửa</Badge>}
+      />
+      <div className="tabs tt-tabs" role="tablist" aria-label="Cấu hình tuần tra">
         {TABS.map(t => (
-          <button key={t.id} type="button" className={`btn ${tab === t.id ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setTab(t.id)}>{t.label}</button>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
+            className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
       </div>
-      <section className="glass-panel" style={{ padding: '1.25rem' }}>
+      <div role="tabpanel">
         {tab === 'khu-vuc' && <KhuVucTab chiXem={chiXem} />}
         {tab === 'ca' && <CaTrucTab chiXem={chiXem} />}
         {tab === 'phan-cong' && <PhanCongTab chiXem={chiXem} />}
-      </section>
+      </div>
     </div>
   );
 }
