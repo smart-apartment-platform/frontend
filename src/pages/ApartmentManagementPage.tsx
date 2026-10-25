@@ -1,184 +1,111 @@
-import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { apartmentsApi, type Apartment } from '../api/apartments';
 import { ApiError } from '../api/client';
-import { useToast } from '../hooks/useToast';
+import { Modal, PageHeader, Panel, Badge, EmptyState, Skeleton, Alert, SearchBox, Field, useToast, useConfirm, type Tone } from '../components/ui';
+import '../styles/quan-ly-cu-dan.css';
 import {
-  Home, Building2, Users, Wrench, Search, Plus, Edit, Trash2, X, Save,
-  RefreshCw, AlertTriangle, BedDouble, Bath, SquareEqual, DollarSign,
-  CheckCircle2, SlidersHorizontal
+  Home, Building2, Users, Wrench, Plus, Edit, Trash2, X, Save,
+  RefreshCw, BedDouble, Bath, SquareEqual, DollarSign, StickyNote,
 } from 'lucide-react';
 
 /* ─── Status config ─── */
-const STATUS_CFG = {
-  OCCUPIED:    { label: 'Đã có người ở', color: '#6366f1', bg: 'rgba(99,102,241,0.12)', border: 'rgba(99,102,241,0.3)',  dot: '#6366f1', icon: Users },
-  VACANT:      { label: 'Còn trống',     color: '#10b981', bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.3)',  dot: '#10b981', icon: Home },
-  MAINTENANCE: { label: 'Đang bảo trì',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.3)',  dot: '#f59e0b', icon: Wrench },
-} as const;
+// Màu trạng thái lấy theo biến giao diện để đổi theo sáng/tối; giữ đúng cặp màu cũ
+// (có người = chàm/primary, trống = xanh lá, bảo trì = vàng).
+const STATUS_CFG: Record<Apartment['status'], { label: string; tone: Tone; color: string; icon: typeof Users }> = {
+  OCCUPIED:    { label: 'Đã có người ở', tone: 'primary', color: 'var(--primary-color)', icon: Users },
+  VACANT:      { label: 'Còn trống',     tone: 'success', color: 'var(--success-color)', icon: Home },
+  MAINTENANCE: { label: 'Đang bảo trì',  tone: 'warning', color: 'var(--warning-color)', icon: Wrench },
+};
 
+const BLOCKS = ['A1', 'B2', 'C3', 'D4'];
 const BLOCK_COLORS: Record<string, string> = { A1: '#6366f1', B2: '#ec4899', C3: '#10b981', D4: '#f59e0b' };
-
-/* ─── Modal portal ─── */
-function Modal({ title, onClose, children, width = 520 }: { title?: string; onClose: () => void; children: React.ReactNode; width?: number }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', h);
-    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', h); };
-  }, [onClose]);
-  return createPortal(
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="fade-in" style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', boxShadow: '0 32px 64px rgba(0,0,0,0.35)', width: '100%', maxWidth: width, maxHeight: '90vh', overflowY: 'auto' }}>
-        {title && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.125rem 1.5rem', borderBottom: '1px solid var(--surface-border)' }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>{title}</h3>
-            <button className="btn-icon" onClick={onClose}><X className="w-5 h-5" /></button>
-          </div>
-        )}
-        {children}
-      </div>
-    </div>,
-    document.body
-  );
-}
+/** Màu tòa là màu dữ liệu: truyền xuống CSS qua biến --block-color. */
+const blockStyle = (block: string) => ({ '--block-color': BLOCK_COLORS[block] ?? 'var(--primary-color)' } as React.CSSProperties);
 
 /* ─── Apartment Card ─── */
 function ApartmentCard({ apt, selected, onClick }: { apt: Apartment; selected: boolean; onClick: () => void }) {
   const cfg = STATUS_CFG[apt.status];
-  const blockColor = BLOCK_COLORS[apt.block] ?? 'var(--primary-color)';
-
   return (
-    <div
-      onClick={onClick}
-      style={{
-        background: selected ? `${blockColor}0d` : 'var(--surface-solid)',
-        border: `2px solid ${selected ? blockColor : 'var(--surface-border)'}`,
-        borderRadius: 'var(--radius-lg)', padding: '1.125rem', cursor: 'pointer',
-        transition: 'all 0.18s cubic-bezier(0.4,0,0.2,1)', position: 'relative', overflow: 'hidden',
-        boxShadow: selected ? `0 0 0 1px ${blockColor}44, 0 4px 16px ${blockColor}22` : 'var(--shadow-sm)',
-      }}
-      onMouseEnter={e => { if (!selected) (e.currentTarget as HTMLElement).style.borderColor = blockColor + '66'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)'; }}
-      onMouseLeave={e => { if (!selected) (e.currentTarget as HTMLElement).style.borderColor = 'var(--surface-border)'; (e.currentTarget as HTMLElement).style.transform = ''; }}
-    >
-      {/* Block badge */}
-      <div style={{ position: 'absolute', top: 0, right: 0, background: blockColor, color: '#fff', padding: '0.25rem 0.75rem', borderRadius: '0 var(--radius-md) 0 var(--radius-md)', fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.06em' }}>
-        Tòa {apt.block}
+    <button type="button" className="ql-apt-card" aria-pressed={selected} onClick={onClick} style={blockStyle(apt.block)}
+      aria-label={`Căn ${apt.number}, tòa ${apt.block}, tầng ${apt.floor}, ${cfg.label}`}>
+      <span className="ql-block-tag">Tòa {apt.block}</span>
+      <div className="ql-apt-number">{apt.number}</div>
+      <div className="text-xs text-muted">Tầng {apt.floor}</div>
+
+      <div className="ql-apt-specs">
+        <span><SquareEqual className="w-3.5 h-3.5 text-muted" /> {apt.area}m²</span>
+        <span><BedDouble className="w-3.5 h-3.5 text-muted" /> {apt.bedrooms} PN</span>
+        <span><Bath className="w-3.5 h-3.5 text-muted" /> {apt.bathrooms} WC</span>
       </div>
 
-      {/* Number */}
-      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.125rem', marginTop: '0.25rem' }}>{apt.number}</div>
-      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.875rem' }}>Tầng {apt.floor}</div>
-
-      {/* Stats row */}
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '0.875rem' }}>
-        {[
-          { icon: <SquareEqual className="w-3.5 h-3.5" />, val: `${apt.area}m²` },
-          { icon: <BedDouble className="w-3.5 h-3.5" />, val: `${apt.bedrooms} PN` },
-          { icon: <Bath className="w-3.5 h-3.5" />, val: `${apt.bathrooms} WC` },
-        ].map((s, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-            <span style={{ color: 'var(--text-muted)' }}>{s.icon}</span> {s.val}
-          </div>
-        ))}
-      </div>
-
-      {/* Status */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.7rem', fontWeight: 600, background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}` }}>
-          <span style={{ width: 5, height: 5, borderRadius: '50%', background: cfg.dot, display: 'inline-block' }} />
-          {cfg.label}
-        </span>
-        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: blockColor }}>
-          {apt.monthlyFee.toLocaleString()}k
-        </span>
+      <div className="row ql-between">
+        <Badge tone={cfg.tone} dot>{cfg.label}</Badge>
+        <span className="ql-apt-fee tabular">{apt.monthlyFee.toLocaleString()}k</span>
       </div>
 
       {apt.residentName && (
-        <div style={{ marginTop: '0.625rem', paddingTop: '0.625rem', borderTop: '1px dashed var(--surface-border)', fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-          <Users className="w-3 h-3" /> {apt.residentName}
-        </div>
+        <div className="ql-apt-resident"><Users className="w-3 h-3" /> {apt.residentName}</div>
       )}
-    </div>
+    </button>
   );
 }
 
 /* ─── Side Panel ─── */
 function SidePanel({ apt, onEdit, onDelete, onClose }: { apt: Apartment; onEdit: () => void; onDelete: () => void; onClose: () => void }) {
   const cfg = STATUS_CFG[apt.status];
-  const blockColor = BLOCK_COLORS[apt.block] ?? 'var(--primary-color)';
+  const ref = useRef<HTMLElement>(null);
+  // Màn hẹp khung chi tiết nằm trên lưới: cuộn tới để người dùng thấy ngay căn vừa chọn.
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [apt.id]);
 
   return (
-    <div className="fade-in" style={{ width: 320, flexShrink: 0, background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-lg)', position: 'sticky', top: 0 }}>
-      {/* Header */}
-      <div style={{ background: `linear-gradient(135deg, ${blockColor}dd 0%, ${blockColor}88 100%)`, padding: '1.25rem 1.25rem 1rem', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', right: -20, top: -20, width: 100, height: 100, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', pointerEvents: 'none' }} />
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.75rem', position: 'relative', zIndex: 1 }}>
-          <div style={{ fontSize: '0.65rem', fontWeight: 700, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Thông tin căn hộ</div>
-          <button className="btn-icon" onClick={onClose} style={{ color: 'rgba(255,255,255,0.8)', background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.25)' }}>
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div style={{ fontSize: '2rem', fontWeight: 900, color: '#fff', lineHeight: 1 }}>{apt.number}</div>
-        <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', marginTop: '0.25rem' }}>Tòa {apt.block} · Tầng {apt.floor}</div>
+    <aside ref={ref} className="panel ql-apt-detail fade-in" style={blockStyle(apt.block)} aria-label={`Chi tiết căn ${apt.number}`}>
+      <div className="ql-apt-detail-head">
+        <div className="eyebrow">Thông tin căn hộ</div>
+        <button className="btn-icon" onClick={onClose} aria-label="Đóng chi tiết căn hộ"><X className="w-4 h-4" /></button>
+        <div className="ql-apt-big">{apt.number}</div>
+        <div className="text-sm mt-2">Tòa {apt.block} · Tầng {apt.floor}</div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '1.125rem' }}>
-        {/* Status */}
-        <div style={{ marginBottom: '1rem', padding: '0.75rem', background: cfg.bg, borderRadius: 'var(--radius-md)', border: `1px solid ${cfg.border}`, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+      <div className="panel-body stack">
+        <div className="row">
           <cfg.icon className="w-5 h-5" style={{ color: cfg.color }} />
           <div>
-            <div style={{ fontSize: '0.7rem', color: cfg.color, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.1rem' }}>Trạng thái</div>
-            <div style={{ fontSize: '0.875rem', fontWeight: 600, color: cfg.color }}>{cfg.label}</div>
+            <div className="eyebrow">Trạng thái</div>
+            <Badge tone={cfg.tone} dot>{cfg.label}</Badge>
           </div>
         </div>
 
-        {/* Resident */}
         {apt.residentName && (
-          <div style={{ marginBottom: '1rem', padding: '0.75rem', background: 'var(--surface-color)', borderRadius: 'var(--radius-md)', border: '1px solid var(--surface-border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ width: 36, height: 36, borderRadius: '50%', background: `${blockColor}22`, border: `1px solid ${blockColor}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: blockColor, fontWeight: 700, flexShrink: 0 }}>
-              {apt.residentName.charAt(0)}
-            </div>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.1rem' }}>Cư dân</div>
-              <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>{apt.residentName}</div>
+          <div className="ql-person">
+            <span className="ql-avatar" aria-hidden="true">{apt.residentName.charAt(0)}</span>
+            <div className="flex-1">
+              <div className="eyebrow">Cư dân</div>
+              <div className="font-semibold">{apt.residentName}</div>
             </div>
           </div>
         )}
 
-        {/* Details grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '1rem' }}>
-          {[
-            { icon: <SquareEqual className="w-4 h-4" />, label: 'Diện tích', val: `${apt.area} m²` },
-            { icon: <BedDouble className="w-4 h-4" />, label: 'Phòng ngủ', val: `${apt.bedrooms} phòng` },
-            { icon: <Bath className="w-4 h-4" />, label: 'Nhà vệ sinh', val: `${apt.bathrooms} phòng` },
-            { icon: <DollarSign className="w-4 h-4" />, label: 'Phí hàng tháng', val: `${apt.monthlyFee.toLocaleString()}k` },
-          ].map(d => (
-            <div key={d.label} style={{ background: 'var(--surface-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem', border: '1px solid var(--surface-border)' }}>
-              <div style={{ color: 'var(--text-muted)', marginBottom: '0.25rem' }}>{d.icon}</div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.15rem' }}>{d.label}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{d.val}</div>
-            </div>
-          ))}
-        </div>
+        <dl className="kv-grid">
+          <div><dt><SquareEqual className="w-3.5 h-3.5" /> Diện tích</dt><dd>{apt.area} m²</dd></div>
+          <div><dt><BedDouble className="w-3.5 h-3.5" /> Phòng ngủ</dt><dd>{apt.bedrooms} phòng</dd></div>
+          <div><dt><Bath className="w-3.5 h-3.5" /> Nhà vệ sinh</dt><dd>{apt.bathrooms} phòng</dd></div>
+          <div><dt><DollarSign className="w-3.5 h-3.5" /> Phí hàng tháng</dt><dd className="tabular">{apt.monthlyFee.toLocaleString()}k</dd></div>
+        </dl>
 
         {apt.note && (
-          <div style={{ marginBottom: '1rem', padding: '0.75rem', background: 'var(--warning-light)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(245,158,11,0.2)', fontSize: '0.8rem', color: 'var(--warning-color)' }}>
-            📝 {apt.note}
-          </div>
+          <div className="alert alert-warning"><StickyNote /><div className="alert-body">{apt.note}</div></div>
         )}
       </div>
 
-      {/* Footer actions */}
-      <div style={{ padding: '0.875rem 1.125rem', borderTop: '1px solid var(--surface-border)', display: 'flex', gap: '0.5rem' }}>
-        <button className="btn btn-secondary" style={{ flex: 1, fontSize: '0.825rem' }} onClick={onEdit}>
+      <div className="panel-footer">
+        <button className="btn btn-secondary btn-sm flex-1" onClick={onEdit}>
           <Edit className="w-3.5 h-3.5" /> Chỉnh sửa
         </button>
-        <button className="btn" style={{ background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid rgba(244,63,94,0.25)', padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={onDelete}>
-          <Trash2 className="w-3.5 h-3.5" />
+        <button className="btn-icon danger" onClick={onDelete} aria-label={`Xóa căn hộ ${apt.number}`} title="Xóa căn hộ">
+          <Trash2 className="w-4 h-4" />
         </button>
       </div>
-    </div>
+    </aside>
   );
 }
 
@@ -191,22 +118,21 @@ function doiLoi(err: unknown): string {
   return err.detail;
 }
 
-function BangLoi({ loi }: { loi: string }) {
-  if (!loi) return null;
-  return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.625rem 0.75rem', fontSize: '0.8rem' }}>
-      <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
-      <span>{loi}</span>
-    </div>
-  );
-}
+type NumberField = 'floor' | 'area' | 'bedrooms' | 'bathrooms' | 'monthlyFee';
+const NUMBER_FIELDS: { k: NumberField; l: string }[] = [
+  { k: 'floor', l: 'Tầng' },
+  { k: 'area', l: 'Diện tích (m²)' },
+  { k: 'bedrooms', l: 'Phòng ngủ' },
+  { k: 'bathrooms', l: 'Nhà vệ sinh' },
+  { k: 'monthlyFee', l: 'Phí tháng (nghìn VND)' },
+];
 
 function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose: () => void; onSave: (a: Apartment) => void }) {
   const isEdit = !!apt;
-  const initialRoomCode = isEdit && apt.number.startsWith(apt.block + '-') 
-    ? apt.number.substring(apt.block.length + 1) 
+  const initialRoomCode = isEdit && apt.number.startsWith(apt.block + '-')
+    ? apt.number.substring(apt.block.length + 1)
     : (isEdit ? apt.number : '');
-    
+
   const [form, setForm] = useState({
     roomCode: initialRoomCode,
     block: apt?.block ?? 'A1',
@@ -237,113 +163,62 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
   };
 
   return (
-    <Modal title={isEdit ? `Chỉnh sửa căn hộ ${apt?.number}` : 'Thêm căn hộ mới'} onClose={onClose} width={560}>
-      <form onSubmit={handleSubmit}>
-        <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Mã căn hộ <span style={{ color: 'var(--danger-color)' }}>*</span></label>
-            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', opacity: isEdit ? 0.5 : 1 }}>
-              <div style={{ padding: '0.45rem 0.75rem', background: 'var(--surface-color)', fontWeight: 600, borderRight: '1px solid var(--surface-border)', color: 'var(--text-secondary)' }}>
-                {form.block}-
-              </div>
-              <input className="form-input" type="text" placeholder="VD: 101"
+    <Modal
+      title={isEdit ? `Chỉnh sửa căn hộ ${apt?.number}` : 'Thêm căn hộ mới'}
+      onClose={onClose}
+      width={560}
+      footer={<>
+        <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
+        <button type="submit" form="apartment-form" className="btn btn-primary" disabled={saving}>
+          {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu...</> : <><Save className="w-4 h-4" /> {isEdit ? 'Lưu thay đổi' : 'Thêm căn hộ'}</>}
+        </button>
+      </>}
+    >
+      <form id="apartment-form" onSubmit={handleSubmit}>
+        <div className="form-grid">
+          <Field label="Mã căn hộ" htmlFor="apt-room" required hint={isEdit ? 'Không đổi được mã căn sau khi tạo.' : undefined}>
+            <div className="ql-prefix-input">
+              <span className="ql-prefix">{form.block}-</span>
+              <input id="apt-room" className="form-input" type="text" placeholder="VD: 101"
                 value={form.roomCode}
                 onChange={e => set('roomCode', e.target.value)}
                 required
-                disabled={isEdit}
-                style={{ border: 'none', borderRadius: 0 }} />
+                disabled={isEdit} />
             </div>
-          </div>
-          
-          {[
-            { k: 'block', l: 'Tòa nhà', p: '', r: true, select: ['A1','B2','C3','D4'] },
-            { k: 'floor', l: 'Tầng', p: '', r: true, num: true },
-            { k: 'area', l: 'Diện tích (m²)', p: '', r: true, num: true },
-            { k: 'bedrooms', l: 'Phòng ngủ', p: '', r: true, num: true },
-            { k: 'bathrooms', l: 'Nhà vệ sinh', p: '', r: true, num: true },
-            { k: 'monthlyFee', l: 'Phí tháng (nghìn VND)', p: '', r: true, num: true },
-          ].map(f => (
-            <div key={f.k} className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">{f.l} {f.r && <span style={{ color: 'var(--danger-color)' }}>*</span>}</label>
-              {f.select ? (
-                <select className="form-input" value={(form as any)[f.k]} onChange={e => set(f.k, e.target.value)} required disabled={isEdit && f.k === 'block'} style={isEdit && f.k === 'block' ? { opacity: 0.5 } : undefined}>
-                  {f.select.map(v => <option key={v}>{v}</option>)}
-                </select>
-              ) : (
-                <input className="form-input" type={f.num ? 'number' : 'text'} placeholder={f.p}
-                  value={(form as any)[f.k]}
-                  onChange={e => set(f.k, f.num ? Number(e.target.value) : e.target.value)}
-                  required={!!f.r} min={f.num ? 1 : undefined} />
-              )}
-            </div>
+          </Field>
+
+          <Field label="Tòa nhà" htmlFor="apt-block" required>
+            <select id="apt-block" className="form-input" value={form.block} onChange={e => set('block', e.target.value)} required disabled={isEdit}>
+              {BLOCKS.map(v => <option key={v}>{v}</option>)}
+            </select>
+          </Field>
+
+          {NUMBER_FIELDS.map(f => (
+            <Field key={f.k} label={f.l} htmlFor={`apt-${f.k}`} required>
+              <input id={`apt-${f.k}`} className="form-input" type="number"
+                value={form[f.k]}
+                onChange={e => set(f.k, Number(e.target.value))}
+                required min={1} />
+            </Field>
           ))}
 
-          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+
+          <div className="form-group span-2">
+            <label className="ql-check">
               <input type="checkbox" checked={form.status === 'MAINTENANCE'}
                      onChange={e => set('status', e.target.checked ? 'MAINTENANCE' : 'VACANT')} />
-              <span className="form-label" style={{ marginBottom: 0 }}>Đang bảo trì</span>
+              Đang bảo trì
             </label>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-              Có người ở / Trống do hệ thống tự tính từ danh bạ cư dân, không đặt tay được.
-            </p>
+            <div className="form-hint">Có người ở / Trống do hệ thống tự tính từ danh bạ cư dân, không đặt tay được.</div>
           </div>
 
-          <div className="form-group" style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
-            <label className="form-label">Ghi chú</label>
-            <input className="form-input" type="text" placeholder="VD: Đang sửa chữa hệ thống điện" value={form.note} onChange={e => set('note', e.target.value)} />
-          </div>
+          <Field label="Ghi chú" htmlFor="apt-note" className="span-2">
+            <input id="apt-note" className="form-input" type="text" placeholder="VD: Đang sửa chữa hệ thống điện" value={form.note} onChange={e => set('note', e.target.value)} />
+          </Field>
         </div>
 
-        {loi && <div style={{ padding: '0 1.5rem 1rem' }}><BangLoi loi={loi} /></div>}
-
-        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu...</> : <><Save className="w-4 h-4" /> {isEdit ? 'Lưu thay đổi' : 'Thêm căn hộ'}</>}
-          </button>
-        </div>
+        {loi && <Alert tone="danger">{loi}</Alert>}
       </form>
-    </Modal>
-  );
-}
-
-/* ─── Delete Confirm ─── */
-function DeleteModal({ apt, onClose, onConfirm }: { apt: Apartment; onClose: () => void; onConfirm: () => void }) {
-  const [deleting, setDeleting] = useState(false);
-  const [loi, setLoi] = useState('');
-  const handle = async () => {
-    setDeleting(true);
-    setLoi('');
-    try {
-      await apartmentsApi.remove(apt.id);
-      onConfirm();
-      onClose();
-    } catch (err) {
-      // Backend chặn xóa căn đang có người cư trú.
-      setLoi(doiLoi(err));
-    } finally { setDeleting(false); }
-  };
-  return (
-    <Modal title="Xác nhận xóa căn hộ" onClose={onClose} width={420}>
-      <div style={{ padding: '1.5rem' }}>
-        <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem' }}>
-          <div style={{ width: 44, height: 44, borderRadius: 'var(--radius-md)', background: 'var(--danger-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger-color)', flexShrink: 0 }}>
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <div>
-            <p style={{ fontWeight: 500, marginBottom: '0.375rem' }}>Xóa căn hộ <b style={{ color: 'var(--danger-color)' }}>"{apt.number}"</b>?</p>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Hành động này không thể hoàn tác.</p>
-          </div>
-        </div>
-        {loi && <div style={{ marginBottom: '1.25rem' }}><BangLoi loi={loi} /></div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
-          <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
-            {deleting ? <><RefreshCw className="w-4 h-4 spin" /> Đang xóa...</> : <><Trash2 className="w-4 h-4" /> Xác nhận xóa</>}
-          </button>
-        </div>
-      </div>
     </Modal>
   );
 }
@@ -356,9 +231,9 @@ export function ApartmentManagementPage() {
   const [search, setSearch] = useState('');
   const [blockFilter, setBlockFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
-  const { toast, showToast } = useToast();
-  const [refreshing, setRefreshing] = useState(false);
+  const [modal, setModal] = useState<'create' | 'edit' | null>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const [loiTrang, setLoiTrang] = useState('');
 
@@ -376,8 +251,6 @@ export function ApartmentManagementPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const handleRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
-
   const filtered = apts.filter(a =>
     (a.number.toLowerCase().includes(search.toLowerCase()) || (a.residentName ?? '').toLowerCase().includes(search.toLowerCase())) &&
     (blockFilter ? a.block === blockFilter : true) &&
@@ -390,158 +263,133 @@ export function ApartmentManagementPage() {
       return idx >= 0 ? prev.map(x => x.id === a.id ? a : x) : [a, ...prev];
     });
     if (selected?.id === a.id) setSelected(a);
-    showToast(modal === 'edit' ? 'Đã cập nhật căn hộ thành công.' : 'Đã thêm căn hộ mới.');
+    toast.success(modal === 'edit' ? 'Đã cập nhật căn hộ thành công.' : 'Đã thêm căn hộ mới.');
   };
 
-  const handleDelete = () => {
-    setApts(prev => prev.filter(a => a.id !== selected?.id));
-    setSelected(null);
-    showToast('Đã xóa căn hộ thành công.');
+  const handleDelete = async (apt: Apartment) => {
+    const ok = await confirm({
+      title: `Xóa căn hộ "${apt.number}"?`,
+      message: 'Hành động này không thể hoàn tác.',
+      confirmText: 'Xác nhận xóa',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await apartmentsApi.remove(apt.id);
+      setApts(prev => prev.filter(a => a.id !== apt.id));
+      setSelected(null);
+      toast.success('Đã xóa căn hộ thành công.');
+    } catch (err) {
+      // Backend chặn xóa căn đang có người cư trú.
+      toast.error(doiLoi(err));
+    }
   };
 
   const occupiedCount = apts.filter(a => a.status === 'OCCUPIED').length;
   const vacantCount = apts.filter(a => a.status === 'VACANT').length;
   const maintCount = apts.filter(a => a.status === 'MAINTENANCE').length;
   const occupancyRate = apts.length ? Math.round((occupiedCount / apts.length) * 100) : 0;
+  const pct = (n: number) => `${apts.length ? (n / apts.length) * 100 : 0}%`;
 
   return (
-    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-
-      {loiTrang && (
-        <div className="fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)', color: 'var(--danger-color)', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem' }}>
-          <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{loiTrang}</span>
-          <button className="btn-icon" onClick={() => setLoiTrang('')} aria-label="Đóng"><X className="w-4 h-4" /></button>
-        </div>
-      )}
-
-      {/* Toast */}
-      {toast && (
-        <div className="fade-in" style={{ position: 'fixed', bottom: '2rem', right: '2rem', background: 'var(--surface-solid)', border: '1px solid var(--success-color)', color: 'var(--success-color)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
-          <CheckCircle2 className="w-4 h-4" /> {toast}
-        </div>
-      )}
-
+    <div className="fade-in stack-lg ql-page">
       {/* Modals */}
       {modal === 'create' && <ApartmentFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <ApartmentFormModal apt={selected} onClose={() => setModal(null)} onSave={handleSave} />}
-      {modal === 'delete' && selected && <DeleteModal apt={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
 
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Quản lý căn hộ</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Tổng quan tình trạng toàn bộ căn hộ trong toà nhà</p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.625rem' }}>
-          <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={handleRefresh}>
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} />
-          </button>
-          <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} onClick={() => setModal('create')}>
-            <Plus className="w-4 h-4" /> Thêm căn hộ
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Quản lý căn hộ"
+        subtitle="Tổng quan tình trạng toàn bộ căn hộ trong tòa nhà."
+        actions={<button className="btn btn-primary" onClick={() => setModal('create')}><Plus className="w-4 h-4" /> Thêm căn hộ</button>}
+      />
 
       {/* Occupancy Bar */}
-      <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem 1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.875rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <Panel>
+        <div className="row ql-between mb-4">
           <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600, marginBottom: '0.25rem' }}>Tỷ lệ lấp đầy</div>
-            <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--primary-color)', lineHeight: 1 }}>{occupancyRate}%</div>
+            <div className="eyebrow">Tỷ lệ lấp đầy</div>
+            <div className="ql-big-stat text-accent tabular">{loading ? '—' : `${occupancyRate}%`}</div>
           </div>
-          <div style={{ display: 'flex', gap: '2rem' }}>
+          <div className="row gap-5">
             {[
               { label: 'Tổng căn hộ', val: apts.length, color: 'var(--text-primary)' },
-              { label: 'Đã có người ở', val: occupiedCount, color: '#6366f1' },
-              { label: 'Còn trống', val: vacantCount, color: '#10b981' },
-              { label: 'Bảo trì', val: maintCount, color: '#f59e0b' },
+              { label: 'Đã có người ở', val: occupiedCount, color: STATUS_CFG.OCCUPIED.color },
+              { label: 'Còn trống', val: vacantCount, color: STATUS_CFG.VACANT.color },
+              { label: 'Bảo trì', val: maintCount, color: STATUS_CFG.MAINTENANCE.color },
             ].map(s => (
-              <div key={s.label} style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: s.color, lineHeight: 1 }}>{s.val}</div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{s.label}</div>
+              <div key={s.label} className="ql-stat-inline">
+                <strong className="tabular" style={{ color: s.color }}>{s.val}</strong>
+                <span className="text-xs text-muted">{s.label}</span>
               </div>
             ))}
           </div>
         </div>
-        {/* Progress bar */}
-        <div style={{ height: 10, background: 'var(--surface-border)', borderRadius: '9999px', overflow: 'hidden', display: 'flex' }}>
-          <div style={{ width: `${(occupiedCount / apts.length) * 100}%`, background: '#6366f1', transition: 'width 0.6s ease' }} />
-          <div style={{ width: `${(maintCount / apts.length) * 100}%`, background: '#f59e0b', transition: 'width 0.6s ease' }} />
-          <div style={{ flex: 1, background: '#10b98144' }} />
+        <div className="ql-occupancy-bar" role="img" aria-label={`Có người ở ${occupiedCount}, bảo trì ${maintCount}, còn trống ${vacantCount}`}>
+          <span style={{ width: pct(occupiedCount), background: STATUS_CFG.OCCUPIED.color }} />
+          <span style={{ width: pct(maintCount), background: STATUS_CFG.MAINTENANCE.color }} />
+          <span className="ql-occupancy-rest" />
         </div>
-        <div style={{ display: 'flex', gap: '1.5rem', marginTop: '0.5rem' }}>
-          {[['#6366f1','Có người ở'],['#f59e0b','Bảo trì'],['#10b98144','Còn trống']].map(([c,l]) => (
-            <div key={l as string} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '2px', background: c as string }} />{l}
-            </div>
-          ))}
+        <div className="row mt-2">
+          <span className="ql-legend"><i style={{ background: STATUS_CFG.OCCUPIED.color }} />Có người ở</span>
+          <span className="ql-legend"><i style={{ background: STATUS_CFG.MAINTENANCE.color }} />Bảo trì</span>
+          <span className="ql-legend"><i className="ql-occupancy-rest" />Còn trống</span>
         </div>
+      </Panel>
+
+      {/* Toolbar */}
+      <div className="toolbar">
+        <SearchBox value={search} onChange={setSearch} placeholder="Tìm căn hộ, cư dân…" />
+        <select className="form-input compact" aria-label="Lọc theo tòa" value={blockFilter} onChange={e => setBlockFilter(e.target.value)}>
+          <option value="">Tất cả tòa</option>
+          {BLOCKS.map(b => <option key={b} value={b}>Tòa {b}</option>)}
+        </select>
+        <select className="form-input compact" aria-label="Lọc theo trạng thái" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="">Tất cả trạng thái</option>
+          <option value="OCCUPIED">Có người</option>
+          <option value="VACANT">Trống</option>
+          <option value="MAINTENANCE">Bảo trì</option>
+        </select>
+        <span className="ml-auto text-sm text-muted">{filtered.length} căn hộ</span>
+        <button className="btn-icon" onClick={() => void load()} disabled={loading} aria-label="Tải lại danh sách" title="Tải lại">
+          <RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} />
+        </button>
       </div>
 
-      {/* Filter chips */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <div style={{ position: 'relative', flex: '0 0 auto' }}>
-          <Search className="w-4 h-4" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-          <input type="text" className="form-input" placeholder="Tìm căn hộ, cư dân..." value={search} onChange={e => setSearch(e.target.value)}
-            style={{ paddingLeft: '2.25rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.825rem', width: 240 }} />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-          <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-          {['', 'A1', 'B2', 'C3', 'D4'].map(b => (
-            <button key={b} onClick={() => setBlockFilter(b)} style={{ padding: '0.375rem 0.75rem', borderRadius: 'var(--radius-full)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', border: `1px solid ${blockFilter === b ? (BLOCK_COLORS[b] ?? 'var(--primary-color)') : 'var(--surface-border)'}`, background: blockFilter === b ? `${BLOCK_COLORS[b] ?? 'var(--primary-color)'}18` : 'var(--surface-solid)', color: blockFilter === b ? (BLOCK_COLORS[b] ?? 'var(--primary-color)') : 'var(--text-secondary)', transition: 'all 0.15s' }}>
-              {b || 'Tất cả tòa'}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.375rem' }}>
-          {[{ v: '', l: 'Tất cả' }, { v: 'OCCUPIED', l: '🔵 Có người' }, { v: 'VACANT', l: '🟢 Trống' }, { v: 'MAINTENANCE', l: '🟡 Bảo trì' }].map(s => (
-            <button key={s.v} onClick={() => setStatusFilter(s.v)} style={{ padding: '0.375rem 0.75rem', borderRadius: 'var(--radius-full)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', border: `1px solid ${statusFilter === s.v ? 'var(--primary-color)' : 'var(--surface-border)'}`, background: statusFilter === s.v ? 'var(--primary-light)' : 'var(--surface-solid)', color: statusFilter === s.v ? 'var(--primary-color)' : 'var(--text-secondary)', transition: 'all 0.15s' }}>
-              {s.l}
-            </button>
-          ))}
-        </div>
-
-        <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{filtered.length} căn hộ</span>
-      </div>
-
-      {/* Card grid + side panel */}
-      <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'flex-start' }}>
-        {/* Grid */}
-        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.875rem' }}>
+      {loiTrang && !loading ? (
+        <Alert tone="danger" title="Không tải được danh sách căn hộ" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}><RefreshCw className="w-4 h-4" /> Thử lại</button>}>
+          {loiTrang}
+        </Alert>
+      ) : (
+        /* Card grid + side panel */
+        <div className={`ql-apt-layout ${selected ? 'has-detail' : ''}`}>
           {loading ? (
-            Array.from({ length: 12 }).map((_, i) => (
-              <div key={i} style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem', height: 160 }}>
-                <div className="skeleton skeleton-text" style={{ width: '60%', marginBottom: '0.5rem' }} />
-                <div className="skeleton skeleton-text" style={{ width: '30%', marginBottom: '1rem' }} />
-                <div className="skeleton skeleton-text" style={{ width: '80%', marginBottom: '0.5rem' }} />
-                <div className="skeleton skeleton-text" style={{ width: '50%' }} />
-              </div>
-            ))
+            <div className="ql-apt-grid">
+              {Array.from({ length: 12 }).map((_, i) => <div key={i} className="panel panel-body"><Skeleton lines={4} /></div>)}
+            </div>
           ) : filtered.length === 0 ? (
-            <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>
-              <Building2 className="w-12 h-12" style={{ margin: '0 auto 1rem', opacity: 0.3, display: 'block' }} />
-              Không tìm thấy căn hộ nào.
+            <div className="panel">
+              {apts.length === 0
+                ? <EmptyState icon={<Building2 className="w-5 h-5" />} title="Chưa có căn hộ" description="Thêm căn hộ đầu tiên để bắt đầu quản lý." action={<button className="btn btn-primary btn-sm" onClick={() => setModal('create')}><Plus className="w-4 h-4" /> Thêm căn hộ</button>} />
+                : <EmptyState icon={<Building2 className="w-5 h-5" />} title="Không tìm thấy căn hộ nào" description="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc." />}
             </div>
           ) : (
-            filtered.map(apt => (
-              <ApartmentCard key={apt.id} apt={apt} selected={selected?.id === apt.id} onClick={() => setSelected(apt.id === selected?.id ? null : apt)} />
-            ))
+            <div className="ql-apt-grid">
+              {filtered.map(apt => (
+                <ApartmentCard key={apt.id} apt={apt} selected={selected?.id === apt.id} onClick={() => setSelected(apt.id === selected?.id ? null : apt)} />
+              ))}
+            </div>
+          )}
+
+          {selected && (
+            <SidePanel
+              apt={selected}
+              onEdit={() => setModal('edit')}
+              onDelete={() => void handleDelete(selected)}
+              onClose={() => setSelected(null)}
+            />
           )}
         </div>
-
-        {/* Side Panel */}
-        {selected && (
-          <SidePanel
-            apt={selected}
-            onEdit={() => setModal('edit')}
-            onDelete={() => setModal('delete')}
-            onClose={() => setSelected(null)}
-          />
-        )}
-      </div>
+      )}
     </div>
   );
 }

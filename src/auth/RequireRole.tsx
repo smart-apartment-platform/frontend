@@ -1,7 +1,8 @@
-import { useLocation } from 'react-router-dom';
-import { AlertTriangle } from 'lucide-react';
-import { canSee } from './permissions';
+import { Link, useLocation } from 'react-router-dom';
+import { Home, ShieldOff } from 'lucide-react';
+import { canSee, landingPath } from './permissions';
 import { useAuth } from './useAuth';
+import { EmptyState } from '../components/ui';
 
 /**
  * Chặn route theo vai trò ở phía giao diện.
@@ -17,12 +18,17 @@ export function RequireRole({ children }: { children: React.ReactNode }) {
   if (user && canSee(location.pathname, user.roles)) return <>{children}</>;
 
   return (
-    <div className="fade-in" style={{ display: 'grid', placeItems: 'center', padding: '4rem 1.5rem', textAlign: 'center' }}>
-      <AlertTriangle className="w-10 h-10" style={{ color: 'var(--warning-color)', marginBottom: '1rem' }} />
-      <h2 style={{ fontSize: '1.125rem', fontWeight: 700, marginBottom: '0.375rem' }}>Không đủ quyền</h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-        Vai trò <b>{user?.roles.join(', ') || 'không xác định'}</b> không truy cập được mục này.
-      </p>
+    <div className="fade-in">
+      <EmptyState
+        icon={<ShieldOff className="w-5 h-5 text-warning" />}
+        title="Không đủ quyền"
+        description={<>Vai trò <b>{user?.roles.join(', ') || 'không xác định'}</b> không truy cập được mục này.</>}
+        action={
+          <Link to={landingPath(user?.roles ?? [])} className="btn btn-primary btn-sm">
+            <Home className="w-4 h-4" /> Về trang chủ
+          </Link>
+        }
+      />
     </div>
   );
 }

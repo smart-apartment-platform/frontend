@@ -1,39 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { householdsApi, type Household, type HouseholdInput, type HouseholdMemberInput, type HouseholdStatus } from '../api/households';
 import { apartmentsApi, type Apartment } from '../api/apartments';
 import { ApiError } from '../api/client';
-import { useToast } from '../hooks/useToast';
+import { Modal, PageHeader, Badge, EmptyState, LoadingState, Alert, StatCard, SearchBox, Field, useToast, useConfirm, type Tone } from '../components/ui';
+import '../styles/quan-ly-cu-dan.css';
 import {
-  AlertTriangle, Calendar, CheckCircle2, Edit, Home, Plus, RefreshCw, Save, Search,
-  Trash2, User, UserPlus, Users, X,
+  Calendar, ChevronDown, ChevronUp, Edit, Home, Plus, RefreshCw, Save,
+  Star, Trash2, User, UserPlus, Users,
 } from 'lucide-react';
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const STATUS_LABEL: Record<HouseholdStatus, string> = { APPROVED: 'Đã duyệt', PENDING: 'Chờ duyệt', MOVED_OUT: 'Đã chuyển đi' };
-const STATUS_CLASS: Record<HouseholdStatus, string> = { APPROVED: 'badge-success', PENDING: 'badge-warning', MOVED_OUT: '' };
+const STATUS_TONE: Record<HouseholdStatus, Tone> = { APPROVED: 'success', PENDING: 'warning', MOVED_OUT: 'neutral' };
 const RELATIONS = ['Chủ hộ', 'Vợ/chồng', 'Con', 'Cha/mẹ', 'Người thân', 'Khác'];
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
-}
-
-function Modal({ title, onClose, children, width = 680 }: { title: string; onClose: () => void; children: React.ReactNode; width?: number }) {
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', closeOnEscape);
-    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', closeOnEscape); };
-  }, [onClose]);
-  return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'rgba(0,0,0,.65)', backdropFilter: 'blur(6px)' }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="fade-in" style={{ width: '100%', maxWidth: width, maxHeight: '92vh', overflowY: 'auto', background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', boxShadow: '0 32px 64px rgba(0,0,0,.35)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.1rem 1.4rem', borderBottom: '1px solid var(--surface-border)' }}><h3 style={{ margin: 0, fontSize: '1rem' }}>{title}</h3><button className="btn-icon" onClick={onClose}><X className="w-5 h-5" /></button></div>
-        {children}
-      </div>
-    </div>,
-    document.body,
-  );
 }
 
 function newMember(relation = 'Chủ hộ'): HouseholdMemberInput {
@@ -67,56 +49,97 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
     finally { setSaving(false); }
   }
 
-  return <Modal title={isEdit ? 'Chỉnh sửa hộ gia đình' : 'Tạo hộ gia đình'} onClose={onClose}>
-    <form onSubmit={submit}>
-      <div style={{ padding: '1.4rem', display: 'grid', gap: '1rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr 1fr', gap: '.8rem' }}>
-          <label className="form-group">Căn hộ <span style={{ color: 'var(--danger-color)' }}>*</span><select className="form-input" required value={form.apartment} onChange={event => setForm(current => ({ ...current, apartment: event.target.value }))}><option value="">Chọn căn hộ</option>{apartments.map(apartment => <option key={apartment.id} value={apartment.number}>{apartment.number} · Block {apartment.block}</option>)}</select></label>
-          <label className="form-group">Ngày chuyển vào <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" type="date" required value={form.moveInDate} onChange={event => setForm(current => ({ ...current, moveInDate: event.target.value }))} /></label>
-          <label className="form-group">Trạng thái<select className="form-input" value={form.status} onChange={event => setForm(current => ({ ...current, status: event.target.value as HouseholdStatus }))}><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt</option><option value="MOVED_OUT">Đã chuyển đi</option></select></label>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '.5rem', borderBottom: '1px solid var(--surface-border)' }}><strong style={{ fontSize: '.9rem' }}>Thành viên hộ gia đình</strong><button type="button" className="btn btn-secondary" onClick={addMember} style={{ padding: '.4rem .7rem', fontSize: '.78rem' }}><UserPlus className="w-3.5 h-3.5" /> Thêm thành viên</button></div>
-        <div style={{ display: 'grid', gap: '.75rem' }}>{form.members.map((member, index) => <div key={index} style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr 36px', gap: '.6rem', padding: '.8rem', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', background: 'var(--surface-color)' }}>
-          <label className="form-group">Họ tên <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" required value={member.name} onChange={event => updateMember(index, { name: event.target.value })} placeholder="Nguyễn Văn A" /></label>
-          <label className="form-group">Quan hệ<select className="form-input" value={member.relation} onChange={event => updateMember(index, { relation: event.target.value })}>{RELATIONS.map(relation => <option key={relation}>{relation}</option>)}</select></label>
-          <label className="form-group">Ngày sinh <span style={{ color: 'var(--danger-color)' }}>*</span><input className="form-input" type="date" required value={member.dob} onChange={event => updateMember(index, { dob: event.target.value })} /></label>
-          <button type="button" className="btn-icon" title="Xóa thành viên" aria-label="Xóa thành viên" disabled={form.members.length === 1} onClick={() => removeMember(index)} style={{ alignSelf: 'end', height: 38, color: 'var(--danger-color)', opacity: form.members.length === 1 ? .35 : 1 }}><Trash2 className="w-4 h-4" /></button>
-          <label className="form-group" style={{ gridColumn: '1 / 3' }}>Số điện thoại<input className="form-input" value={member.phone ?? ''} onChange={event => updateMember(index, { phone: event.target.value })} placeholder="090..." /></label>
-          <label className="form-group">Nghề nghiệp<input className="form-input" value={member.job ?? ''} onChange={event => updateMember(index, { job: event.target.value })} placeholder="Nghề nghiệp" /></label>
-        </div>)}</div>
+  return <Modal
+    title={isEdit ? 'Chỉnh sửa hộ gia đình' : 'Tạo hộ gia đình'}
+    onClose={onClose}
+    width={680}
+    footer={<>
+      <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
+      <button type="submit" form="household-form" className="btn btn-primary" disabled={saving}>{saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu…</> : <><Save className="w-4 h-4" /> {isEdit ? 'Lưu thay đổi' : 'Tạo hộ gia đình'}</>}</button>
+    </>}
+  >
+    <form id="household-form" onSubmit={submit} className="stack">
+      <div className="form-grid">
+        <Field label="Căn hộ" htmlFor="hh-apartment" required>
+          <select id="hh-apartment" className="form-input" required value={form.apartment} onChange={event => setForm(current => ({ ...current, apartment: event.target.value }))}>
+            <option value="">Chọn căn hộ</option>
+            {apartments.map(apartment => <option key={apartment.id} value={apartment.number}>{apartment.number} · Tòa {apartment.block}</option>)}
+          </select>
+        </Field>
+        <Field label="Ngày chuyển vào" htmlFor="hh-move-in" required>
+          <input id="hh-move-in" className="form-input" type="date" required value={form.moveInDate} onChange={event => setForm(current => ({ ...current, moveInDate: event.target.value }))} />
+        </Field>
+        <Field label="Trạng thái" htmlFor="hh-status">
+          <select id="hh-status" className="form-input" value={form.status} onChange={event => setForm(current => ({ ...current, status: event.target.value as HouseholdStatus }))}>
+            <option value="PENDING">Chờ duyệt</option>
+            <option value="APPROVED">Đã duyệt</option>
+            <option value="MOVED_OUT">Đã chuyển đi</option>
+          </select>
+        </Field>
       </div>
-      {error && <div style={{ margin: '0 1.4rem 1rem', padding: '.7rem .8rem', border: '1px solid var(--danger-color)', borderRadius: 'var(--radius-md)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.82rem' }}><AlertTriangle className="w-4 h-4" style={{ verticalAlign: '-.15em', marginRight: '.35rem' }} />{error}</div>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.7rem', padding: '1rem 1.4rem', borderTop: '1px solid var(--surface-border)' }}><button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button><button type="submit" className="btn btn-primary" disabled={saving}>{saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu…</> : <><Save className="w-4 h-4" /> {isEdit ? 'Lưu thay đổi' : 'Tạo hộ gia đình'}</>}</button></div>
+
+      <div className="row ql-between">
+        <strong className="text-sm">Thành viên hộ gia đình ({form.members.length})</strong>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={addMember}><UserPlus className="w-3.5 h-3.5" /> Thêm thành viên</button>
+      </div>
+
+      {form.members.map((member, index) => (
+        <div key={index} className="ql-member">
+          <div className="row ql-between mb-4">
+            <span className="eyebrow">Thành viên {index + 1}</span>
+            <button type="button" className="btn-icon danger" title="Xóa thành viên" aria-label={`Xóa thành viên ${index + 1}`} disabled={form.members.length === 1} onClick={() => removeMember(index)}><Trash2 className="w-4 h-4" /></button>
+          </div>
+          <div className="form-grid">
+            <Field label="Họ tên" htmlFor={`hh-name-${index}`} required>
+              <input id={`hh-name-${index}`} className="form-input" required value={member.name} onChange={event => updateMember(index, { name: event.target.value })} placeholder="Nguyễn Văn A" />
+            </Field>
+            <Field label="Quan hệ" htmlFor={`hh-relation-${index}`}>
+              <select id={`hh-relation-${index}`} className="form-input" value={member.relation} onChange={event => updateMember(index, { relation: event.target.value })}>{RELATIONS.map(relation => <option key={relation}>{relation}</option>)}</select>
+            </Field>
+            <Field label="Ngày sinh" htmlFor={`hh-dob-${index}`} required>
+              <input id={`hh-dob-${index}`} className="form-input" type="date" required value={member.dob} onChange={event => updateMember(index, { dob: event.target.value })} />
+            </Field>
+            <Field label="Số điện thoại" htmlFor={`hh-phone-${index}`}>
+              <input id={`hh-phone-${index}`} className="form-input" type="tel" value={member.phone ?? ''} onChange={event => updateMember(index, { phone: event.target.value })} placeholder="090..." />
+            </Field>
+            <Field label="Nghề nghiệp" htmlFor={`hh-job-${index}`} className="span-2">
+              <input id={`hh-job-${index}`} className="form-input" value={member.job ?? ''} onChange={event => updateMember(index, { job: event.target.value })} placeholder="Nghề nghiệp" />
+            </Field>
+          </div>
+        </div>
+      ))}
+
+      {error && <Alert tone="danger">{error}</Alert>}
     </form>
   </Modal>;
 }
 
-function DeleteHouseholdModal({ household, onClose, onDeleted }: { household: Household; onClose: () => void; onDeleted: () => void }) {
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState('');
-  async function confirm() { setDeleting(true); setError(''); try { await householdsApi.remove(household.id); onDeleted(); onClose(); } catch (err) { setError(errorText(err)); } finally { setDeleting(false); } }
-  return <Modal title="Xác nhận xóa hộ gia đình" onClose={onClose} width={440}><div style={{ padding: '1.4rem' }}><p>Bạn có chắc muốn xóa hồ sơ hộ tại căn hộ <strong style={{ color: 'var(--danger-color)' }}>{household.apartment}</strong> không?</p><p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Toàn bộ danh sách thành viên của hộ sẽ bị xóa theo hồ sơ này.</p>{error && <p style={{ color: 'var(--danger-color)', fontSize: '.82rem' }}>{error}</p>}<div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.7rem', marginTop: '1.2rem' }}><button className="btn btn-secondary" onClick={onClose}>Hủy</button><button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={() => void confirm()} disabled={deleting}>{deleting ? 'Đang xóa…' : 'Xác nhận xóa'}</button></div></div></Modal>;
-}
-
-function HouseholdCard({ household, apartment, onEdit, onDelete }: { household: Household; apartment?: Apartment; onEdit: () => void; onDelete: () => void }) {
-  const [expanded, setExpanded] = useState(false);
-  return <article className="glass-panel" style={{ overflow: 'hidden', padding: 0 }}>
-    <div style={{ padding: '1.1rem 1.25rem', background: 'linear-gradient(135deg, var(--primary-color), #2563eb)', color: 'white' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '.8rem', alignItems: 'flex-start' }}><div><div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{household.apartment}</div><div style={{ fontSize: '.78rem', opacity: .85 }}>Block {apartment?.block ?? '—'} · Chủ hộ: {household.headName}</div></div><span className={`badge ${STATUS_CLASS[household.status]}`} style={{ background: 'rgba(255,255,255,.2)', color: 'white' }}>{STATUS_LABEL[household.status]}</span></div><div style={{ display: 'flex', gap: '1rem', marginTop: '.75rem', fontSize: '.75rem', opacity: .9 }}><span>👥 {household.members.length} thành viên</span>{apartment && <><span>📐 {apartment.area} m²</span><span>🛏 {apartment.bedrooms} PN</span></>}</div></div>
-    <div style={{ padding: '1rem 1.25rem' }}><button type="button" onClick={() => setExpanded(current => !current)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', border: 0, background: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: 0 }}><strong style={{ fontSize: '.8rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}><Users className="w-3.5 h-3.5" style={{ verticalAlign: '-.15em', marginRight: '.35rem' }} /> Danh sách thành viên</strong><span style={{ color: 'var(--primary-color)', fontSize: '.75rem' }}>{expanded ? 'Thu gọn ▲' : 'Xem chi tiết ▼'}</span></button>{expanded && <div style={{ display: 'grid', gap: '.55rem', marginTop: '.8rem' }}>{household.members.map((member, index) => <div key={member.id || `${member.name}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: '.7rem', padding: '.65rem .7rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-color)', border: '1px solid var(--surface-border)' }}><div style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, borderRadius: '50%', background: index === 0 ? 'var(--primary-light)' : 'var(--surface-border)', color: index === 0 ? 'var(--primary-color)' : 'var(--text-muted)' }}>{index === 0 ? '★' : <User className="w-4 h-4" />}</div><div style={{ flex: 1, minWidth: 0 }}><strong style={{ display: 'block', fontSize: '.85rem' }}>{member.name}</strong><small style={{ color: 'var(--text-muted)' }}>{member.relation} · {member.dob}{member.phone ? ` · ${member.phone}` : ''}</small></div></div>)}</div>}</div>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.6rem', padding: '.75rem 1.25rem', borderTop: '1px solid var(--surface-border)', background: 'var(--surface-color)' }}><small style={{ color: 'var(--text-muted)' }}><Calendar className="w-3.5 h-3.5" style={{ verticalAlign: '-.15em', marginRight: '.3rem' }} />Nhập trạch: {household.moveInDate}</small><div style={{ display: 'flex', gap: '.4rem' }}><button className="btn btn-secondary" onClick={onEdit} style={{ padding: '.35rem .65rem', fontSize: '.78rem' }}><Edit className="w-3.5 h-3.5" /> Sửa</button><button className="btn-icon" onClick={onDelete} title="Xóa hộ gia đình" aria-label="Xóa hộ gia đình" style={{ color: 'var(--danger-color)' }}><Trash2 className="w-4 h-4" /></button></div></div>
-  </article>;
+function MemberList({ household }: { household: Household }) {
+  return <div className="ql-member-list">
+    {household.members.map((member, index) => (
+      <div key={member.id || `${member.name}-${index}`} className="ql-member-item">
+        <span className="ql-avatar" aria-hidden="true">{index === 0 ? <Star className="w-4 h-4" /> : <User className="w-4 h-4" />}</span>
+        <div className="flex-1">
+          <div className="font-semibold text-sm truncate">{member.name}</div>
+          <div className="text-xs text-muted">{member.relation} · {member.dob}{member.phone ? ` · ${member.phone}` : ''}</div>
+        </div>
+      </div>
+    ))}
+  </div>;
 }
 
 export function HouseholdManagementPage() {
   const [households, setHouseholds] = useState<Household[]>([]);
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
+  const [statusFilter, setStatusFilter] = useState<HouseholdStatus | ''>('');
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [modal, setModal] = useState<'create' | 'edit' | null>(null);
   const [selected, setSelected] = useState<Household | undefined>();
-  const { toast, showToast } = useToast();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -126,24 +149,115 @@ export function HouseholdManagementPage() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const filtered = useMemo(() => { const keyword = search.trim().toLowerCase(); if (!keyword) return households; return households.filter(household => household.apartment.toLowerCase().includes(keyword) || household.headName.toLowerCase().includes(keyword) || household.members.some(member => member.name.toLowerCase().includes(keyword))); }, [households, search]);
+  const filtered = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return households.filter(household =>
+      (!statusFilter || household.status === statusFilter) &&
+      (!keyword || household.apartment.toLowerCase().includes(keyword) || household.headName.toLowerCase().includes(keyword) || household.members.some(member => member.name.toLowerCase().includes(keyword))));
+  }, [households, search, statusFilter]);
   const apartmentMap = useMemo(() => new Map(apartments.map(apartment => [apartment.number, apartment])), [apartments]);
   const totalMembers = households.reduce((total, household) => total + household.members.length, 0);
   const pending = households.filter(household => household.status === 'PENDING').length;
 
-  function saved(value: Household) { setHouseholds(current => current.some(item => item.id === value.id) ? current.map(item => item.id === value.id ? value : item) : [value, ...current]); showToast(modal === 'edit' ? 'Đã cập nhật hộ gia đình.' : 'Đã tạo hộ gia đình.'); }
-  function deleted() { setHouseholds(current => current.filter(item => item.id !== selected?.id)); showToast('Đã xóa hộ gia đình.'); }
-  async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
+  function saved(value: Household) { setHouseholds(current => current.some(item => item.id === value.id) ? current.map(item => item.id === value.id ? value : item) : [value, ...current]); toast.success(modal === 'edit' ? 'Đã cập nhật hộ gia đình.' : 'Đã tạo hộ gia đình.'); }
+  async function remove(household: Household) {
+    const ok = await confirm({
+      title: `Xóa hồ sơ hộ tại căn hộ ${household.apartment}?`,
+      message: 'Toàn bộ danh sách thành viên của hộ sẽ bị xóa theo hồ sơ này.',
+      confirmText: 'Xác nhận xóa',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await householdsApi.remove(household.id);
+      setHouseholds(current => current.filter(item => item.id !== household.id));
+      toast.success('Đã xóa hộ gia đình.');
+    } catch (err) { toast.error(errorText(err)); }
+  }
+  const toggle = (id: string) => setExpanded(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const openCreate = () => { setSelected(undefined); setModal('create'); };
 
-  return <div className="fade-in" style={{ display: 'grid', gap: '1.25rem', minHeight: 'calc(100vh - 4rem)' }}>
-    {toast && <div className="fade-in" style={{ position: 'fixed', right: '2rem', bottom: '2rem', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '.5rem', padding: '.75rem 1.2rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-solid)', border: '1px solid var(--success-color)', color: 'var(--success-color)', boxShadow: 'var(--shadow-lg)' }}><CheckCircle2 className="w-4 h-4" />{toast}</div>}
+  return <div className="fade-in stack-lg ql-page">
     {modal === 'create' && <HouseholdFormModal apartments={apartments} onClose={() => setModal(null)} onSaved={saved} />}
     {modal === 'edit' && selected && <HouseholdFormModal household={selected} apartments={apartments} onClose={() => setModal(null)} onSaved={saved} />}
-    {modal === 'delete' && selected && <DeleteHouseholdModal household={selected} onClose={() => setModal(null)} onDeleted={deleted} />}
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}><div><h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '.2rem' }}>Quản lý hộ gia đình</h1><p style={{ color: 'var(--text-muted)', fontSize: '.825rem' }}>Quản lý hồ sơ cư trú, chủ hộ và thành viên theo từng căn hộ.</p></div><div style={{ display: 'flex', gap: '.6rem' }}><button className="btn btn-secondary" onClick={() => void refresh()} disabled={loading || refreshing}><RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới</button><button className="btn btn-primary" onClick={() => { setSelected(undefined); setModal('create'); }}><Plus className="w-4 h-4" /> Tạo hộ gia đình</button></div></div>
-    {error && <div style={{ padding: '.75rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.85rem' }}>{error}</div>}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '1rem' }}><div className="glass-panel stat-card"><Home className="w-5 h-5" style={{ color: 'var(--primary-color)' }} /><strong style={{ fontSize: '1.7rem', display: 'block', marginTop: '.35rem' }}>{households.length}</strong><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Hộ gia đình</span></div><div className="glass-panel stat-card"><Users className="w-5 h-5" style={{ color: 'var(--success-color)' }} /><strong style={{ fontSize: '1.7rem', display: 'block', marginTop: '.35rem' }}>{totalMembers}</strong><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Tổng thành viên</span></div><div className="glass-panel stat-card"><Calendar className="w-5 h-5" style={{ color: 'var(--warning-color)' }} /><strong style={{ fontSize: '1.7rem', display: 'block', marginTop: '.35rem' }}>{pending}</strong><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Hồ sơ chờ duyệt</span></div></div>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', padding: '1rem', borderRadius: 'var(--radius-lg)', background: 'var(--surface-solid)', border: '1px solid var(--surface-border)' }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.2rem' }} placeholder="Tìm căn hộ, chủ hộ hoặc thành viên…" value={search} onChange={event => setSearch(event.target.value)} /></div><span style={{ color: 'var(--text-muted)', fontSize: '.78rem', whiteSpace: 'nowrap' }}>{filtered.length} hồ sơ</span></div>
-    {loading ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1rem' }}>{[1, 2, 3].map(item => <div key={item} className="skeleton" style={{ height: 210, borderRadius: 'var(--radius-lg)' }} />)}</div> : filtered.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1rem', alignItems: 'start' }}>{filtered.map(household => <HouseholdCard key={household.id} household={household} apartment={apartmentMap.get(household.apartment)} onEdit={() => { setSelected(household); setModal('edit'); }} onDelete={() => { setSelected(household); setModal('delete'); }} />)}</div> : <div className="glass-panel" style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}><Users className="w-12 h-12" style={{ display: 'block', margin: '0 auto 1rem', opacity: .25 }} />{search ? 'Không tìm thấy hồ sơ phù hợp.' : 'Chưa có hộ gia đình. Hãy tạo hồ sơ đầu tiên.'}</div>}
+
+    <PageHeader
+      title="Quản lý hộ gia đình"
+      subtitle="Quản lý hồ sơ cư trú, chủ hộ và thành viên theo từng căn hộ."
+      actions={<button className="btn btn-primary" onClick={openCreate}><Plus className="w-4 h-4" /> Tạo hộ gia đình</button>}
+    />
+
+    <div className="grid-3">
+      <StatCard icon={<Home className="w-4 h-4" />} label="Hộ gia đình" value={loading ? '—' : households.length} />
+      <StatCard icon={<Users className="w-4 h-4" />} label="Tổng thành viên" value={loading ? '—' : totalMembers} tone="success" />
+      <StatCard icon={<Calendar className="w-4 h-4" />} label="Hồ sơ chờ duyệt" value={loading ? '—' : pending} tone="warning" />
+    </div>
+
+    <div className="toolbar">
+      <SearchBox value={search} onChange={setSearch} placeholder="Tìm căn hộ, chủ hộ hoặc thành viên…" />
+      <select className="form-input compact" aria-label="Lọc theo trạng thái" value={statusFilter} onChange={event => setStatusFilter(event.target.value as HouseholdStatus | '')}>
+        <option value="">Tất cả trạng thái</option>
+        <option value="PENDING">Chờ duyệt</option>
+        <option value="APPROVED">Đã duyệt</option>
+        <option value="MOVED_OUT">Đã chuyển đi</option>
+      </select>
+      <span className="ml-auto text-sm text-muted">{filtered.length} hồ sơ</span>
+      <button className="btn-icon" onClick={() => void load()} disabled={loading} aria-label="Tải lại danh sách" title="Tải lại">
+        <RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} />
+      </button>
+    </div>
+
+    {error && !loading ? (
+      <Alert tone="danger" title="Không tải được danh sách hộ gia đình" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}><RefreshCw className="w-4 h-4" /> Thử lại</button>}>{error}</Alert>
+    ) : loading ? (
+      <div className="panel"><LoadingState label="Đang tải hộ gia đình…" /></div>
+    ) : !filtered.length ? (
+      <div className="panel">
+        {search || statusFilter
+          ? <EmptyState icon={<Users className="w-5 h-5" />} title="Không tìm thấy hồ sơ phù hợp" description="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc." />
+          : <EmptyState icon={<Users className="w-5 h-5" />} title="Chưa có hộ gia đình" description="Hãy tạo hồ sơ hộ gia đình đầu tiên." action={<button className="btn btn-primary btn-sm" onClick={openCreate}><Plus className="w-4 h-4" /> Tạo hộ gia đình</button>} />}
+      </div>
+    ) : (
+      <div className="table-container panel">
+        <table>
+          <thead>
+            <tr>
+              <th>Căn hộ</th>
+              <th>Chủ hộ</th>
+              <th>Thành viên</th>
+              <th>Ngày chuyển vào</th>
+              <th>Trạng thái</th>
+              <th className="actions">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map(household => {
+              const apartment = apartmentMap.get(household.apartment);
+              const isOpen = expanded.has(household.id);
+              return <Fragment key={household.id}>
+                <tr>
+                  <td className="ql-nowrap">
+                    <span className="font-semibold">{household.apartment}</span>
+                    <span className="cell-sub">Tòa {apartment?.block ?? '—'}{apartment ? ` · ${apartment.area} m² · ${apartment.bedrooms} PN` : ''}</span>
+                  </td>
+                  <td>{household.headName}</td>
+                  <td className="tabular ql-nowrap">{household.members.length} người</td>
+                  <td className="tabular ql-nowrap">{household.moveInDate}</td>
+                  <td><Badge tone={STATUS_TONE[household.status]} dot>{STATUS_LABEL[household.status]}</Badge></td>
+                  <td className="actions">
+                    <button className="btn-icon" onClick={() => toggle(household.id)} aria-expanded={isOpen} aria-label={isOpen ? `Thu gọn thành viên hộ ${household.apartment}` : `Xem thành viên hộ ${household.apartment}`} title={isOpen ? 'Thu gọn' : 'Xem thành viên'}>
+                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                    <button className="btn-icon" onClick={() => { setSelected(household); setModal('edit'); }} aria-label={`Sửa hộ ${household.apartment}`} title="Sửa"><Edit className="w-4 h-4" /></button>
+                    <button className="btn-icon danger" onClick={() => void remove(household)} aria-label={`Xóa hộ ${household.apartment}`} title="Xóa hộ gia đình"><Trash2 className="w-4 h-4" /></button>
+                  </td>
+                </tr>
+                {isOpen && <tr className="ql-expand-row"><td colSpan={6}><MemberList household={household} /></td></tr>}
+              </Fragment>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    )}
   </div>;
 }
