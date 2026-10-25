@@ -20,10 +20,9 @@
 
 /* ── Hồ sơ: đầu trang ── */
 .hs-card { overflow: hidden; }
-.hs-cover { height: 112px; background: linear-gradient(135deg, var(--primary-color) 0%, color-mix(in srgb, var(--primary-color) 45%, #000) 100%); position: relative; }
-.hs-cover::after { content: ''; position: absolute; inset: 0; opacity: .12; background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 20px 20px; }
+.hs-cover { height: 112px; background: var(--sidebar-bg); border-bottom: 3px solid var(--primary-color); position: relative; }
 .hs-head { display: flex; align-items: flex-end; gap: var(--space-4); padding: 0 var(--space-6); margin-top: -44px; position: relative; flex-wrap: wrap; }
-.hs-avatar { width: 96px; height: 96px; border-radius: var(--radius-xl, 20px); border: 4px solid var(--surface-solid); background: var(--primary-color); color: #fff; box-shadow: var(--shadow-md); display: grid; place-items: center; font-size: 2.5rem; font-weight: 700; flex-shrink: 0; }
+.hs-avatar { width: 96px; height: 96px; border-radius: var(--radius-lg); border: 4px solid var(--surface-solid); background: var(--primary-color); color: #fff; display: grid; place-items: center; font-size: 2.5rem; font-weight: 700; flex-shrink: 0; }
 .hs-head .hs-name { padding-bottom: .35rem; min-width: 0; }
 .hs-head .hs-name h2 { margin: 0 0 .35rem; font-size: 1.4rem; overflow-wrap: anywhere; }
 .hs-tabs { padding: 0 var(--space-6); margin-top: var(--space-4); }

@@ -54,7 +54,7 @@
 .ql-apt-card .ql-apt-resident { display: flex; align-items: center; gap: .35rem; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px dashed var(--surface-border); font-size: var(--text-xs); color: var(--text-secondary); }
 
 .ql-apt-detail { position: sticky; top: 0; overflow: hidden; }
-.ql-apt-detail-head { position: relative; padding: var(--space-5); color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--block-color) 87%, transparent), color-mix(in srgb, var(--block-color) 53%, transparent)); }
+.ql-apt-detail-head { position: relative; padding: var(--space-5); color: #fff; background: var(--sidebar-bg); border-top: 4px solid var(--block-color); }
 .ql-apt-detail-head .eyebrow { color: rgba(255, 255, 255, .7); }
 .ql-apt-detail-head .ql-apt-big { font-size: 2rem; font-weight: 900; line-height: 1; margin-top: var(--space-3); }
 .ql-apt-detail-head .btn-icon { position: absolute; top: var(--space-3); right: var(--space-3); color: #fff; background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .25); }

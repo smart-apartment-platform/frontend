@@ -18,7 +18,8 @@ const STATUS_CFG: Record<Apartment['status'], { label: string; tone: Tone; color
 };
 
 const BLOCKS = ['A1', 'B2', 'C3', 'D4'];
-const BLOCK_COLORS: Record<string, string> = { A1: '#6366f1', B2: '#ec4899', C3: '#10b981', D4: '#f59e0b' };
+// Màu nhận diện tòa: tông trầm cho phong cách công sở, vẫn đủ khác nhau giữa bốn tòa.
+const BLOCK_COLORS: Record<string, string> = { A1: '#2f5d9c', B2: '#7b4b94', C3: '#2f7d6d', D4: '#a3672a' };
 /** Màu tòa là màu dữ liệu: truyền xuống CSS qua biến --block-color. */
 const blockStyle = (block: string) => ({ '--block-color': BLOCK_COLORS[block] ?? 'var(--primary-color)' } as React.CSSProperties);
 

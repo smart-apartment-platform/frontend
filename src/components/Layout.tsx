@@ -122,17 +122,13 @@ function readOpenGroups(): string[] {
 export function Layout() {
   const location = useLocation();
   const { user, logout } = useAuth();
-  const [isDark, setIsDark] = useState(true);
+  // Sáng là mặc định (phong cách công sở); index.html đã gắn data-theme='dark' trước khi vẽ nếu người dùng chọn tối.
+  const [isDark, setIsDark] = useState(() => document.documentElement.getAttribute('data-theme') === 'dark');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light') {
-      setIsDark(false);
-      document.documentElement.setAttribute('data-theme', 'light');
-    }
 
     // Close dropdown on outside click
     const handleClickOutside = (event: MouseEvent) => {
@@ -152,10 +148,10 @@ export function Layout() {
   const toggleTheme = () => {
     setIsDark(!isDark);
     if (isDark) {
-      document.documentElement.setAttribute('data-theme', 'light');
+      document.documentElement.removeAttribute('data-theme');
       localStorage.setItem('theme', 'light');
     } else {
-      document.documentElement.removeAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', 'dark');
       localStorage.setItem('theme', 'dark');
     }
   };
@@ -295,9 +291,9 @@ export function Layout() {
           <div className="flex items-center gap-2">
             {/* Theme Toggle */}
             <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}>
-              <div className="theme-toggle-slider" style={{ transform: isDark ? 'translateX(0)' : 'translateX(36px)' }}></div>
-              <div className={`theme-icon ${isDark ? 'active' : ''}`}><Moon className="w-4 h-4" /></div>
+              <div className="theme-toggle-slider" style={{ transform: isDark ? 'translateX(36px)' : 'translateX(0)' }}></div>
               <div className={`theme-icon ${!isDark ? 'active' : ''}`}><Sun className="w-4 h-4" /></div>
+              <div className={`theme-icon ${isDark ? 'active' : ''}`}><Moon className="w-4 h-4" /></div>
             </button>
 
             {showBell && (

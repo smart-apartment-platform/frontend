@@ -22,7 +22,7 @@
 
 /* Danh sách tên người cư trú */
 .cd-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
-.cd-chip { font-size: var(--text-xs); padding: .15rem .55rem; border-radius: var(--radius-full); background: var(--surface-hover); border: 1px solid var(--surface-border); color: var(--text-secondary); }
+.cd-chip { font-size: var(--text-xs); padding: .15rem .55rem; border-radius: var(--radius-sm); background: var(--surface-hover); border: 1px solid var(--surface-border); color: var(--text-secondary); }
 
 /* Biểu tượng tròn đầu dòng */
 .cd-dot-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--primary-light); color: var(--primary-color); flex-shrink: 0; font-weight: 700; }
