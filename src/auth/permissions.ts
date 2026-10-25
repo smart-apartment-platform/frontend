@@ -32,6 +32,12 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // Camera là nghiệp vụ của bảo vệ; quản lý phương tiện thuộc ban quản lý.
   '/cameras': ['SECURITY'],
   '/security': ['SECURITY'],
+  // Ban quản lý XEM (không thao tác) cảnh báo AI, sự cố và lịch sử ra vào — gateway mở GET
+  // các API này cho MANAGER; nút ghi ẩn qua chế độ chiXem (useTrongCa).
+  '/security/canh-bao': ['SECURITY', 'MANAGER'],
+  '/security/su-co': ['SECURITY', 'MANAGER'],
+  '/security/lich-su': ['SECURITY', 'MANAGER'],
+  '/leases': ['ADMIN', 'MANAGER'],
   // /operations là tổng quan; các khu tách ra /operations/<muc> cùng quyền.
   '/operations': ['MANAGER'],
   '/operations/yeu-cau': ['MANAGER'],
@@ -39,6 +45,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/operations/dat-cho': ['MANAGER'],
   '/operations/lich-bao-tri': ['MANAGER'],
   '/operations/thong-bao': ['MANAGER'],
+  '/operations/doi-thong-tin': ['MANAGER'],
   // Chỉ xem; bảo vệ làm việc với đơn ở tab /security/giao-hang.
   '/parcels': ['ADMIN', 'MANAGER'],
   // Lịch sử ca khẩn cấp: bảo vệ và ban quản lý cùng xem (gateway cho GET). Tiếp nhận/đóng ca nằm ở banner.
