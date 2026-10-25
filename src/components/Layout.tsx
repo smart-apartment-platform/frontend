@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, type LucideIcon } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -12,6 +12,101 @@ import { AlertToasts } from './realtime/AlertToasts';
 function NavBadge({ count }: { count?: number }) {
   if (!count) return null;
   return <span className="nav-badge" aria-label={`${count} việc mới`}>{count > 99 ? '99+' : count}</span>;
+}
+
+type NavLeaf = { path: string; label: string; icon: LucideIcon };
+/** `to`: tiêu đề nhóm cũng là một trang (bấm vừa mở nhóm vừa chuyển trang). */
+type NavGroup = { key: string; label: string; icon: LucideIcon; to?: string; children: NavLeaf[] };
+type NavEntry = NavLeaf | NavGroup;
+const isGroup = (e: NavEntry): e is NavGroup => 'children' in e;
+
+/**
+ * Menu trái chung cho mọi vai trò; ai thấy mục nào do `canSee` (ROUTE_ROLES) quyết định.
+ * Thứ tự đã tính cho từng vai: bảo vệ chỉ thấy "Khẩn cấp" trong nhóm Vận hành nên nhóm đó
+ * rút thành mục đơn, đứng ngay sau Thiết bị.
+ */
+const NAV: NavEntry[] = [
+  { path: '/admin', icon: Activity, label: 'Tổng quan hệ thống' },
+  { path: '/dashboard', icon: LayoutDashboard, label: 'Bảng điều khiển' },
+  // Bảng riêng của cư dân, KHÔNG dùng chung với /dashboard: hai vai nhìn hai thứ khác hẳn nhau.
+  { path: '/tong-quan', icon: LayoutDashboard, label: 'Tổng quan' },
+  { key: 'can-ho', label: 'Căn hộ', icon: Building2, children: [
+    { path: '/resident/apartment', icon: Building2, label: 'Thông tin căn hộ' },
+    { path: '/resident/ho-gia-dinh', icon: Users2, label: 'Thành viên hộ' },
+    { path: '/resident/phuong-tien', icon: Car, label: 'Phương tiện' },
+  ] },
+  { path: '/phi-cua-toi', icon: Receipt, label: 'Phí & hóa đơn' },
+  { key: 'khach-don', label: 'Khách & đơn hàng', icon: Users, children: [
+    { path: '/resident/visitors', icon: Users, label: 'Khách thăm' },
+    { path: '/resident/parcels', icon: Package, label: 'Đơn hàng' },
+  ] },
+  { key: 'dich-vu', label: 'Dịch vụ', icon: ConciergeBell, children: [
+    { path: '/resident/requests', icon: Wrench, label: 'Yêu cầu dịch vụ' },
+    { path: '/resident/facilities', icon: CalendarDays, label: 'Tiện ích' },
+    { path: '/resident/assistant', icon: Bot, label: 'Trợ lý AI' },
+  ] },
+  { path: '/resident/notifications', icon: Bell, label: 'Thông báo' },
+  { key: 'cu-dan', label: 'Cư dân & căn hộ', icon: Home, children: [
+    { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
+    { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
+    { path: '/households', icon: Users, label: 'Hộ gia đình' },
+    { path: '/vehicles', icon: Car, label: 'Phương tiện' },
+  ] },
+  { key: 'security', label: 'Kiểm soát ra vào', icon: ShieldAlert, to: '/security', children: [
+    { path: '/security', label: 'Tổng quan', icon: LayoutGrid },
+    { path: '/security/canh-bao', label: 'Cảnh báo', icon: BellRing },
+    { path: '/security/cua', label: 'Cổng ra vào', icon: DoorOpen },
+    { path: '/security/tuan-tra', label: 'Tuần tra', icon: Footprints },
+    { path: '/security/khach', label: 'Khách thăm', icon: Users2 },
+    { path: '/security/giao-hang', label: 'Giao hàng', icon: Package },
+    { path: '/security/tra-cuu', label: 'Tra cứu & xác minh', icon: ScanSearch },
+    { path: '/security/su-co', label: 'Sự cố', icon: AlertTriangle },
+    { path: '/security/lich-su', label: 'Lịch sử ra/vào', icon: History },
+  ] },
+  { key: 'thiet-bi', label: 'Thiết bị', icon: Cpu, children: [
+    { path: '/cameras', icon: Video, label: 'Camera an ninh' },
+    { path: '/quet-mat', icon: ScanFace, label: 'Quét mặt tại cổng' },
+  ] },
+  { key: 'van-hanh', label: 'Vận hành', icon: ClipboardList, children: [
+    { path: '/operations', icon: LayoutGrid, label: 'Tổng quan' },
+    { path: '/operations/yeu-cau', icon: Wrench, label: 'Yêu cầu' },
+    { path: '/operations/khach', icon: Users2, label: 'Duyệt khách' },
+    { path: '/operations/dat-cho', icon: CalendarCheck, label: 'Duyệt đặt chỗ' },
+    { path: '/operations/lich-bao-tri', icon: Hammer, label: 'Lịch bảo trì' },
+    { path: '/operations/thong-bao', icon: Megaphone, label: 'Thông báo' },
+    { path: '/parcels', icon: Package, label: 'Đơn hàng' },
+    { path: '/facilities', icon: CalendarDays, label: 'Tiện ích' },
+    { path: '/emergencies', icon: Siren, label: 'Khẩn cấp' },
+  ] },
+  { path: '/billing', icon: Receipt, label: 'Thu phí' },
+  { key: 'tuan-tra', label: 'Tuần tra', icon: Footprints, children: [
+    { path: '/patrol-admin', icon: ClipboardCheck, label: 'Ca trực & tuần tra' },
+    { path: '/patrol-reports', icon: FileSpreadsheet, label: 'Báo cáo tuần tra' },
+  ] },
+  { key: 'he-thong', label: 'Hệ thống', icon: Settings, children: [
+    { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
+  ] },
+  // Mục cá nhân, đứng cuối; ROUTE_ROLES['/profile'] rỗng nên mọi vai trò đều thấy.
+  { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
+];
+
+/** Lọc theo quyền; nhóm hết con thì bỏ, còn đúng một con thì hiện như mục đơn. */
+function visibleNav(roles: string[]): NavEntry[] {
+  return NAV.flatMap((e): NavEntry[] => {
+    if (!isGroup(e)) return canSee(e.path, roles) ? [e] : [];
+    const children = e.children.filter(c => canSee(c.path, roles));
+    if (children.length === 0) return [];
+    if (children.length === 1) return [children[0]];
+    return [{ ...e, children }];
+  });
+}
+
+const OPEN_GROUPS_KEY = 'nav-open-groups';
+function readOpenGroups(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : [];
+  } catch { return []; }
 }
 
 export function Layout() {
@@ -55,58 +150,26 @@ export function Layout() {
     }
   };
 
-  type NavChild = { path: string; label: string; icon: typeof Users };
-  const securityChildren: NavChild[] = [
-    { path: '/security', label: 'Tổng quan', icon: LayoutGrid },
-    { path: '/security/canh-bao', label: 'Cảnh báo', icon: BellRing },
-    { path: '/security/cua', label: 'Cổng ra vào', icon: DoorOpen },
-    { path: '/security/tuan-tra', label: 'Tuần tra', icon: Footprints },
-    { path: '/security/khach', label: 'Khách thăm', icon: Users2 },
-    { path: '/security/giao-hang', label: 'Giao hàng', icon: Package },
-    { path: '/security/tra-cuu', label: 'Tra cứu & xác minh', icon: ScanSearch },
-    { path: '/security/su-co', label: 'Sự cố', icon: AlertTriangle },
-    { path: '/security/lich-su', label: 'Lịch sử ra/vào', icon: History },
-  ];
-  const inSecurity = location.pathname === '/security' || location.pathname.startsWith('/security/');
-  const [securityOpen, setSecurityOpen] = useState(inSecurity);
-  // Vào /security/* bằng đường khác (link, F5, quay lại) thì nhóm tự mở.
-  useEffect(() => { if (inSecurity) setSecurityOpen(true); }, [inSecurity]);
+  const roles = user?.roles ?? [];
+  const nav = visibleNav(roles);
+  const leafPaths = nav.flatMap(e => isGroup(e) ? e.children.map(c => c.path) : [e.path]);
+  // Mục active = đường dẫn menu dài nhất là tiền tố đoạn của URL: /security/khach chọn "Khách thăm"
+  // chứ không chọn "Tổng quan" (/security); /resident/ho-gia-dinh/123 chọn "Thành viên hộ".
+  const activePath = leafPaths
+    .filter(p => location.pathname === p || location.pathname.startsWith(p + '/'))
+    .sort((x, y) => y.length - x.length)[0];
+  const activeGroup = nav.find(e => isGroup(e) && e.children.some(c => c.path === activePath)) as NavGroup | undefined;
 
-  const navItems = [
-    { path: '/admin', icon: Activity, label: 'Tổng quan hệ thống' },
-    { path: '/resident', icon: Home, label: 'Tổng quan cư dân' },
-    { path: '/resident/apartment', icon: Building2, label: 'Căn hộ của tôi' },
-    { path: '/phi-cua-toi', icon: Receipt, label: 'Phí & Hóa đơn' },
-    { path: '/resident/visitors', icon: Users, label: 'Khách thăm' },
-    { path: '/resident/parcels', icon: Package, label: 'Đơn hàng' },
-    { path: '/resident/requests', icon: Wrench, label: 'Yêu cầu dịch vụ' },
-    { path: '/resident/notifications', icon: Bell, label: 'Thông báo' },
-    { path: '/resident/facilities', icon: CalendarDays, label: 'Tiện ích' },
-    { path: '/resident/assistant', icon: Bot, label: 'Trợ lý AI' },
-    { path: '/dashboard', icon: LayoutDashboard, label: 'Bảng điều khiển' },
-    // Bảng riêng của cư dân, KHÔNG dùng chung với /dashboard: hai vai nhìn hai thứ
-    // khác hẳn nhau (cả tòa nhà so với một căn hộ). `canSee` lo phần chỉ RESIDENT mới thấy.
-    { path: '/tong-quan', icon: LayoutDashboard, label: 'Tổng quan' },
-    { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
-    { path: '/operations', icon: ClipboardList, label: 'Điều hành ban quản lý' },
-    { path: '/parcels', icon: Package, label: 'Đơn hàng' },
-    { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
-    { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
-    { path: '/households', icon: Users, label: 'Quản lý hộ gia đình' },
-    { path: '/vehicles', icon: Car, label: 'Quản lý phương tiện' },
-    { path: '/billing', icon: Receipt, label: 'Quản lý thu phí' },
-    { path: '/security', icon: ShieldAlert, label: 'Kiểm soát ra vào' },
-    { path: '/emergencies', icon: Siren, label: 'Khẩn cấp' },
-    { path: '/patrol-admin', icon: ClipboardCheck, label: 'Ca trực & tuần tra' },
-    { path: '/patrol-reports', icon: FileSpreadsheet, label: 'Báo cáo tuần tra' },
-    { path: '/cameras', icon: Video, label: 'Camera An Ninh' },
-    { path: '/quet-mat', icon: ScanFace, label: 'Quét mặt tại cổng' },
-    { path: '/facilities', icon: CalendarDays, label: 'Quản lý tiện ích' },
-    // Đứng cuối vì đây là mục CÁ NHÂN, không phải nghiệp vụ quản lý. Với RESIDENT thì
-    // menu trái chỉ còn "Phí của tôi" nên để hồ sơ ở đây cho đỡ trống; `canSee` trả true
-    // cho mọi vai trò vì ROUTE_ROLES['/profile'] rỗng.
-    { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
-  ].filter(item => canSee(item.path, user?.roles ?? []));
+  const [openGroups, setOpenGroups] = useState<string[]>(readOpenGroups);
+  // Vào trang thuộc nhóm bằng đường khác (link, F5, quay lại) thì nhóm tự mở.
+  const activeGroupKey = activeGroup?.key;
+  useEffect(() => {
+    if (activeGroupKey) setOpenGroups(cur => cur.includes(activeGroupKey) ? cur : [...cur, activeGroupKey]);
+  }, [activeGroupKey]);
+  useEffect(() => {
+    try { localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(openGroups)); } catch { /* chế độ riêng tư: bỏ qua */ }
+  }, [openGroups]);
+  const setGroupOpen = (key: string, open: boolean) => setOpenGroups(cur => open ? (cur.includes(key) ? cur : [...cur, key]) : cur.filter(k => k !== key));
 
   // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
   // nên hiển thị tên đăng nhập và vẽ chữ cái đầu thay cho ảnh.
@@ -115,15 +178,12 @@ export function Layout() {
   const chuCaiDau = tenHienThi.slice(0, 1).toUpperCase();
 
   // Khẩn cấp: bảo vệ xử lý (còi + nút), quản lý chỉ được báo (spec 2026-10-05 mục 6.1).
-  const roles = user?.roles ?? [];
   const isGuard = roles.includes('SECURITY');
   const showEmergency = isGuard || roles.includes('MANAGER');
   const badges = useNavBadges(roles, location.pathname);
   // Realtime cảnh báo cổng (spec 2026-10-06): một kết nối cho cả app, chỉ 3 vai trò gateway mở /ws/**.
   const nhanRealtime = isGuard || roles.includes('MANAGER') || roles.includes('ADMIN');
   useEffect(() => (nhanRealtime ? openRealtime() : undefined), [nhanRealtime]);
-  // Nhóm đang thu gọn thì mục cha gánh tổng số của các mục con, để không bị khuất.
-  const securityTotal = securityChildren.reduce((sum, child) => sum + (badges[child.path] ?? 0), 0);
 
   return (
     <div className="app-container">
@@ -145,46 +205,56 @@ export function Layout() {
           <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.05em', paddingLeft: '0.5rem' }}>
             Menu Chính
           </div>
-          {navItems.map((item) => item.path === '/security' ? (
-            <div key={item.path}>
-              <Link
-                to="/security"
-                aria-expanded={securityOpen}
-                onClick={() => { if (inSecurity && securityOpen) setSecurityOpen(false); else setSecurityOpen(true); }}
-                className={`nav-item ${inSecurity ? 'active' : ''}`}
-              >
-                <item.icon className="w-5 h-5" />
-                {item.label}
-                {!securityOpen && <NavBadge count={securityTotal} />}
-                {securityOpen ? <ChevronDown className="w-4 h-4 nav-chevron" /> : <ChevronRight className="w-4 h-4 nav-chevron" />}
-              </Link>
-              {securityOpen && (
-                <div className="nav-sub">
-                  {securityChildren.map(child => (
-                    <Link
-                      key={child.path}
-                      to={child.path}
-                      className={`nav-item nav-sub-item ${location.pathname === child.path ? 'active' : ''}`}
-                    >
-                      <child.icon className="w-4 h-4" />
-                      {child.label}
-                      <NavBadge count={badges[child.path]} />
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
-            >
-              <item.icon className="w-5 h-5" />
-              {item.label}
-              <NavBadge count={badges[item.path]} />
-            </Link>
-          ))}
+          {nav.map(entry => {
+            if (!isGroup(entry)) {
+              return (
+                <Link key={entry.path} to={entry.path} className={`nav-item ${activePath === entry.path ? 'active' : ''}`}>
+                  <entry.icon className="w-5 h-5" />
+                  {entry.label}
+                  <NavBadge count={badges[entry.path]} />
+                </Link>
+              );
+            }
+            const open = openGroups.includes(entry.key);
+            const inGroup = activeGroup?.key === entry.key;
+            // Nhóm đang thu gọn thì mục cha gánh tổng số của các mục con, để không bị khuất.
+            const total = entry.children.reduce((sum, child) => sum + (badges[child.path] ?? 0), 0);
+            const headerInner = <>
+              <entry.icon className="w-5 h-5" />
+              {entry.label}
+              {!open && <NavBadge count={total} />}
+              {open ? <ChevronDown className="w-4 h-4 nav-chevron" /> : <ChevronRight className="w-4 h-4 nav-chevron" />}
+            </>;
+            const headerClass = `nav-item ${inGroup && (entry.to || !open) ? 'active' : ''}`;
+            return (
+              <div key={entry.key}>
+                {entry.to ? (
+                  // Nhóm có trang riêng (Kiểm soát ra vào): tiêu đề vẫn dẫn tới trang tổng quan như cũ.
+                  <Link to={entry.to} aria-expanded={open} className={headerClass}
+                    onClick={() => setGroupOpen(entry.key, !(inGroup && open))}>
+                    {headerInner}
+                  </Link>
+                ) : (
+                  <button type="button" aria-expanded={open} className={headerClass}
+                    onClick={() => setGroupOpen(entry.key, !open)}>
+                    {headerInner}
+                  </button>
+                )}
+                {open && (
+                  <div className="nav-sub">
+                    {entry.children.map(child => (
+                      <Link key={child.path} to={child.path}
+                        className={`nav-item nav-sub-item ${activePath === child.path ? 'active' : ''}`}>
+                        <child.icon className="w-4 h-4" />
+                        {child.label}
+                        <NavBadge count={badges[child.path]} />
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
       </aside>
 

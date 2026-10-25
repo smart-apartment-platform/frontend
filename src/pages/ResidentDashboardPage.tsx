@@ -9,6 +9,9 @@ import {
   type LoaiThongBao, type ThongBao, type TrangThaiYeuCau, type YeuCau,
 } from '../api/bangDieuKhienCuDan';
 import { ApiError } from '../api/client';
+import { LichSapToi } from './resident/LichSapToi';
+import { KhachHomNay } from './resident/KhachHomNay';
+import { ResidentSosPanel } from '../components/emergency/ResidentSosPanel';
 
 /**
  * Bảng điều khiển của CƯ DÂN — tách hẳn khỏi `DashboardPage` (bảng quản trị cả tòa nhà).
@@ -298,26 +301,6 @@ export default function ResidentDashboardPage() {
     return () => { huy = true; };
   }, []);
 
-  if (loi) {
-    return (
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)',
-        color: 'var(--danger-color)', border: '1px solid var(--danger-color)',
-        borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem',
-      }}>
-        <AlertTriangle className="w-4 h-4" /> {loi}
-      </div>
-    );
-  }
-
-  if (!d) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', padding: '2rem 0' }}>
-        <Loader2 className="w-4 h-4 spin" /> Đang tải số liệu…
-      </div>
-    );
-  }
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div>
@@ -327,21 +310,45 @@ export default function ResidentDashboardPage() {
         </p>
       </div>
 
-      <div style={{
-        display: 'grid', gap: '1rem',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
-      }}>
-        <TheCanHo c={d.canHo.duLieu} />
-        <ThePhi p={d.phi.duLieu} />
-      </div>
+      {/* Nút SOS đứng ngoài trạng thái tải: số liệu lỗi hay đang tải vẫn gọi cứu hộ được. */}
+      {/* Panel tự có margin dưới (dùng ở trang cũ); bù lại để khoảng cách bằng các khối khác. */}
+      <div style={{ marginBottom: '-1.25rem' }}><ResidentSosPanel /></div>
 
-      <div style={{
-        display: 'grid', gap: '1rem',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
-      }}>
-        <TheThongBao ds={d.thongBao.duLieu} />
-        <TheYeuCau ds={d.yeuCau.duLieu} />
-      </div>
+      {loi ? (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)',
+          color: 'var(--danger-color)', border: '1px solid var(--danger-color)',
+          borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem',
+        }}>
+          <AlertTriangle className="w-4 h-4" /> {loi}
+        </div>
+      ) : !d ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', padding: '2rem 0' }}>
+          <Loader2 className="w-4 h-4 spin" /> Đang tải số liệu…
+        </div>
+      ) : (
+        <>
+          <div style={{
+            display: 'grid', gap: '1rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
+          }}>
+            <TheCanHo c={d.canHo.duLieu} />
+            <ThePhi p={d.phi.duLieu} />
+          </div>
+
+          <div style={{
+            display: 'grid', gap: '1rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
+          }}>
+            <TheThongBao ds={d.thongBao.duLieu} />
+            <TheYeuCau ds={d.yeuCau.duLieu} />
+          </div>
+        </>
+      )}
+
+      <KhachHomNay />
+
+      <LichSapToi />
     </div>
   );
 }

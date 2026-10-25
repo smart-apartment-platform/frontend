@@ -18,8 +18,11 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // Trang MoMo trả về: LoginPage cũng dùng canSee, nên phải vào được với mọi vai trò đã đăng nhập.
   '/billing/return': [],
   '/phi-cua-toi': ['RESIDENT'],
+  // '/resident' chỉ còn chuyển hướng về /tong-quan; giữ khóa để URL cũ vẫn qua RequireRole đúng vai.
   '/resident': ['RESIDENT'],
   '/resident/apartment': ['RESIDENT'],
+  '/resident/ho-gia-dinh': ['RESIDENT'],
+  '/resident/phuong-tien': ['RESIDENT'],
   '/resident/visitors': ['RESIDENT'],
   '/resident/parcels': ['RESIDENT'],
   '/resident/requests': ['RESIDENT'],
@@ -29,7 +32,13 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // Camera là nghiệp vụ của bảo vệ; quản lý phương tiện thuộc ban quản lý.
   '/cameras': ['SECURITY'],
   '/security': ['SECURITY'],
+  // /operations là tổng quan; các khu tách ra /operations/<muc> cùng quyền.
   '/operations': ['MANAGER'],
+  '/operations/yeu-cau': ['MANAGER'],
+  '/operations/khach': ['MANAGER'],
+  '/operations/dat-cho': ['MANAGER'],
+  '/operations/lich-bao-tri': ['MANAGER'],
+  '/operations/thong-bao': ['MANAGER'],
   // Chỉ xem; bảo vệ làm việc với đơn ở tab /security/giao-hang.
   '/parcels': ['ADMIN', 'MANAGER'],
   // Lịch sử ca khẩn cấp: bảo vệ và ban quản lý cùng xem (gateway cho GET). Tiếp nhận/đóng ca nằm ở banner.
@@ -71,6 +80,6 @@ export function canSee(path: string, roles: string[]): boolean {
  * RESIDENT vào thẳng bảng tổng quan thay vì rơi giữa màn hóa đơn.
  */
 export function landingPath(roles: string[]): string {
-  const order = ['/admin', '/dashboard', '/accounts', '/operations', '/security', '/resident', '/tong-quan', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
+  const order = ['/admin', '/dashboard', '/accounts', '/operations', '/security', '/tong-quan', '/phi-cua-toi', '/residents', '/billing', '/cameras'];
   return order.find(p => canSee(p, roles)) ?? '/profile';
 }

@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import type { RequestAttachment, RequestHistoryEntry } from './residentPortal';
 
 export interface ManagerOverview {
   residentCount: number;
@@ -31,6 +32,11 @@ export interface ManagerRequest {
   createdAt: string;
   updatedAt: string;
   status: ManagerRequestStatus;
+  attachments: RequestAttachment[];
+  history: RequestHistoryEntry[];
+  rating: number | null;
+  ratingComment: string | null;
+  ratedAt: string | null;
 }
 
 export type ManagerBookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
@@ -61,11 +67,46 @@ export const managerApi = {
   overview: () => apiFetch<ManagerOverview>('/residence/resident/admin/overview'),
   revenue: () => apiFetch<ManagerRevenueSummary>('/billing/invoices/summary'),
   requests: () => apiFetch<ManagerRequest[]>('/residence/resident/admin/requests'),
-  updateRequestStatus: (id: string, status: ManagerRequestStatus) =>
-    apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}`, { method: 'PATCH', body: { status } }),
+  updateRequestStatus: (id: string, status: ManagerRequestStatus, note?: string) =>
+    apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}`, { method: 'PATCH', body: { status, note: note || undefined } }),
   bookings: () => apiFetch<ManagerBooking[]>('/residence/resident/admin/bookings'),
   updateBookingStatus: (id: string, status: ManagerBookingStatus) =>
     apiFetch<ManagerBooking>(`/residence/resident/admin/bookings/${id}`, { method: 'PATCH', body: { status } }),
   createNotification: (input: ManagerNotificationInput) =>
     apiFetch('/residence/resident/admin/notifications', { method: 'POST', body: input }),
+};
+
+export type LoaiLich = 'BAO_TRI' | 'CAT_DIEN' | 'CAT_NUOC' | 'KHAC';
+export type PhamViLich = 'TOAN_TOA' | 'TOA' | 'CAN_HO';
+export interface LichBaoTri {
+  id: string;
+  loai: LoaiLich;
+  tieuDe: string;
+  noiDung: string | null;
+  batDau: string;
+  ketThuc: string;
+  phamVi: PhamViLich;
+  toa: string | null;
+  apartmentCode: string | null;
+  taoLuc: string;
+  huyLuc: string | null;
+}
+export interface LichBaoTriInput {
+  loai: LoaiLich;
+  tieuDe: string;
+  noiDung?: string;
+  batDau: string;
+  ketThuc: string;
+  phamVi: PhamViLich;
+  toa?: string;
+  apartmentCode?: string;
+}
+
+export const lichBaoTriApi = {
+  /** Quản lý: mọi lịch, kể cả đã hủy. */
+  danhSach: () => apiFetch<LichBaoTri[]>('/residence/resident/admin/schedules'),
+  tao: (input: LichBaoTriInput) => apiFetch<LichBaoTri>('/residence/resident/admin/schedules', { method: 'POST', body: input }),
+  huy: (id: string) => apiFetch<LichBaoTri>(`/residence/resident/admin/schedules/${id}/cancel`, { method: 'POST' }),
+  /** Cư dân: lịch chưa hủy, chưa kết thúc, thuộc phạm vi của mình. */
+  cuaToi: () => apiFetch<LichBaoTri[]>('/residence/resident/schedules'),
 };
