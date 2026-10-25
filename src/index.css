@@ -189,6 +189,7 @@ select.form-input option, select.form-input optgroup { background-color: var(--s
 .nav-item.active { color: var(--primary-color); background: var(--primary-light); font-weight: 600; }
 .nav-item.active::before { content: ''; position: absolute; left: 0; top: 10%; bottom: 10%; width: 3px; background: var(--primary-color); border-radius: 0 4px 4px 0; box-shadow: 2px 0 8px var(--primary-color); }
 .nav-chevron { margin-left: auto; opacity: .7; }
+button.nav-item { width: 100%; background: none; border: 0; font-family: inherit; cursor: pointer; text-align: left; }
 .nav-sub { display: grid; gap: .15rem; margin: .15rem 0 .35rem; padding-left: 1.1rem; border-left: 1px solid var(--surface-border); margin-left: 1.5rem; }
 .nav-sub-item { padding: .5rem .75rem; font-size: .8125rem; }
 .nav-sub-item.active::before { display: none; }
