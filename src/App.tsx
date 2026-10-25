@@ -29,15 +29,14 @@ import { ParcelsPage } from './pages/ParcelsPage';
 import { EmergencyPage } from './pages/EmergencyPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import DashboardPage from './pages/DashboardPage';
-// Doi ten khi import: ResidentPortalPage cua main cung xuat mot component ten
-// ResidentDashboardPage. Hai trang khac nhau, giu ca hai nen phai tach ten.
+// Đổi tên khi import: ResidentPortalPage từng xuất một component cùng tên ResidentDashboardPage.
 import BangTongQuanCuDan from './pages/ResidentDashboardPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
 import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ResidentFacilityPage } from './pages/ResidentFacilityPage';
 import {
-  ResidentDashboardPage, ResidentApartmentPage, ResidentVisitorPage, ResidentParcelPage, ResidentRequestPage,
+  ResidentApartmentPage, ResidentVisitorPage, ResidentParcelPage, ResidentRequestPage,
   ResidentNotificationPage,
 } from './pages/ResidentPortalPage';
 
@@ -66,9 +65,10 @@ function App() {
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
-        <Route path="tong-quan" element={<RequireRole><BangTongQuanCuDan /></RequireRole>} />
+        {/* Cư dân từng có hai trang tổng quan (/resident và /tong-quan); gộp về một. */}
+        <Route path="tong-quan" element={<Navigate to="/resident" replace />} />
         <Route path="phi-cua-toi" element={<RequireRole><ResidentBillingPage /></RequireRole>} />
-        <Route path="resident" element={<RequireRole><ResidentDashboardPage /></RequireRole>} />
+        <Route path="resident" element={<RequireRole><BangTongQuanCuDan /></RequireRole>} />
         <Route path="resident/apartment" element={<RequireRole><ResidentApartmentPage /></RequireRole>} />
         <Route path="resident/visitors" element={<RequireRole><ResidentVisitorPage /></RequireRole>} />
         <Route path="resident/parcels" element={<RequireRole><ResidentParcelPage /></RequireRole>} />
