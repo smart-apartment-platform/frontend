@@ -1,0 +1,136 @@
+/* Nhóm Bảo vệ / Kiểm soát ra vào: chỉ những gì bộ dùng chung (index.css) chưa có. */
+
+/* Lưới thẻ (cổng, cửa, lượt chờ) — tự xuống 1 cột trên điện thoại */
+.sec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-4); }
+.sec-card { display: grid; gap: var(--space-3); align-content: start; min-width: 0; padding: var(--space-4); background: var(--surface-color); border: 1px solid var(--surface-border); border-radius: var(--radius-md); }
+.sec-card.is-danger { border-color: var(--danger-color); background: var(--danger-light); }
+.sec-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-4); }
+
+/* Khối kết quả: cho phép xuống dòng để đặt hai nút lớn Cho vào / Từ chối bên dưới */
+.verdict { flex-wrap: wrap; }
+.verdict .verdict-body { flex: 1; min-width: 0; display: grid; gap: .2rem; }
+.verdict .verdict-name { font-size: 1.15rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.verdict .verdict-meta { font-size: var(--text-xs); font-weight: 500; color: var(--text-muted); overflow-wrap: anywhere; }
+.verdict .verdict-score { font-size: 1.5rem; font-variant-numeric: tabular-nums; line-height: 1; text-align: right; }
+.verdict .verdict-score small { display: block; font-size: var(--text-xs); font-weight: 500; opacity: .85; }
+.verdict-actions { flex-basis: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.verdict-actions .btn { width: 100%; }
+/* .verdict svg (dùng chung) phóng mọi icon lên 2.5rem — icon trong nút/huy hiệu giữ cỡ thường */
+.verdict .verdict-body svg, .verdict-actions svg { width: 1.15rem; height: 1.15rem; }
+/* Đã cho qua trong thời gian nghỉ 60 giây: không xanh lại để bảo vệ khỏi tưởng cửa mở lần nữa */
+.verdict-neutral { background: var(--surface-hover); color: var(--text-secondary); border-color: var(--surface-border); }
+.verdict-compact { padding: var(--space-3) var(--space-4); gap: var(--space-3); }
+.verdict-compact svg { width: 1.75rem; height: 1.75rem; }
+.verdict-compact .verdict-title { font-size: 1.1rem; }
+
+/* Ảnh mặt cắt từ khung hình (khung dọc, contain để giữ phần biên đã nới) */
+.face-crop { width: 104px; height: 128px; flex-shrink: 0; object-fit: contain; border-radius: var(--radius-md); border: 2px solid var(--warning-color); background: #0b0f14; }
+.face-crop.is-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; padding: .35rem; text-align: center; border: 1px dashed var(--surface-border); background: transparent; color: var(--text-muted); font-size: .7rem; }
+.face-crop.is-empty svg { width: 1.25rem; height: 1.25rem; }
+
+/* Khung camera quét mặt + lớp vẽ bbox */
+.camera-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0b0f14; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--surface-border); }
+.camera-stage video, .camera-stage img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.camera-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.camera-stage .camera-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; padding: 1.5rem; text-align: center; font-size: .85rem; font-weight: 600; color: var(--text-muted); }
+.camera-stage .camera-overlay.is-error { background: rgba(11, 15, 20, .92); color: #f8fafc; }
+.camera-stage .camera-overlay.is-error svg { color: #f43f5e; }
+.camera-stage .camera-overlay.is-danger { color: var(--danger-color); }
+.camera-stage.live-frame { aspect-ratio: auto; }
+.qr-video { width: 100%; max-width: 420px; border-radius: var(--radius-md); background: #000; display: block; }
+
+/* Chấm trạng thái (trực tuyến / đang quét) */
+.status-dot { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.status-dot::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.status-dot.on { color: var(--success-color); } .status-dot.off { color: var(--danger-color); } .status-dot.idle { color: var(--text-muted); }
+
+/* Danh sách cuộn trong panel (lượt chờ, nhật ký quét) */
+.scroll-list { max-height: 440px; overflow-y: auto; }
+.scroll-list.short { max-height: 360px; }
+.log-row { display: flex; align-items: center; gap: .6rem; padding: .55rem var(--space-4); border-bottom: 1px solid var(--surface-border); font-size: .8rem; min-width: 0; }
+.log-row:last-child { border-bottom: none; }
+.panel-note { padding: .6rem var(--space-4); border-bottom: 1px solid var(--surface-border); }
+
+/* Chú giải màu khung quét mặt */
+.sec-legend { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; font-size: .8rem; color: var(--text-muted); }
+.sec-legend-swatch { display: inline-block; width: .75rem; height: .75rem; border-radius: 3px; margin-right: .35rem; vertical-align: -.1em; }
+
+/* Cảnh báo cổng: cảnh báo mới nổi bật, đã xử lý trong ca thì mờ đi */
+.alert-item { display: grid; gap: .5rem; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--surface-border); border-left: 4px solid var(--warning-color); background: var(--surface-solid); }
+.alert-item.is-high { border-left-color: var(--danger-color); background: color-mix(in srgb, var(--danger-light) 60%, var(--surface-solid)); }
+.alert-item.is-fresh { box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger-color) 45%, transparent); animation: alert-fresh 1.6s ease-out 2; }
+.alert-item .alert-item-title { font-weight: 700; font-size: 1rem; }
+.alert-item.is-high .alert-item-title { color: var(--danger-color); }
+.alert-item:not(.is-high) .alert-item-title { color: var(--warning-color); }
+.alert-item.is-done { opacity: .6; border-left-color: var(--surface-border); background: transparent; padding: var(--space-2) var(--space-4); }
+.alert-item.is-done .alert-item-title { color: var(--text-secondary); font-size: .875rem; }
+@keyframes alert-fresh { 0% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger-color) 35%, transparent); } 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger-color) 45%, transparent); } }
+
+/* Viền nổi bật cho panel cần xử lý ngay */
+.panel.is-urgent { border: 2px solid var(--warning-color); }
+
+/* Gợi ý tìm người nhận (Giao hàng) và kết quả tra cứu */
+.pick-list { display: grid; margin-top: .35rem; border: 1px solid var(--surface-border); border-radius: var(--radius-md); overflow: hidden; }
+.pick-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; padding: .6rem .85rem; border: none; border-bottom: 1px solid var(--surface-border); background: transparent; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+.pick-item:last-child { border-bottom: none; }
+.pick-item:hover, .pick-item:focus-visible { background: var(--surface-hover); outline: none; }
+.pick-card { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-3); text-align: left; border-radius: var(--radius-md); border: 1px solid var(--surface-border); background: var(--surface-color); color: var(--text-primary); cursor: pointer; font: inherit; }
+.pick-card:hover, .pick-card:focus-visible { border-color: var(--primary-color); outline: none; }
+.pick-icon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--primary-light); color: var(--primary-color); flex-shrink: 0; }
+.chosen-box { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--primary-light); }
+.qty-input { width: 4.5rem; text-align: center; }
+
+
+/* Toast cảnh báo cổng: góc phải TRÊN, dưới header 70px — tránh trùng .toast-stack (phải dưới) */
+.alert-toasts { position: fixed; top: calc(70px + var(--space-3)); right: var(--space-4); z-index: 1090; display: grid; gap: .5rem; width: min(380px, calc(100vw - 2rem)); pointer-events: none; }
+.alert-toasts .toast { pointer-events: auto; }
+.alert-toasts .toast.danger { border-left-color: var(--danger-color); } .alert-toasts .toast.danger > svg { color: var(--danger-color); }
+.alert-toasts .toast .toast-title { display: block; font-weight: 700; }
+.alert-toasts .toast.danger .toast-title { color: var(--danger-color); }
+.alert-toasts .toast.warning .toast-title { color: var(--warning-color); }
+.alert-toasts .toast > .btn-icon { padding: .2rem; }
+
+/* Bảng camera an ninh (CameraManagementPage): khung kiểu màn hình giám sát, giữ tối ở cả hai giao diện */
+.cctv-card { display: flex; flex-direction: column; height: 240px; border-radius: var(--radius-lg); overflow: hidden; background: #0f172a; color: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 4px 12px rgba(0, 0, 0, .1); }
+.cctv-feed { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; text-align: center; }
+.cctv-feed.online { background-image: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%); }
+.cctv-feed .cctv-nosignal { color: #f43f5e; font-size: .875rem; font-weight: 800; letter-spacing: 2px; }
+.cctv-top { position: absolute; top: 0; left: 0; right: 0; padding: .75rem; display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; text-align: left; }
+.cctv-name { color: #fff; font-weight: 600; font-size: .875rem; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.cctv-loc { color: rgba(255, 255, 255, .7); font-size: .7rem; display: flex; align-items: center; gap: .25rem; }
+.cctv-actions { display: flex; gap: .25rem; flex-shrink: 0; }
+.cctv-actions .btn-icon { background: rgba(0, 0, 0, .5); color: #fff; border: none; padding: .5rem; }
+.cctv-actions .btn-icon.danger { color: #f43f5e; }
+.cctv-bar { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .625rem 1rem; background: rgba(0, 0, 0, .4); border-top: 1px solid rgba(255, 255, 255, .05); font-size: .75rem; color: rgba(255, 255, 255, .6); }
+
+@media (max-width: 640px) {
+  .verdict { padding: var(--space-4); gap: var(--space-3); }
+  .verdict .verdict-title { font-size: 1.15rem; }
+  .alert-toasts { top: calc(70px + var(--space-2)); right: var(--space-2); width: calc(100vw - 1rem); }
+}
+@media (prefers-reduced-motion: reduce) { .alert-item.is-fresh { animation: none; } }
+/* Tiện ích riêng của nhóm (tiền tố sec- để khỏi trùng class của nhóm khác — file này nạp ở Layout) */
+.sec-sub { display: block; font-size: var(--text-xs); color: var(--text-muted); overflow-wrap: anywhere; }
+.row.sec-tight { gap: .4rem; }
+.sec-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); align-items: end; }
+.search-box.sec-wide { max-width: none; }
+.sec-grow { flex: 1 1 200px; min-width: 0; }
+.sec-break { word-break: break-all; }
+.scroll-list.padded { padding: var(--space-4); }
+.sec-steps { padding-left: 1.2rem; list-style: decimal; display: grid; gap: .35rem; }
+
+/* Banner khẩn cấp (EmergencyAlertBar): giữ nguyên màu đỏ của index.css, chỉ gom bố cục */
+.emergency-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; font-weight: 800; }
+.emergency-head.soft { gap: .4rem; font-weight: 700; }
+.emergency-head .emergency-offline { display: inline-flex; align-items: center; gap: .3rem; font-weight: 500; font-size: .8rem; }
+.emergency-head .emergency-btn { margin-left: auto; }
+.emergency-error { font-weight: 600; }
+.emergency-resolve { display: inline-flex; gap: .4rem; flex-wrap: wrap; }
+.emergency-resolve .form-input { padding: .35rem .5rem; width: auto; min-width: 12rem; }
+.emergency-row .prefix { font-weight: 600; font-size: .9rem; margin-right: .4rem; }
+.emergency-btn { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; }
+
+/* Nút mở cửa tay (BangMoCua) */
+.door-buttons { display: grid; gap: .5rem; padding: var(--space-3); }
+.door-buttons .btn { justify-content: space-between; min-height: 56px; padding: .8rem 1rem; }
+.door-buttons .btn.is-open { background: var(--success-color); }

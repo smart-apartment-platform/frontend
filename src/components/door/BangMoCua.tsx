@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DoorOpen, Lock, LockOpen } from 'lucide-react';
+import { DoorClosed, DoorOpen, Lock, LockOpen } from 'lucide-react';
 import { doorsApi, type Door } from '../../api/doors';
 import { ApiError } from '../../api/client';
 import { REALTIME_DOOR_STATE } from '../../realtime/realtime';
 import { useRealtime } from '../../realtime/useRealtime';
+import { Alert, EmptyState, LoadingState, Panel } from '../ui';
+import '../../styles/security.css';
 
 /** Đã gửi lệnh mà chưa thấy door.state báo mở khóa sau ngần này thì thôi chờ. */
 const CHO_LENH_MS = 10_000;
@@ -24,12 +26,15 @@ export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; 
   const [doors, setDoors] = useState<Door[]>([]);
   const [dangGui, setDangGui] = useState<Set<string>>(new Set());
   const [loi, setLoi] = useState('');
+  const [daTai, setDaTai] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setDoors(await doorsApi.list());
     } catch (e) {
       setLoi(e instanceof ApiError ? e.detail : 'Không tải được danh sách cửa.');
+    } finally {
+      setDaTai(true);
     }
   }, []);
 
@@ -60,42 +65,31 @@ export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; 
   const hoatDong = doors.filter(d => d.trangThai === 'HOAT_DONG' && (doorId === undefined || d.id === doorId));
 
   return (
-    <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.875rem 1rem', borderBottom: '1px solid var(--surface-border)', fontWeight: 700, fontSize: '0.9rem' }}>
-        <DoorOpen className="w-4 h-4" style={{ color: 'var(--primary-color)' }} />
-        Mở cửa
-      </div>
+    <Panel flush title="Mở cửa" icon={<DoorOpen className="w-4 h-4 text-accent" />}>
+      {loi && <div className="panel-note"><Alert tone="danger" action={<button type="button" className="btn btn-secondary btn-sm" onClick={() => { setLoi(''); void load(); }}>Thử lại</button>}>{loi}</Alert></div>}
 
-      {loi && (
-        <div role="alert" style={{ padding: '0.625rem 1rem', color: '#f43f5e', fontSize: '0.8rem', borderBottom: '1px solid var(--surface-border)' }}>
-          {loi}
-        </div>
-      )}
-
-      {hoatDong.length === 0 ? (
-        <div style={{ padding: '1.25rem 1rem', color: 'var(--text-muted)', fontSize: '0.825rem' }}>
-          {doorId === null
+      {!daTai ? <LoadingState label="Đang tải danh sách cửa…" /> : hoatDong.length === 0 ? (
+        <EmptyState icon={<DoorClosed className="w-5 h-5" />} title="Chưa có cửa để mở"
+          description={doorId === null
             ? 'Cổng này chưa có bộ cửa. Gắn ở mục Cổng ra vào.'
-            : doorId ? 'Cửa của cổng này chưa được duyệt hoặc đã vô hiệu.' : 'Chưa có cửa nào. Gắn cửa vào cổng ở mục Cổng ra vào.'}
-        </div>
+            : doorId ? 'Cửa của cổng này chưa được duyệt hoặc đã vô hiệu.' : 'Chưa có cửa nào. Gắn cửa vào cổng ở mục Cổng ra vào.'} />
       ) : (
-        <div style={{ display: 'grid', gap: '0.5rem', padding: '0.75rem' }}>
+        <div className="door-buttons">
           {hoatDong.map(d => {
             const dangMo = d.dangKhoa === false;
             const cho = dangGui.has(d.id);
             return (
               <button
                 key={d.id}
-                className="btn btn-primary"
-                style={{ justifyContent: 'space-between', padding: '0.8rem 1rem', background: dangMo ? 'var(--success-color)' : undefined }}
+                className={`btn btn-primary btn-lg ${dangMo ? 'is-open' : ''}`}
                 disabled={!d.trucTuyen || cho || dangMo || chiXem}
                 onClick={() => void mo(d)}
               >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                  {dangMo ? <LockOpen className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tenCua(d)}</span>
+                <span className="row sec-tight nowrap truncate">
+                  {dangMo ? <LockOpen className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+                  <span className="truncate">{tenCua(d)}</span>
                 </span>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <span className="text-sm font-semibold nowrap">
                   {!d.trucTuyen ? 'Mất kết nối' : dangMo ? 'Đang mở' : cho ? 'Đang gửi...' : 'Mở cửa'}
                 </span>
               </button>
@@ -103,6 +97,6 @@ export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; 
           })}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

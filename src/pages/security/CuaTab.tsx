@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Cctv, Check, DoorClosed, DoorOpen, Lock, LockOpen, Pencil, Plus, ScanFace, ShieldX, Trash2, Webcam, X } from 'lucide-react';
+import { Cctv, Check, DoorClosed, DoorOpen, Lock, LockOpen, Pencil, Plus, ScanFace, ShieldX, Trash2, Webcam } from 'lucide-react';
 import { doorsApi, type Door } from '../../api/doors';
 import { gatesApi, type Gate } from '../../api/gates';
 import { quetMatApi, type FaceDecided, type FacePending } from '../../api/quetMat';
@@ -8,16 +8,14 @@ import { REALTIME_DOOR_STATE, REALTIME_FACE_DECIDED, REALTIME_FACE_PENDING } fro
 import { useRealtime } from '../../realtime/useRealtime';
 import { AnhTrucTiep } from '../../components/camera/AnhTrucTiep';
 import { CongForm } from './CongForm';
-import { errorText, h2Style, panelStyle, timeText, useSecurityOutlet } from './shared';
+import { Alert, Badge, EmptyState, Modal, Panel, Skeleton } from '../../components/ui';
+import { errorText, timeText, useSecurityOutlet } from './shared';
+import { Verdict } from './Verdict';
 
 /** Backend giữ lượt chờ 120 giây (face.pending-ttl-seconds) — quá hạn thì chốt cũng nhận 404. */
 const HAN_CHO_MS = 120_000;
 /** Đã gửi lệnh mở mà chưa thấy door.state báo mở khóa sau ngần này thì thôi chờ. */
 const CHO_LENH_MS = 10_000;
-
-const luoi = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '.9rem' } as const;
-const the = { padding: '.85rem', background: 'var(--surface-color)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-md)', display: 'grid', gap: '.6rem', minWidth: 0 } as const;
-const phuDe = { color: 'var(--text-muted)', fontSize: '.85rem', margin: '.5rem 0 1rem' } as const;
 
 function conHan(p: FacePending, now = Date.now()) {
   const t = Date.parse(p.taoLuc);
@@ -26,9 +24,7 @@ function conHan(p: FacePending, now = Date.now()) {
 function tenCua(d: Door) { return d.ten?.trim() || d.deviceId; }
 
 function ChamTrucTuyen({ on }: { on: boolean }) {
-  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.78rem', color: on ? 'var(--success-color)' : 'var(--danger-color)', whiteSpace: 'nowrap' }}>
-    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'currentColor' }} />{on ? 'Trực tuyến' : 'Mất kết nối'}
-  </span>;
+  return <span className={`status-dot ${on ? 'on' : 'off'}`}>{on ? 'Trực tuyến' : 'Mất kết nối'}</span>;
 }
 
 /**
@@ -38,21 +34,20 @@ function ChamTrucTuyen({ on }: { on: boolean }) {
 function HuongDanKetNoi({ soThietBi }: { soThietBi: number }) {
   const host = window.location.hostname;
   const laLocal = host === 'localhost' || host === '127.0.0.1';
-  const dong = { display: 'block' } as const;
-  return <div style={{ ...the, marginBottom: '1rem', background: 'var(--surface-solid)' }}>
+  return <div className="sec-card mb-4">
     <b>Kết nối một bộ cửa mới (ESP32)</b>
-    <ol style={{ margin: 0, paddingLeft: '1.2rem', listStyle: 'decimal', display: 'grid', gap: '.6rem', fontSize: '.875rem', color: 'var(--text-secondary)' }}>
+    <ol className="sec-steps stack-sm text-sm text-secondary m-0">
       <li>Cắm điện bộ cửa đã nạp firmware <code>door-esp32</code>.</li>
       <li>
         Dùng điện thoại kết nối WiFi <b>SRP-Door-Setup</b>, trang cấu hình tự mở. Nhập:
-        <span style={dong}>• WiFi của tòa nhà (băng tần 2.4GHz) và mật khẩu</span>
-        <span style={dong}>• Địa chỉ máy chủ: {laLocal ? <><b>IP LAN của máy chạy hệ thống</b> (vd 192.168.1.10), không dùng localhost</> : <b>{host}</b>}</span>
-        <span style={dong}>• Mật khẩu thiết bị: quản trị cung cấp (biến <code>MQTT_DOOR_PASSWORD</code>)</span>
+        <span className="sec-sub text-sm">• WiFi của tòa nhà (băng tần 2.4GHz) và mật khẩu</span>
+        <span className="sec-sub text-sm">• Địa chỉ máy chủ: {laLocal ? <><b>IP LAN của máy chạy hệ thống</b> (vd 192.168.1.10), không dùng localhost</> : <b>{host}</b>}</span>
+        <span className="sec-sub text-sm">• Mật khẩu thiết bị: quản trị cung cấp (biến <code>MQTT_DOOR_PASSWORD</code>)</span>
       </li>
       <li>Trong vài giây, thiết bị hiện ở mục này với mã <code>ESP32-xxxxxx</code>. Bấm <b>Mở thử</b> để chắc đúng cửa.</li>
       <li>Bấm <b>Tạo cổng với cửa này</b>, đặt tên cổng và chọn camera quét mặt.</li>
     </ol>
-    <small style={{ color: soThietBi > 0 ? 'var(--success-color)' : 'var(--text-muted)' }}>
+    <small className={soThietBi > 0 ? 'text-success' : 'text-muted'}>
       {soThietBi > 0 ? `Có ${soThietBi} thiết bị đang chờ gắn cổng.` : 'Đang chờ thiết bị kết nối…'}
     </small>
   </div>;
@@ -181,159 +176,130 @@ export function CuaTab() {
     finally { setBusy(null); }
   }
 
-  useEffect(() => {
-    if (!xoa) return;
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setXoa(null); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [xoa]);
-
   const daGan = new Set(gates.flatMap(g => g.door ? [g.door.id] : []));
   // Chưa tải được cổng thì không biết cửa nào đã gắn — đừng liệt kê nhầm.
   const tuDo = loiTaiCong ? [] : doors.filter(d => d.trangThai !== 'VO_HIEU' && !daGan.has(d.id))
     .sort((a, b) => (a.trangThai === 'CHO_DUYET' ? 0 : 1) - (b.trangThai === 'CHO_DUYET' ? 0 : 1) || tenCua(a).localeCompare(tenCua(b), 'vi'));
 
-  return <>
-    {pending.length > 0 && <section className="glass-panel" style={{ ...panelStyle, borderLeft: '4px solid var(--warning-color)' }}>
-      <h2 style={h2Style}><ScanFace className="w-4 h-4" style={{ color: 'var(--warning-color)' }} /> Chờ xác nhận ({pending.length})</h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', marginBottom: '1rem' }}>Máy chưa đủ chắc chắn. Nhìn ảnh camera rồi chốt trong 2 phút.</p>
-      <div style={luoi}>
+  return <div className="stack-lg">
+    {pending.length > 0 && <Panel className="is-urgent" title={`Chờ bảo vệ chốt (${pending.length})`} icon={<ScanFace className="w-4 h-4 text-warning" />}>
+      <p className="text-sm text-muted mb-4">Máy chưa đủ chắc chắn. Nhìn ảnh camera rồi chốt trong 2 phút.</p>
+      <div className="sec-grid">
         {pending.map(p => {
           const daChuyenDi = p.residentStatus === 'MOVED_OUT';
-          return <div key={p.pendingId} style={{ ...the, borderColor: daChuyenDi ? 'var(--danger-color)' : 'var(--surface-border)', background: daChuyenDi ? 'var(--danger-light)' : the.background }}>
+          return <div key={p.pendingId} className="stack-sm">
             <AnhTrucTiep cameraId={p.cameraId} height={170} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', alignItems: 'baseline' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.35rem', alignItems: 'baseline', minWidth: 0 }}>
-                <b style={{ wordBreak: 'break-word' }}>{p.subjectName ?? 'Không rõ tên'}</b>
-                {daChuyenDi && <span className="badge badge-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: '.2rem' }}><AlertTriangle className="w-3 h-3" /> Đã chuyển đi</span>}
-              </div>
-              <span style={{ color: 'var(--warning-color)', fontWeight: 700, fontSize: '.85rem', flexShrink: 0 }}>{(p.similarity * 100).toFixed(0)}%</span>
-            </div>
-            <div style={{ fontSize: '.8rem', color: 'var(--text-secondary)' }}>
-              {p.apartmentCode ? `Căn hộ ${p.apartmentCode}` : 'Chưa rõ căn hộ'} · Thật: {(p.liveness * 100).toFixed(0)}%
-            </div>
-            <small style={{ color: 'var(--text-muted)' }}>{p.cameraName ?? 'Camera'}{p.gate ? ` · ${p.gate}` : ''}{p.direction ? ` · ${p.direction === 'OUT' ? 'Ra' : 'Vào'}` : ''} · {timeText(p.taoLuc)}</small>
-            <div style={{ display: 'flex', gap: '.5rem' }}>
-              <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, true)}><Check className="w-4 h-4" /> Cho vào</button>
-              <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, false)}><ShieldX className="w-4 h-4" /> Chặn</button>
-            </div>
+            <Verdict tone={daChuyenDi ? 'deny' : 'pending'} compact
+              title={daChuyenDi ? 'ĐÃ CHUYỂN ĐI' : 'CHỜ CHỐT'}
+              name={p.subjectName ?? 'Không rõ tên'}
+              meta={`${p.apartmentCode ? `Căn hộ ${p.apartmentCode}` : 'Chưa rõ căn hộ'} · Thật: ${(p.liveness * 100).toFixed(0)}%`}
+              score={p.similarity}
+              actions={<>
+                <button className="btn btn-success btn-lg" disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, true)}><Check className="w-5 h-5" /> Cho vào</button>
+                <button className="btn btn-danger btn-lg" disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, false)}><ShieldX className="w-5 h-5" /> Chặn</button>
+              </>}>
+              <span className="verdict-meta">{p.cameraName ?? 'Camera'}{p.gate ? ` · ${p.gate}` : ''}{p.direction ? ` · ${p.direction === 'OUT' ? 'Ra' : 'Vào'}` : ''} · {timeText(p.taoLuc)}</span>
+            </Verdict>
           </div>;
         })}
       </div>
-    </section>}
+    </Panel>}
 
-    <section className="glass-panel" style={panelStyle}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-        <h2 style={{ ...h2Style, marginBottom: 0 }}><DoorOpen className="w-4 h-4" /> Các cổng</h2>
-        <button className="btn btn-primary" disabled={loiTaiCong || chiXem} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>
-      </div>
-      <p style={phuDe}>Mỗi cổng gồm một bộ cửa và một camera quét mặt. Camera nhận đúng cư dân thì cửa của cổng tự mở.</p>
-      {daTai && loiTaiCong && <p role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>Không tải được danh sách cổng. Bấm Làm mới để thử lại.</p>}
-      {daTai && !loiTaiCong && gates.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Chưa có cổng nào. Bấm <b>Thêm cổng</b> để bắt đầu.</p>}
-      <div style={luoi}>
+    <Panel title="Các cổng" icon={<DoorOpen className="w-4 h-4 text-accent" />} actions={<button className="btn btn-primary" disabled={loiTaiCong || chiXem} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>}>
+      <p className="text-sm text-muted mb-4">Mỗi cổng gồm một bộ cửa và một camera quét mặt. Camera nhận đúng cư dân thì cửa của cổng tự mở.</p>
+      {!daTai ? <Skeleton height={180} />
+        : loiTaiCong ? <Alert tone="danger" title="Không tải được danh sách cổng" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}>Thử lại</button>}>Kiểm tra kết nối rồi thử lại.</Alert>
+        : gates.length === 0 ? <EmptyState icon={<DoorOpen className="w-5 h-5" />} title="Chưa có cổng nào" description="Tạo cổng rồi gắn bộ cửa và camera quét mặt." action={<button className="btn btn-primary" disabled={chiXem} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>} />
+        : <div className="sec-grid">
         {gates.map(g => {
           const d = g.door;
           const c = g.camera;
           const dangMo = d?.dangKhoa === false;
           const voHieu = d?.trangThai === 'VO_HIEU';
-          return <div key={g.id} style={{ ...the, alignContent: 'start' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
-              <div style={{ minWidth: 0 }}>
-                <b style={{ wordBreak: 'break-word' }}>{g.ten}</b>
-                <code style={{ marginLeft: '.4rem', fontSize: '.72rem', color: 'var(--text-muted)' }}>{g.ma}</code>
+          return <div key={g.id} className="sec-card">
+            <div className="row justify-between items-start">
+              <div className="flex-1">
+                <b>{g.ten}</b> <code className="text-xs text-muted">{g.ma}</code>
               </div>
-              {d && (voHieu ? <span className="badge badge-danger">Cửa đã vô hiệu</span> : <ChamTrucTuyen on={d.trucTuyen} />)}
+              {d && (voHieu ? <Badge tone="danger">Cửa đã vô hiệu</Badge> : <ChamTrucTuyen on={d.trucTuyen} />)}
             </div>
 
             {c?.loai === 'RTSP' && <AnhTrucTiep cameraId={c.id} />}
 
-            {d ? <div style={{ display: 'flex', gap: '.9rem', flexWrap: 'wrap', fontSize: '.82rem' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', color: dangMo ? 'var(--warning-color)' : 'var(--text-secondary)', fontWeight: dangMo ? 700 : 400 }}>
+            {d ? <div className="row text-sm">
+              <span className={`row sec-tight nowrap ${dangMo ? 'text-warning font-bold' : 'text-secondary'}`}>
                 {dangMo ? <LockOpen className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                 {d.dangKhoa === null ? 'Chưa rõ khóa' : dangMo ? 'Đang mở' : 'Đang khóa'}
               </span>
-              {d.cuaDangMo !== null && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', color: 'var(--text-secondary)' }}>
+              {d.cuaDangMo !== null && <span className="row sec-tight nowrap text-secondary">
                 {d.cuaDangMo ? <DoorOpen className="w-4 h-4" /> : <DoorClosed className="w-4 h-4" />}
                 {d.cuaDangMo ? 'Cánh cửa mở' : 'Cánh cửa đóng'}
               </span>}
-              <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '.75rem' }}>{d.deviceId}</span>
-            </div> : <div style={{ fontSize: '.82rem', color: 'var(--text-muted)' }}>Chưa có bộ cửa — chỉ ghi nhật ký, không tự mở.</div>}
+              <span className="mono text-xs text-muted">{d.deviceId}</span>
+            </div> : <div className="text-sm text-muted">Chưa có bộ cửa — chỉ ghi nhật ký, không tự mở.</div>}
 
             {!c
-              ? <div style={{ fontSize: '.82rem', color: 'var(--text-muted)' }}>Chưa có camera quét mặt.</div>
-              : <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', minWidth: 0, fontSize: '.82rem', color: 'var(--text-secondary)' }}>
-                {c.loai === 'RTSP' ? <Cctv className="w-4 h-4" style={{ flexShrink: 0 }} /> : <Webcam className="w-4 h-4" style={{ flexShrink: 0 }} />}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>{c.ten}</span>
-                <span style={{ whiteSpace: 'nowrap' }}>· {c.loai === 'RTSP' ? 'Camera IP' : 'Webcam'} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}</span>
-                {c.loai === 'RTSP' && <span title={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'} aria-label={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'}
-                  style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: c.trucTuyen ? 'var(--success-color)' : 'var(--danger-color)' }} />}
+              ? <div className="text-sm text-muted">Chưa có camera quét mặt.</div>
+              : <div className="row sec-tight nowrap text-sm text-secondary">
+                {c.loai === 'RTSP' ? <Cctv className="w-4 h-4" /> : <Webcam className="w-4 h-4" />}
+                <span className="truncate text-primary">{c.ten}</span>
+                <span className="text-muted nowrap">· {c.loai === 'RTSP' ? 'Camera IP' : 'Webcam'} · {c.direction === 'OUT' ? 'Ra' : 'Vào'}</span>
+                {c.loai === 'RTSP' && <span className={`status-dot ${c.trucTuyen ? 'on' : 'off'}`} title={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'} aria-label={c.trucTuyen ? 'Đang nhận hình' : 'Không nhận được hình'} />}
               </div>}
 
-            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-              {d && !voHieu && <button className="btn btn-primary" style={{ flex: '1 1 120px' }} disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen || chiXem}
+            <div className="row sec-tight">
+              {d && !voHieu && <button className="btn btn-primary btn-lg flex-1" disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen || chiXem}
                 onClick={() => void moCua(d, 'Bảo vệ mở tay', `Đã gửi lệnh mở cửa "${g.ten}".`)}>
-                <LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở cửa'}
+                <LockOpen className="w-5 h-5" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở cửa'}
               </button>}
-              {d && voHieu && <button className="btn btn-secondary" style={{ flex: '1 1 120px' }} disabled={busy === d.id || chiXem} onClick={() => void kichHoatLai(d)}>Kích hoạt lại cửa</button>}
-              <div style={{ display: 'flex', gap: '.5rem', flex: '1 1 auto' }}>
-                <button className="btn btn-secondary" style={{ flex: 1 }} disabled={chiXem} onClick={() => setForm({ gate: g })}><Pencil className="w-4 h-4" /> Sửa</button>
-                <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} disabled={chiXem} onClick={() => { setXoa(g); setLoiXoa(''); }}><Trash2 className="w-4 h-4" /> Xóa</button>
-              </div>
+              {d && voHieu && <button className="btn btn-secondary flex-1" disabled={busy === d.id || chiXem} onClick={() => void kichHoatLai(d)}>Kích hoạt lại cửa</button>}
+              <button className="btn btn-secondary" disabled={chiXem} onClick={() => setForm({ gate: g })}><Pencil className="w-4 h-4" /> Sửa</button>
+              <button className="btn btn-outline-danger" disabled={chiXem} onClick={() => { setXoa(g); setLoiXoa(''); }}><Trash2 className="w-4 h-4" /> Xóa</button>
             </div>
           </div>;
         })}
-      </div>
-    </section>
+      </div>}
+    </Panel>
 
-    <section className="glass-panel" style={panelStyle}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-        <h2 style={{ ...h2Style, marginBottom: 0 }}><DoorClosed className="w-4 h-4" /> Thiết bị cửa chưa gắn cổng</h2>
-        <button className="btn btn-secondary" aria-expanded={moHuongDan} onClick={() => setMoHuongDan(v => !v)}>Cách kết nối bộ cửa</button>
-      </div>
-      <p style={phuDe}>Bộ cửa ESP32 tự báo về đây. Bấm Mở thử để chắc đúng cửa, rồi tạo cổng với cửa đó.</p>
+    <Panel title="Thiết bị cửa chưa gắn cổng" icon={<DoorClosed className="w-4 h-4 text-accent" />} actions={<button className="btn btn-secondary" aria-expanded={moHuongDan} onClick={() => setMoHuongDan(v => !v)}>Cách kết nối bộ cửa</button>}>
+      <p className="text-sm text-muted mb-4">Bộ cửa ESP32 tự báo về đây. Bấm Mở thử để chắc đúng cửa, rồi tạo cổng với cửa đó.</p>
       {moHuongDan && <HuongDanKetNoi soThietBi={tuDo.length} />}
-      {daTai && tuDo.length === 0 && !loiTaiCong && <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Không có thiết bị nào đang chờ.</p>}
-      <div style={luoi}>
-        {tuDo.map(d => <div key={d.id} style={the}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
-            <b style={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>{d.deviceId}</b>
+      {!daTai ? <Skeleton lines={2} />
+        : tuDo.length === 0 ? !loiTaiCong && <EmptyState icon={<DoorClosed className="w-5 h-5" />} title="Không có thiết bị nào đang chờ" description="Cắm điện bộ cửa ESP32 đã cấu hình WiFi, thiết bị sẽ tự hiện ở đây." />
+        : <div className="sec-grid">
+        {tuDo.map(d => <div key={d.id} className="sec-card">
+          <div className="row justify-between">
+            <b className="mono sec-break">{d.deviceId}</b>
             <ChamTrucTuyen on={d.trucTuyen} />
           </div>
-          <small style={{ color: 'var(--text-muted)' }}>
+          <small className="text-muted">
             {[d.trangThai === 'CHO_DUYET' ? 'Mới báo về' : d.ten?.trim() ? `Tên cũ: ${d.ten}` : 'Đã duyệt', d.ip, d.firmware && `FW ${d.firmware}`].filter(Boolean).join(' · ')}
           </small>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <button className="btn btn-secondary" style={{ flex: '1 1 110px' }} disabled={busy === d.id || !d.trucTuyen || chiXem}
+          <div className="row sec-tight">
+            <button className="btn btn-secondary flex-1" disabled={busy === d.id || !d.trucTuyen || chiXem}
               onClick={() => void moCua(d, 'Mở thử trước khi gắn cổng', `Đã gửi lệnh mở thử tới ${d.deviceId}. Xem cửa có nhả khóa không.`)}>
               <LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở thử'}
             </button>
-            <button className="btn btn-primary" style={{ flex: '1 1 160px' }} disabled={chiXem} onClick={() => setForm({ doorIdSan: d.id })}><Plus className="w-4 h-4" /> Tạo cổng với cửa này</button>
+            <button className="btn btn-primary flex-1" disabled={chiXem} onClick={() => setForm({ doorIdSan: d.id })}><Plus className="w-4 h-4" /> Tạo cổng với cửa này</button>
           </div>
         </div>)}
-      </div>
-    </section>
+      </div>}
+    </Panel>
 
     {form && <CongForm gate={form.gate} doorIdSan={form.doorIdSan} doorsTuDo={tuDo} onClose={() => setForm(null)} onSaved={daLuu} />}
 
-    {xoa && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-      onClick={e => { if (e.target === e.currentTarget) setXoa(null); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="hop-thoai-xoa-cong" className="fade-in" style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: 420, padding: '1.25rem', display: 'grid', gap: '.85rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem' }}>
-          <h3 id="hop-thoai-xoa-cong" style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>{`Xóa cổng "${xoa.ten}"?`}</h3>
-          <button className="btn-icon" aria-label="Đóng" onClick={() => setXoa(null)}><X className="w-4 h-4" /></button>
-        </div>
-        <p style={{ fontSize: '.875rem', color: 'var(--text-secondary)' }}>
+    {xoa && <Modal title={`Xóa cổng "${xoa.ten}"?`} icon={<Trash2 className="w-5 h-5 text-danger" />} width={420} onClose={() => setXoa(null)}
+      footer={<>
+        <button className="btn btn-secondary" onClick={() => setXoa(null)}>Hủy</button>
+        <button className="btn btn-danger" disabled={busy === xoa.id || chiXem} onClick={() => void xacNhanXoa()}><Trash2 className="w-4 h-4" /> Xóa cổng</button>
+      </>}>
+      <div className="stack-sm">
+        <p className="text-sm text-secondary m-0">
           {xoa.camera ? `Camera "${xoa.camera.ten}" của cổng bị xóa theo. ` : ''}
           {xoa.door ? 'Bộ cửa giữ nguyên, chuyển về mục Thiết bị cửa chưa gắn cổng.' : 'Nhật ký cũ vẫn giữ.'}
         </p>
-        {loiXoa && <div role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>{loiXoa}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.6rem' }}>
-          <button className="btn btn-secondary" onClick={() => setXoa(null)}>Hủy</button>
-          <button className="btn btn-primary" style={{ background: 'var(--danger-color)' }} disabled={busy === xoa.id || chiXem} onClick={() => void xacNhanXoa()}>
-            <Trash2 className="w-4 h-4" /> Xóa cổng
-          </button>
-        </div>
+        {loiXoa && <Alert tone="danger">{loiXoa}</Alert>}
       </div>
-    </div>}
-  </>;
+    </Modal>}
+  </div>;
 }

@@ -2,7 +2,7 @@ import { useOutletContext } from 'react-router-dom';
 import type { AccessEvent, SecurityIncident } from '../../api/access';
 import { ApiError } from '../../api/client';
 
-/** Layout truyền xuống mọi tab: tín hiệu làm mới + cách báo thông điệp lên dải chung. */
+/** Layout truyền xuống mọi tab: tín hiệu làm mới + cách báo thông điệp (toast) + cờ ngoài ca chỉ xem. */
 export type SecurityOutlet = { refreshKey: number; notify: (text: string, kind?: 'ok' | 'error') => void; chiXem: boolean };
 export function useSecurityOutlet() { return useOutletContext<SecurityOutlet>(); }
 
@@ -12,6 +12,5 @@ export function decisionText(value: AccessEvent['decision']) { return value === 
 export function statusText(value: SecurityIncident['status']) { return { OPEN: 'Mới', INVESTIGATING: 'Đang xử lý', RESOLVED: 'Đã xử lý', DISMISSED: 'Bỏ qua' }[value]; }
 export function subjectTypeText(value: AccessEvent['subjectType']) { return { RESIDENT: 'Cư dân', VEHICLE: 'Phương tiện', VISITOR: 'Khách', SHIPPER: 'Shipper', STAFF: 'Nhân viên' }[value] ?? value; }
 
-/** Khung chung của một khối trong tab — cùng style các section cũ. */
-export const panelStyle = { padding: '1.25rem' } as const;
-export const h2Style = { display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.35rem' } as const;
+/** Màu huy hiệu theo trạng thái sự cố: mới = đỏ, đang xử lý = vàng, đã đóng = trung tính. */
+export function statusTone(value: SecurityIncident['status']): 'danger' | 'warning' | 'success' | 'neutral' { return value === 'OPEN' ? 'danger' : value === 'INVESTIGATING' ? 'warning' : value === 'RESOLVED' ? 'success' : 'neutral'; }

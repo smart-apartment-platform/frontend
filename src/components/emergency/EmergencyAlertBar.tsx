@@ -4,6 +4,7 @@ import { emergencyApi, type Emergency } from '../../api/emergency';
 import { ApiError } from '../../api/client';
 import { TypeIcon, durationText, isSevere, locationText, typeLabel } from './emergencyText';
 import { useSiren } from './useSiren';
+import '../../styles/security.css';
 import { startTicker } from './pollTicker';
 
 const POLL_MS = 3000;
@@ -100,22 +101,22 @@ export function EmergencyAlertBar({ canAct }: { canAct: boolean }) {
 
   return <div className="emergency-stack">
     {offline && waiting.length === 0 && <div className="emergency-ack" role="status">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontWeight: 700 }}><WifiOff className="w-4 h-4" /> Mất kết nối máy chủ khẩn cấp — đang thử lại</div>
+      <div className="emergency-head soft"><WifiOff className="w-4 h-4" /> Mất kết nối máy chủ khẩn cấp — đang thử lại</div>
     </div>}
     {waiting.length > 0 && <div className="emergency-bar" role="alert" aria-live="assertive">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', fontWeight: 800 }}>
+      <div className="emergency-head">
         🚨 KHẨN CẤP — {waiting.length} ca chờ tiếp nhận
-        {offline && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontWeight: 500, fontSize: '.8rem' }}><WifiOff className="w-4 h-4" /> mất kết nối, đang thử lại</span>}
-        {canAct && siren.blocked && <button className="emergency-btn" style={{ marginLeft: 'auto' }} onClick={siren.enable}><Volume2 className="w-4 h-4" /> Bật âm thanh cảnh báo</button>}
+        {offline && <span className="emergency-offline"><WifiOff className="w-4 h-4" /> mất kết nối, đang thử lại</span>}
+        {canAct && siren.blocked && <button className="emergency-btn" onClick={siren.enable}><Volume2 className="w-4 h-4" /> Bật âm thanh cảnh báo</button>}
       </div>
       {waiting.map(e => <Row key={e.id} e={e} now={now} action={canAct && <button className="emergency-btn" disabled={busyIds.has(e.id)} onClick={() => void act(e.id, () => emergencyApi.acknowledge(e.id))}>Tiếp nhận</button>} />)}
-      {error && <div style={{ fontWeight: 600 }}>{error}</div>}
+      {error && <div className="emergency-error" role="alert">{error}</div>}
     </div>}
     {handling.length > 0 && <div className="emergency-ack">
       {handling.map(e => <Row key={e.id} e={e} now={now} prefix="Đang xử lý:" action={canAct && (resolving?.id === e.id
-        ? <span style={{ display: 'inline-flex', gap: '.4rem' }}><input className="form-input" style={{ padding: '.35rem .5rem' }} placeholder="Ghi chú xử lý (không bắt buộc)" value={resolving.note} onChange={ev => setResolving({ id: e.id, note: ev.target.value })} /><button className="emergency-btn" disabled={busyIds.has(e.id)} onClick={() => void act(e.id, () => emergencyApi.resolve(e.id, resolving.note))}>Xác nhận</button><button className="btn btn-secondary" onClick={() => setResolving(null)}>Hủy</button></span>
+        ? <span className="emergency-resolve"><input className="form-input" aria-label="Ghi chú xử lý" placeholder="Ghi chú xử lý (không bắt buộc)" value={resolving.note} onChange={ev => setResolving({ id: e.id, note: ev.target.value })} /><button className="emergency-btn" disabled={busyIds.has(e.id)} onClick={() => void act(e.id, () => emergencyApi.resolve(e.id, resolving.note))}>Xác nhận</button><button className="btn btn-secondary" onClick={() => setResolving(null)}>Hủy</button></span>
         : <button className="emergency-btn" onClick={() => setResolving({ id: e.id, note: '' })}>Đã xử lý</button>)} />)}
-      {waiting.length === 0 && error && <div style={{ fontWeight: 600 }}>{error}</div>}
+      {waiting.length === 0 && error && <div className="emergency-error" role="alert">{error}</div>}
     </div>}
   </div>;
 }
@@ -124,12 +125,12 @@ function Row({ e, now, action, prefix }: { e: Emergency; now: number; action: Re
   const Icon = TypeIcon[e.type];
   const waitedSeconds = Math.max(0, Math.floor((now - new Date(e.createdAt).getTime()) / 1000));
   return <div className={`emergency-row ${isSevere(e.type) && e.status === 'NEW' ? 'severe' : ''}`}>
-    <Icon className="w-6 h-6" />
+    <Icon className="w-6 h-6" aria-hidden />
     <div>
-      <div className="loc">{prefix && <span style={{ fontWeight: 600, fontSize: '.9rem', marginRight: '.4rem' }}>{prefix}</span>}{typeLabel(e.type).toUpperCase()} — {locationText(e)}</div>
+      <div className="loc">{prefix && <span className="prefix">{prefix}</span>}{typeLabel(e.type).toUpperCase()} — {locationText(e)}</div>
       <div className="meta">
         {e.reporterName}
-        {e.reporterPhone && <> · <a href={`tel:${e.reporterPhone}`}><Phone className="w-3 h-3" style={{ display: 'inline' }} /> {e.reporterPhone}</a></>}
+        {e.reporterPhone && <> · <a href={`tel:${e.reporterPhone}`}><Phone className="w-3 h-3" aria-hidden /> {e.reporterPhone}</a></>}
         {e.note && <> · “{e.note}”</>}
       </div>
     </div>
