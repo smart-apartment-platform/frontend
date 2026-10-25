@@ -1,0 +1,109 @@
+/* Nhóm trang CƯ DÂN (tổng quan, căn hộ, khách, phí, tiện ích, yêu cầu, sổ hộ, phương tiện).
+   Cư dân dùng chủ yếu trên điện thoại nên vùng bấm to, thẻ thay bảng.
+   Chỉ chứa phần riêng của nhóm; phần dùng chung nằm cuối src/index.css. */
+
+/* Thao tác nhanh trên tổng quan: ô lớn dễ bấm bằng ngón tay */
+.cd-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.cd-quick a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); min-height: 92px; padding: var(--space-3); text-align: center; text-decoration: none; color: var(--text-primary); font-weight: 600; font-size: var(--text-sm); background: var(--surface-solid); border: 1px solid var(--surface-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); transition: border-color var(--transition-fast), transform var(--transition-fast); }
+.cd-quick a:hover { border-color: var(--primary-color); }
+.cd-quick a:active { transform: translateY(1px); }
+.cd-quick a:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.cd-quick .cd-quick-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--primary-light); color: var(--primary-color); }
+.cd-quick a.cd-quick-pay .cd-quick-icon { background: var(--warning-light); color: var(--warning-color); }
+
+/* Số tiền phải trả: thứ cư dân cần thấy đầu tiên */
+.cd-money { font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--text-primary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cd-money.ok { color: var(--success-color); }
+.cd-money-sm { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cd-big-code { font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
+.cd-due { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--text-sm); font-weight: 600; border: 1px solid; }
+.cd-due.warning { background: var(--warning-light); color: var(--warning-color); }
+.cd-due.danger { background: var(--danger-light); color: var(--danger-color); }
+
+/* Danh sách tên người cư trú */
+.cd-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cd-chip { font-size: var(--text-xs); padding: .15rem .55rem; border-radius: var(--radius-full); background: var(--surface-hover); border: 1px solid var(--surface-border); color: var(--text-secondary); }
+
+/* Biểu tượng tròn đầu dòng */
+.cd-dot-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--primary-light); color: var(--primary-color); flex-shrink: 0; font-weight: 700; }
+.cd-dot-icon.warning { background: var(--warning-light); color: var(--warning-color); }
+.cd-dot-icon.success { background: var(--success-light); color: var(--success-color); }
+.cd-dot-icon.danger { background: var(--danger-light); color: var(--danger-color); }
+
+/* Dòng bấm được (Link) trong danh sách */
+a.cd-link-row { color: inherit; text-decoration: none; }
+a.cd-link-row:hover { background: var(--surface-hover); }
+a.cd-link-row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+
+/* Dòng thông báo: thanh dọc + chữ đậm đánh dấu chưa đọc (không chỉ dựa vào màu) */
+.cd-notice { display: flex; gap: var(--space-3); width: 100%; padding: var(--space-3) 0 var(--space-3) var(--space-3); border: 0; border-left: 3px solid var(--surface-border); border-bottom: 1px solid var(--surface-border); background: none; text-align: left; color: inherit; font: inherit; }
+.cd-notice:last-child { border-bottom-color: transparent; }
+.cd-notice.unread { border-left-color: var(--primary-color); }
+.cd-notice.unread .cd-notice-title { font-weight: 700; }
+.cd-notice.read { opacity: .7; }
+button.cd-notice { cursor: pointer; }
+button.cd-notice:hover { background: var(--surface-hover); }
+button.cd-notice:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.cd-notice-title { font-weight: 500; }
+.cd-block { display: block; }
+
+/* Tab dạng nút thật (trước đây là div onClick) */
+
+/* Mã QR khách: nền trắng là bắt buộc để máy quét đọc được, kể cả ở giao diện tối */
+.cd-qr { display: grid; place-items: center; width: 264px; height: 264px; max-width: 100%; padding: .75rem; border-radius: var(--radius-md); background: #fff; color: #555; }
+.cd-qr img { max-width: 100%; height: auto; }
+.cd-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.6rem; font-weight: 700; letter-spacing: .12em; overflow-wrap: anywhere; }
+.cd-check { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 1rem; font-size: var(--text-sm); cursor: pointer; }
+.cd-check input { width: 1.1rem; height: 1.1rem; }
+
+/* Mã mời tạo tài khoản, vùng xóa thành viên */
+.cd-invite { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3); border: 1px dashed var(--primary-color); border-radius: var(--radius-md); }
+.cd-danger-zone { border-color: var(--danger-color); }
+.cd-subsection { border-top: 1px solid var(--surface-border); padding-top: var(--space-4); }
+
+/* Yêu cầu dịch vụ: form bên trái, danh sách bên phải; điện thoại xếp dọc */
+.cd-request-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: var(--space-5); align-items: start; }
+.cd-attach-img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius-md); }
+.cd-attach-video { max-width: min(260px, 100%); max-height: 180px; border-radius: var(--radius-md); }
+.cd-timeline { list-style: none; margin: .5rem 0 0; padding: 0 0 0 .75rem; border-left: 2px solid var(--surface-border); display: grid; gap: .4rem; font-size: .8rem; }
+.cd-stars { display: inline-flex; gap: .15rem; }
+.cd-stars button { background: none; border: 0; padding: .15rem; cursor: pointer; }
+.cd-star { color: var(--text-muted); fill: none; }
+.cd-star.on { color: var(--warning-color); fill: var(--warning-color); }
+
+/* Thẻ tiện ích */
+.cd-facility-img { width: 100%; height: 170px; object-fit: cover; border-radius: var(--radius-md); display: grid; place-items: center; background: var(--surface-hover); color: var(--text-muted); }
+.cd-facility .panel-body { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; }
+.cd-facility { display: flex; flex-direction: column; }
+.cd-facility .cd-facility-action { margin-top: auto; padding-top: var(--space-2); }
+
+/* Trợ lý: bong bóng chat */
+.cd-chat { min-height: 300px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0; }
+.cd-bubble { align-self: flex-start; max-width: 85%; padding: .7rem 1rem; border-radius: var(--radius-lg); border-bottom-left-radius: var(--radius-sm); background: var(--surface-hover); color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cd-bubble.me { align-self: flex-end; background: var(--primary-color); color: #fff; border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-sm); }
+.cd-chat-form { display: flex; gap: var(--space-2); border-top: 1px solid var(--surface-border); padding-top: var(--space-4); }
+
+/* Dòng chi tiết hóa đơn */
+.cd-fee-lines { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.cd-fee-lines li { display: flex; gap: var(--space-3); align-items: baseline; font-size: var(--text-sm); min-width: 0; }
+.cd-fee-lines li > :last-child { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Nút khẩn cấp của cư dân: trạng thái ca đang mở */
+.cd-sos-status { display: flex; align-items: center; gap: .85rem; flex-wrap: wrap; padding: .9rem 1rem; border-radius: var(--radius-md); border: 2px solid var(--success-color); --sos-tone: var(--success-color); }
+.cd-sos-status.new { border-color: var(--danger-color); --sos-tone: var(--danger-color); }
+.cd-sos-status.ack { border-color: var(--warning-color); --sos-tone: var(--warning-color); }
+.cd-sos-status > svg, .cd-sos-status .cd-sos-text { color: var(--sos-tone); }
+
+/* Trang kết quả thanh toán: hộp hẹp giữa màn */
+.cd-narrow { max-width: 480px; margin: var(--space-8) auto; }
+
+@media (max-width: 1024px) {
+  .cd-request-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .cd-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-money { font-size: 1.75rem; }
+  /* Nút hành động chính trên điện thoại: kéo dài cả hàng cho dễ bấm */
+  .cd-actions-stack { flex-direction: column; align-items: stretch; }
+  .cd-actions-stack > .btn { width: 100%; }
+}

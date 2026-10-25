@@ -1,11 +1,17 @@
 import type { ReactNode } from 'react';
+import { Badge, EmptyState, PageHeader as SharedPageHeader, Panel as SharedPanel } from '../../components/ui';
 
-/** Khung, nhãn trạng thái và chỗ trống dùng chung cho các màn cư dân. */
-export function Panel({ children, title, icon }: { children: ReactNode; title?: string; icon?: ReactNode }) { return <section className="glass-panel" style={{ padding: '1.25rem' }}>{title && <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '1rem' }}>{icon}{title}</h2>}{children}</section>; }
-export function Status({ children, tone = 'primary' }: { children: ReactNode; tone?: 'primary' | 'success' | 'warning' | 'danger' }) { return <span className={`badge badge-${tone}`}>{children}</span>; }
-export function Empty({ children }: { children: ReactNode }) { return <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>{children}</div>; }
+/**
+ * Khung, nhãn trạng thái và chỗ trống cho các màn cư dân. Giữ nguyên API cũ nhưng vẽ bằng bộ
+ * component chung (components/ui) để giao diện cư dân đồng bộ với phần còn lại.
+ */
+export function Panel({ children, title, icon, actions }: { children: ReactNode; title?: string; icon?: ReactNode; actions?: ReactNode }) {
+  return <SharedPanel title={title} icon={icon} actions={actions}>{children}</SharedPanel>;
+}
+export function Status({ children, tone = 'primary' }: { children: ReactNode; tone?: 'primary' | 'success' | 'warning' | 'danger' | 'neutral' }) { return <Badge tone={tone}>{children}</Badge>; }
+export function Empty({ children, icon, action }: { children: ReactNode; icon?: ReactNode; action?: ReactNode }) { return <EmptyState icon={icon} title={children} action={action} />; }
 
 /** Tiêu đề trang cư dân: tên màn + dòng phụ, nút (nếu có) nằm bên phải. */
-export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
-  return <div className="page-header"><div><h1 style={{ marginBottom: '.25rem' }}>{title}</h1>{sub && <p style={{ color: 'var(--text-muted)', fontSize: '.875rem' }}>{sub}</p>}</div>{actions}</div>;
+export function PageHeader({ title, sub, actions, icon }: { title: string; sub?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {
+  return <SharedPageHeader title={title} subtitle={sub} actions={actions} icon={icon} />;
 }

@@ -1,40 +1,45 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Plus, Users } from 'lucide-react';
+import { ChevronRight, Plus, RefreshCw, Users } from 'lucide-react';
 import { hoGiaDinhApi, type HoGiaDinhView } from '../../api/hoGiaDinh';
-import { Empty, PageHeader } from './ui';
+import { Alert, Badge, EmptyState, LoadingState, Panel } from '../../components/ui';
+import { PageHeader } from './ui';
 import { loi, ngay, quanHe } from './hoGiaDinhNhan';
+import '../../styles/cu-dan.css';
 
 /** Danh sách sổ hộ: mỗi người một dòng, bấm vào để xem và thao tác ở trang chi tiết. */
 export function ResidentHouseholdPage() {
   const [ho, setHo] = useState<HoGiaDinhView | null>(null);
   const [loiTai, setLoiTai] = useState('');
 
-  useEffect(() => { hoGiaDinhApi.xem().then(setHo).catch(err => setLoiTai(loi(err, 'Không tải được hộ gia đình.'))); }, []);
+  const tai = () => { setLoiTai(''); hoGiaDinhApi.xem().then(setHo).catch(err => setLoiTai(loi(err, 'Không tải được hộ gia đình.'))); };
+  useEffect(tai, []);
 
-  return <div className="fade-in">
+  return <div className="fade-in stack-lg">
     <PageHeader
       title="Thành viên hộ"
+      icon={<Users className="w-5 h-5" />}
       sub={ho ? `Căn hộ ${ho.apartmentCode} · ${ho.members.length} người` : undefined}
-      actions={ho?.laChuHo && <Link to="/resident/ho-gia-dinh/them" className="btn btn-primary" style={{ textDecoration: 'none' }}><Plus className="w-4 h-4" /> Thêm thành viên</Link>}
+      actions={ho?.laChuHo && <Link to="/resident/ho-gia-dinh/them" className="btn btn-primary"><Plus className="w-4 h-4" /> Thêm thành viên</Link>}
     />
-    <section className="glass-panel" style={{ padding: '.5rem 1.25rem' }}>
-      {loiTai && <div style={{ color: 'var(--danger-color)', padding: '1rem 0' }}>{loiTai}</div>}
-      {!ho && !loiTai && <Empty>Đang tải…</Empty>}
-      {ho && !ho.members.length && <Empty><Users className="w-6 h-6" style={{ margin: '0 auto .5rem' }} />Chưa có thành viên hộ gia đình.</Empty>}
-      {ho?.members.map(m => <Link key={m.memberId} to={`/resident/ho-gia-dinh/${m.memberId}`} style={{ display: 'flex', alignItems: 'center', gap: '.75rem', padding: '.8rem 0', borderBottom: '1px solid var(--surface-border)', color: 'inherit', textDecoration: 'none' }}>
-        <div className="avatar" style={{ display: 'grid', placeItems: 'center', background: 'var(--primary-color)', color: 'white', flexShrink: 0 }}>{m.fullName.charAt(0)}</div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <b>{m.fullName}</b>{m.laToi && <small style={{ color: 'var(--text-muted)' }}> (tôi)</small>}
-          <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
-            {m.isHead && <span className="badge badge-primary">Chủ hộ</span>}
-            {m.coTaiKhoan && <span className="badge badge-success">Có tài khoản</span>}
-            <span className={`badge badge-${m.soAnhKhuonMat > 0 ? 'success' : 'warning'}`}>{m.soAnhKhuonMat > 0 ? `${m.soAnhKhuonMat} ảnh khuôn mặt` : 'Chưa có khuôn mặt'}</span>
+    {loiTai && <Alert tone="danger" action={<button type="button" className="btn btn-secondary btn-sm" onClick={tai}><RefreshCw className="w-4 h-4" /> Thử lại</button>}>{loiTai}</Alert>}
+    <Panel>
+      {!ho && !loiTai && <LoadingState label="Đang tải sổ hộ…" />}
+      {ho && !ho.members.length && <EmptyState icon={<Users className="w-5 h-5" />} title="Chưa có thành viên hộ gia đình"
+        action={ho.laChuHo && <Link to="/resident/ho-gia-dinh/them" className="btn btn-primary btn-sm"><Plus className="w-4 h-4" /> Thêm thành viên</Link>} />}
+      {ho?.members.map(m => <Link key={m.memberId} to={`/resident/ho-gia-dinh/${m.memberId}`} className="list-row cd-link-row">
+        <span className="cd-dot-icon" aria-hidden>{m.fullName.charAt(0)}</span>
+        <div className="flex-1 stack-sm gap-1">
+          <div><b>{m.fullName}</b>{m.laToi && <span className="text-xs text-muted"> (tôi)</span>}</div>
+          <div className="row gap-1">
+            {m.isHead && <Badge tone="primary">Chủ hộ</Badge>}
+            {m.coTaiKhoan && <Badge tone="success">Có tài khoản</Badge>}
+            <Badge tone={m.soAnhKhuonMat > 0 ? 'success' : 'warning'}>{m.soAnhKhuonMat > 0 ? `${m.soAnhKhuonMat} ảnh khuôn mặt` : 'Chưa có khuôn mặt'}</Badge>
           </div>
-          <small style={{ display: 'block', color: 'var(--text-muted)', marginTop: '.25rem' }}>{quanHe(m)} · {ngay(m.dob)}</small>
+          <span className="text-xs text-muted">{quanHe(m)} · {ngay(m.dob)}</span>
         </div>
-        <ChevronRight className="w-5 h-5" style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+        <ChevronRight className="w-5 h-5 text-muted" />
       </Link>)}
-    </section>
+    </Panel>
   </div>;
 }

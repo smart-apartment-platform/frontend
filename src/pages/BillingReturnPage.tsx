@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { invoicesApi } from '../api/invoices';
 import { hoaDonVuaTra, quenHoaDonDangTra, xoaKhoaIdempotency } from '../api/phiCuaToi';
 import { useAuth } from '../auth/useAuth';
+import { Panel } from '../components/ui';
+import '../styles/cu-dan.css';
+
+type KetQua = 'dang' | 'ok' | 'loi';
 
 /**
  * Trang cả ADMIN/MANAGER (thanh toán thay) lẫn RESIDENT (tự thanh toán) đều có thể tới sau
@@ -18,15 +23,17 @@ import { useAuth } from '../auth/useAuth';
 export default function BillingReturnPage() {
   const [params] = useSearchParams();
   const [msg, setMsg] = useState('Đang xác nhận với MoMo…');
+  const [ketQua, setKetQua] = useState<KetQua>('dang');
   const { user } = useAuth();
   const veTrang = (user?.roles ?? []).includes('RESIDENT') ? '/phi-cua-toi' : '/billing';
 
   useEffect(() => {
     const orderId = params.get('orderId');
-    if (!orderId) { setMsg('Thiếu orderId.'); return; }
+    if (!orderId) { setMsg('Thiếu orderId.'); setKetQua('loi'); return; }
     invoicesApi.confirm(orderId)
       .then(p => {
         setMsg(p.status === 'SUCCEEDED' ? 'Thanh toán thành công.' : 'Thanh toán chưa hoàn tất.');
+        setKetQua(p.status === 'SUCCEEDED' ? 'ok' : 'loi');
         // Dọn ĐÚNG khóa của hóa đơn vừa trả, không phải mọi khóa `srp.idem.*`: trong cùng
         // một tab có thể còn một hóa đơn KHÁC đang dở dang, và xóa khóa của nó sẽ khiến lần
         // bấm lại ở đó sinh khóa mới trong khi backend còn đang xử lý yêu cầu cũ — đúng cái
@@ -37,14 +44,22 @@ export default function BillingReturnPage() {
         if (id) xoaKhoaIdempotency(id);
         quenHoaDonDangTra();
       })
-      .catch(() => setMsg('Không xác nhận được giao dịch.'));
+      .catch(() => { setMsg('Không xác nhận được giao dịch.'); setKetQua('loi'); });
   }, [params]);
 
+  const Icon = ketQua === 'ok' ? CheckCircle2 : ketQua === 'loi' ? XCircle : Loader2;
+  const mau = ketQua === 'ok' ? 'success' : ketQua === 'loi' ? 'danger' : '';
+
   return (
-    <div style={{ padding: '2rem' }}>
-      <h2>Kết quả thanh toán</h2>
-      <p>{msg}</p>
-      <Link to={veTrang}>← Quay lại</Link>
+    <div className="fade-in cd-narrow">
+      <Panel>
+        <div className="stack items-center text-center" role="status" aria-live="polite">
+          <span className={`cd-dot-icon ${mau}`}><Icon className={`w-6 h-6 ${ketQua === 'dang' ? 'spin' : ''}`} /></span>
+          <h1 className="m-0 text-lg">Kết quả thanh toán</h1>
+          <p className="text-secondary m-0">{msg}</p>
+          <Link to={veTrang} className="btn btn-primary btn-block"><ArrowLeft className="w-4 h-4" /> Quay lại</Link>
+        </div>
+      </Panel>
     </div>
   );
 }
