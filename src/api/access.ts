@@ -85,7 +85,7 @@ export interface CreateIncidentInput {
 
 /** POST /access/security/gate/scan — tu choi KHONG phai loi HTTP, luon 200 kem ly do. */
 export interface GateScanResult { allowed: boolean; reason: string | null; fullName: string | null; apartmentCode: string | null }
-export interface InsideVisitor { code: string; fullName: string; apartmentCode: string | null; enteredAt: string; validTo: string | null; overdue: boolean }
+export interface InsideVisitor { code: string; fullName: string; apartmentCode: string | null; enteredAt: string; validTo: string | null; overdue: boolean; quaDem: boolean }
 
 export const accessApi = {
   dashboard: () => apiFetch<SecurityDashboard>('/access/security/dashboard'),

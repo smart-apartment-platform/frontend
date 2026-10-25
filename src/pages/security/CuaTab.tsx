@@ -66,7 +66,7 @@ type Form = { gate?: Gate; doorIdSan?: string };
  * — response của lệnh mở chỉ nghĩa là lệnh đã gửi.
  */
 export function CuaTab() {
-  const { refreshKey, notify } = useSecurityOutlet();
+  const { refreshKey, notify, chiXem } = useSecurityOutlet();
   const [gates, setGates] = useState<Gate[]>([]);
   const [doors, setDoors] = useState<Door[]>([]);
   const [pending, setPending] = useState<FacePending[]>([]);
@@ -214,8 +214,8 @@ export function CuaTab() {
             </div>
             <small style={{ color: 'var(--text-muted)' }}>{p.cameraName ?? 'Camera'}{p.gate ? ` · ${p.gate}` : ''}{p.direction ? ` · ${p.direction === 'OUT' ? 'Ra' : 'Vào'}` : ''} · {timeText(p.taoLuc)}</small>
             <div style={{ display: 'flex', gap: '.5rem' }}>
-              <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === p.pendingId} onClick={() => void chot(p, true)}><Check className="w-4 h-4" /> Cho vào</button>
-              <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} disabled={busy === p.pendingId} onClick={() => void chot(p, false)}><ShieldX className="w-4 h-4" /> Chặn</button>
+              <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, true)}><Check className="w-4 h-4" /> Cho vào</button>
+              <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, false)}><ShieldX className="w-4 h-4" /> Chặn</button>
             </div>
           </div>;
         })}
@@ -225,7 +225,7 @@ export function CuaTab() {
     <section className="glass-panel" style={panelStyle}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
         <h2 style={{ ...h2Style, marginBottom: 0 }}><DoorOpen className="w-4 h-4" /> Các cổng</h2>
-        <button className="btn btn-primary" disabled={loiTaiCong} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>
+        <button className="btn btn-primary" disabled={loiTaiCong || chiXem} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>
       </div>
       <p style={phuDe}>Mỗi cổng gồm một bộ cửa và một camera quét mặt. Camera nhận đúng cư dân thì cửa của cổng tự mở.</p>
       {daTai && loiTaiCong && <p role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>Không tải được danh sách cổng. Bấm Làm mới để thử lại.</p>}
@@ -270,14 +270,14 @@ export function CuaTab() {
               </div>}
 
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-              {d && !voHieu && <button className="btn btn-primary" style={{ flex: '1 1 120px' }} disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen}
+              {d && !voHieu && <button className="btn btn-primary" style={{ flex: '1 1 120px' }} disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen || chiXem}
                 onClick={() => void moCua(d, 'Bảo vệ mở tay', `Đã gửi lệnh mở cửa "${g.ten}".`)}>
                 <LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở cửa'}
               </button>}
-              {d && voHieu && <button className="btn btn-secondary" style={{ flex: '1 1 120px' }} disabled={busy === d.id} onClick={() => void kichHoatLai(d)}>Kích hoạt lại cửa</button>}
+              {d && voHieu && <button className="btn btn-secondary" style={{ flex: '1 1 120px' }} disabled={busy === d.id || chiXem} onClick={() => void kichHoatLai(d)}>Kích hoạt lại cửa</button>}
               <div style={{ display: 'flex', gap: '.5rem', flex: '1 1 auto' }}>
-                <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setForm({ gate: g })}><Pencil className="w-4 h-4" /> Sửa</button>
-                <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} onClick={() => { setXoa(g); setLoiXoa(''); }}><Trash2 className="w-4 h-4" /> Xóa</button>
+                <button className="btn btn-secondary" style={{ flex: 1 }} disabled={chiXem} onClick={() => setForm({ gate: g })}><Pencil className="w-4 h-4" /> Sửa</button>
+                <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--danger-color)' }} disabled={chiXem} onClick={() => { setXoa(g); setLoiXoa(''); }}><Trash2 className="w-4 h-4" /> Xóa</button>
               </div>
             </div>
           </div>;
@@ -303,11 +303,11 @@ export function CuaTab() {
             {[d.trangThai === 'CHO_DUYET' ? 'Mới báo về' : d.ten?.trim() ? `Tên cũ: ${d.ten}` : 'Đã duyệt', d.ip, d.firmware && `FW ${d.firmware}`].filter(Boolean).join(' · ')}
           </small>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <button className="btn btn-secondary" style={{ flex: '1 1 110px' }} disabled={busy === d.id || !d.trucTuyen}
+            <button className="btn btn-secondary" style={{ flex: '1 1 110px' }} disabled={busy === d.id || !d.trucTuyen || chiXem}
               onClick={() => void moCua(d, 'Mở thử trước khi gắn cổng', `Đã gửi lệnh mở thử tới ${d.deviceId}. Xem cửa có nhả khóa không.`)}>
               <LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở thử'}
             </button>
-            <button className="btn btn-primary" style={{ flex: '1 1 160px' }} onClick={() => setForm({ doorIdSan: d.id })}><Plus className="w-4 h-4" /> Tạo cổng với cửa này</button>
+            <button className="btn btn-primary" style={{ flex: '1 1 160px' }} disabled={chiXem} onClick={() => setForm({ doorIdSan: d.id })}><Plus className="w-4 h-4" /> Tạo cổng với cửa này</button>
           </div>
         </div>)}
       </div>
@@ -329,7 +329,7 @@ export function CuaTab() {
         {loiXoa && <div role="alert" style={{ color: 'var(--danger-color)', fontSize: '.85rem' }}>{loiXoa}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.6rem' }}>
           <button className="btn btn-secondary" onClick={() => setXoa(null)}>Hủy</button>
-          <button className="btn btn-primary" style={{ background: 'var(--danger-color)' }} disabled={busy === xoa.id} onClick={() => void xacNhanXoa()}>
+          <button className="btn btn-primary" style={{ background: 'var(--danger-color)' }} disabled={busy === xoa.id || chiXem} onClick={() => void xacNhanXoa()}>
             <Trash2 className="w-4 h-4" /> Xóa cổng
           </button>
         </div>

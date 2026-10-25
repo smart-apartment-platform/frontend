@@ -3,6 +3,9 @@ import { Bell, CalendarDays, CheckCircle2, ClipboardList, Filter, RefreshCw, Sea
 import { managerApi, type ManagerBooking, type ManagerBookingStatus, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerRevenueSummary } from '../api/manager';
 import { visitorsApi, type Visitor } from '../api/visitors';
 import { ApiError } from '../api/client';
+import { DinhKemPhanAnh, DongThoiGianPhanAnh, SaoDanhGia } from '../components/PhanAnh';
+import { nhanLoai } from '../components/phanAnhNhan';
+import { LichBaoTriQuanLy } from './manager/LichBaoTriQuanLy';
 
 const emptyOverview: ManagerOverview = { residentCount: 0, pendingVisitors: 0, openRequests: 0, activeFacilities: 0, generalNotifications: 0 };
 const emptyRevenue: ManagerRevenueSummary = { totalInvoices: 0, paidInvoices: 0, unpaidInvoices: 0, processingInvoices: 0, overdueInvoices: 0, cancelledInvoices: 0, billedAmount: 0, collectedAmount: 0, outstandingAmount: 0 };
@@ -88,7 +91,22 @@ function requestActions(status: ManagerRequestStatus): Array<{ status: Exclude<M
   return [];
 }
 
-export function ManagerOperationsPage() {
+export type OperationsSection = 'tong-quan' | 'yeu-cau' | 'khach' | 'dat-cho' | 'lich-bao-tri' | 'thong-bao';
+
+const SECTION_TITLE: Record<OperationsSection, { title: string; sub: string }> = {
+  'tong-quan': { title: 'Tổng quan vận hành', sub: 'Số việc đang chờ của cư dân và tình hình thu phí.' },
+  'yeu-cau': { title: 'Yêu cầu dịch vụ', sub: 'Tiếp nhận và xử lý phản ánh, yêu cầu của cư dân.' },
+  khach: { title: 'Duyệt khách thăm', sub: 'Khách cư dân đăng ký trước chờ ban quản lý duyệt.' },
+  'dat-cho': { title: 'Duyệt đặt tiện ích', sub: 'Lịch đặt tiện ích của cư dân.' },
+  'lich-bao-tri': { title: 'Lịch bảo trì', sub: 'Lịch bảo trì, cắt điện nước báo trước cho cư dân.' },
+  'thong-bao': { title: 'Phát hành thông báo', sub: 'Gửi thông báo toàn khu hoặc theo căn hộ.' },
+};
+
+/**
+ * Trang Điều hành tách theo khu: mỗi `section` là một màn ở /operations/<muc>, chỉ tải dữ liệu
+ * mình cần. `tong-quan` (/operations) giữ các ô số liệu và thu phí.
+ */
+export function ManagerOperationsPage({ section }: { section: OperationsSection }) {
   const [overview, setOverview] = useState(emptyOverview);
   const [revenue, setRevenue] = useState(emptyRevenue);
   const [visitors, setVisitors] = useState<Visitor[]>([]);
@@ -110,22 +128,24 @@ export function ManagerOperationsPage() {
     setLoading(true);
     setError('');
     try {
-      const [nextOverview, nextRevenue, nextVisitors, nextRequests, nextBookings] = await Promise.all([
-        managerApi.overview(), managerApi.revenue(), visitorsApi.listAll({}), managerApi.requests(), managerApi.bookings(),
+      const tongQuan = section === 'tong-quan';
+      await Promise.all([
+        tongQuan && managerApi.overview().then(setOverview),
+        tongQuan && managerApi.revenue().then(setRevenue),
+        (tongQuan || section === 'khach') && visitorsApi.listAll({}).then(setVisitors),
+        section === 'yeu-cau' && managerApi.requests().then(setRequests),
+        (tongQuan || section === 'dat-cho') && managerApi.bookings().then(setBookings),
       ]);
-      setOverview(nextOverview);
-      setRevenue(nextRevenue);
-      setVisitors(nextVisitors);
-      setRequests(nextRequests);
-      setBookings(nextBookings);
     } catch (err) {
       setError(errorText(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [section]);
 
   useEffect(() => { void load(); }, [load]);
+  const heading = SECTION_TITLE[section];
+  const hasData = section !== 'lich-bao-tri' && section !== 'thong-bao';
 
   const visibleVisitors = useMemo(() => {
     const query = visitorQuery.trim().toLowerCase();
@@ -165,13 +185,13 @@ export function ManagerOperationsPage() {
     }
   }
 
-  async function updateRequest(request: ManagerRequest, status: ManagerRequestStatus) {
+  async function updateRequest(request: ManagerRequest, status: ManagerRequestStatus, note?: string) {
     if (request.status === status) return;
     setSavingId(request.id);
     setError('');
     setMessage('');
     try {
-      const updated = await managerApi.updateRequestStatus(request.id, status);
+      const updated = await managerApi.updateRequestStatus(request.id, status, note);
       setRequests(current => current.map(item => item.id === updated.id ? updated : item));
       const wasOpen = request.status === 'NEW' || request.status === 'PROCESSING';
       const isOpen = status === 'NEW' || status === 'PROCESSING';
@@ -190,7 +210,10 @@ export function ManagerOperationsPage() {
       const action = request.status === 'NEW' ? 'Hủy yêu cầu' : 'Hủy xử lý';
       if (!window.confirm(`${action} yêu cầu "${request.title}" của căn hộ ${request.apartmentCode}?`)) return;
     }
-    void updateRequest(request, status);
+    // Ghi chú hiển thị cho cư dân trên dòng thời gian; Hủy hộp thoại = không đổi trạng thái.
+    const note = window.prompt('Ghi chú cho cư dân (không bắt buộc)', '');
+    if (note === null) return;
+    void updateRequest(request, status, note.trim().slice(0, 1000));
   }
 
   async function sendNotification(event: FormEvent) {
@@ -237,16 +260,16 @@ export function ManagerOperationsPage() {
   return <div className="fade-in" style={{ display: 'grid', gap: '1.25rem' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
       <div>
-        <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '.25rem' }}>Điều hành ban quản lý</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '.875rem' }}>Tập trung vào các việc đang chờ xử lý của cư dân và vận hành khu dân cư.</p>
+        <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '.25rem' }}>{heading.title}</h1>
+        <p style={{ color: 'var(--text-muted)', fontSize: '.875rem' }}>{heading.sub}</p>
       </div>
-      <button className="btn btn-secondary" onClick={() => void load()} disabled={loading}><RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} /> Làm mới</button>
+      {hasData && <button className="btn btn-secondary" onClick={() => void load()} disabled={loading}><RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} /> Làm mới</button>}
     </div>
 
     {message && <div style={{ color: 'var(--success-color)', display: 'flex', alignItems: 'center', gap: '.5rem' }}><CheckCircle2 className="w-4 h-4" />{message}</div>}
     {error && <div role="alert" style={{ color: 'var(--danger-color)' }}>{error}</div>}
 
-    <div className="stat-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', marginBottom: 0 }}>
+    {section === 'tong-quan' && <><div className="stat-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', marginBottom: 0 }}>
       <Stat label="Cư dân" value={loading ? '—' : overview.residentCount} icon={Users} />
       <Stat label="Khách chờ duyệt" value={loading ? '—' : visitors.filter(isManagerPending).length} icon={ClipboardList} tone="var(--warning-color)" />
       <Stat label="Yêu cầu đang mở" value={loading ? '—' : overview.openRequests} icon={Wrench} tone="var(--warning-color)" />
@@ -269,30 +292,31 @@ export function ManagerOperationsPage() {
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem', flexWrap: 'wrap', marginTop: '1rem', color: 'var(--text-muted)', fontSize: '.8rem' }}><span>Đã thanh toán: {revenue.paidInvoices}</span><span>Chưa thanh toán: {revenue.unpaidInvoices}</span><span>Đang xử lý: {revenue.processingInvoices}</span><span>Quá hạn: {revenue.overdueInvoices}</span><span>Đã hủy: {revenue.cancelledInvoices}</span></div>
       </>}
-    </section>
+    </section></>}
 
-    <section className="glass-panel" style={{ padding: '1.25rem' }}>
+    {section === 'khach' && <section className="glass-panel" style={{ padding: '1.25rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.25rem' }}><Users className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Duyệt khách thăm</h2><p style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Chỉ xử lý khách thăm đã đăng ký. Giao hàng/shipper do bảo vệ tiếp nhận tại chốt.</p></div>
         <span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>{visibleVisitors.length} bản ghi</span>
       </div>
-      <div className="filter-bar solid-panel" style={{ marginTop: '1rem' }}><div className="filter-group" style={{ flex: 1 }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.75rem', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.25rem' }} value={visitorQuery} onChange={event => setVisitorQuery(event.target.value)} placeholder="Tìm tên, căn hộ, điện thoại hoặc mã" aria-label="Tìm khách thăm" /></div><select className="form-input" style={{ minWidth: 170 }} value={visitorFilter} onChange={event => setVisitorFilter(event.target.value as VisitorFilter)} aria-label="Lọc khách thăm"><option value="PENDING">Chờ duyệt</option><option value="ALL">Tất cả trạng thái</option><option value="HIEU_LUC">Đã duyệt</option><option value="TU_CHOI">Từ chối</option><option value="DA_HUY">Đã hủy</option></select></div><span style={{ color: 'var(--text-muted)', fontSize: '.8rem', display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}><Filter className="w-4 h-4" /> Ưu tiên việc chờ duyệt</span></div>
-      {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleVisitors.length ? <div className="table-container"><table><thead><tr><th>Khách</th><th>Căn hộ</th><th>Thời gian</th><th>Loại / mã</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visibleVisitors.map(visitor => { const status = visitorStatus(visitor); return <tr key={visitor.id}><td><b>{visitor.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{[visitor.phone, visitor.plateNumber].filter(Boolean).join(' · ')}</small></td><td>{visitor.apartmentCode}</td><td>{timeRangeText(visitor)}</td><td>{visitor.createdBy === 'CU_DAN' ? 'Đăng ký trước' : 'Vãng lai'}<small style={{ display: 'block', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{visitor.code}</small></td><td><span className={status.className}>{status.text}</span>{visitor.status === 'TU_CHOI' && visitor.rejectReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{visitor.rejectReason}</small>}</td><td>{isManagerPending(visitor) ? <div style={{ display: 'flex', gap: '.4rem' }}><button className="btn btn-primary" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'DUYET')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button><button className="btn btn-secondary" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'TU_CHOI')}><XCircle className="w-4 h-4" /> Từ chối</button></div> : '—'}</td></tr>; })}</tbody></table></div> : <EmptyState>{visitors.length ? 'Không có khách thăm phù hợp với bộ lọc.' : 'Chưa có đăng ký khách thăm.'}</EmptyState>}
-    </section>
+      <div className="filter-bar solid-panel" style={{ marginTop: '1rem' }}><div className="filter-group" style={{ flex: 1 }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.75rem', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.25rem' }} value={visitorQuery} onChange={event => setVisitorQuery(event.target.value)} placeholder="Tìm tên, căn hộ, điện thoại hoặc mã" aria-label="Tìm khách thăm" /></div><select className="form-input" style={{ minWidth: 170, width: 'auto' }} value={visitorFilter} onChange={event => setVisitorFilter(event.target.value as VisitorFilter)} aria-label="Lọc khách thăm"><option value="PENDING">Chờ duyệt</option><option value="ALL">Tất cả trạng thái</option><option value="HIEU_LUC">Đã duyệt</option><option value="TU_CHOI">Từ chối</option><option value="DA_HUY">Đã hủy</option></select></div><span style={{ color: 'var(--text-muted)', fontSize: '.8rem', display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}><Filter className="w-4 h-4" /> Ưu tiên việc chờ duyệt</span></div>
+      {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleVisitors.length ? <div className="table-container"><table><thead><tr><th>Khách</th><th>Căn hộ</th><th>Thời gian</th><th>Loại / mã</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visibleVisitors.map(visitor => { const status = visitorStatus(visitor); return <tr key={visitor.id}><td><b>{visitor.fullName}</b>{visitor.quaDem && <span className="badge badge-primary" style={{ marginLeft: '.4rem' }}>Qua đêm · {visitor.soDem} đêm</span>}<small style={{ display: 'block', color: 'var(--text-muted)' }}>{[visitor.phone, visitor.plateNumber].filter(Boolean).join(' · ')}{visitor.quaDem && visitor.cccdKhach ? ` · CCCD ${visitor.cccdKhach}` : ''}</small></td><td>{visitor.apartmentCode}</td><td>{timeRangeText(visitor)}</td><td>{visitor.createdBy === 'CU_DAN' ? 'Đăng ký trước' : 'Vãng lai'}<small style={{ display: 'block', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{visitor.code}</small></td><td><span className={status.className}>{status.text}</span>{visitor.status === 'TU_CHOI' && visitor.rejectReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{visitor.rejectReason}</small>}</td><td>{isManagerPending(visitor) ? <div style={{ display: 'flex', gap: '.4rem' }}><button className="btn btn-primary" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'DUYET')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button><button className="btn btn-secondary" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'TU_CHOI')}><XCircle className="w-4 h-4" /> Từ chối</button></div> : '—'}</td></tr>; })}</tbody></table></div> : <EmptyState>{visitors.length ? 'Không có khách thăm phù hợp với bộ lọc.' : 'Chưa có đăng ký khách thăm.'}</EmptyState>}
+    </section>}
 
-    <section className="glass-panel" style={{ padding: '1.25rem' }}>
+    {section === 'dat-cho' && <section className="glass-panel" style={{ padding: '1.25rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}><div><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.25rem' }}><CalendarDays className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Duyệt lịch đặt tiện ích</h2><p style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Mặc định chỉ hiển thị lịch đang chờ để ban quản lý xử lý nhanh.</p></div><div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>{visibleBookings.length} lịch</span><select className="form-input" style={{ minWidth: 165 }} value={bookingFilter} onChange={event => setBookingFilter(event.target.value as BookingFilter)} aria-label="Lọc lịch đặt tiện ích"><option value="PENDING">Chờ duyệt</option><option value="ALL">Tất cả trạng thái</option><option value="CONFIRMED">Đã duyệt</option><option value="CANCELLED">Đã hủy</option></select></div></div>
       {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleBookings.length ? <div className="table-container" style={{ marginTop: '1rem' }}><table><thead><tr><th>Tiện ích</th><th>Căn hộ</th><th>Ngày đặt</th><th>Khung giờ</th><th>Trạng thái</th></tr></thead><tbody>{visibleBookings.map(booking => <tr key={booking.id}><td><b>{booking.facility}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{timeText(booking.createdAt)}</small></td><td>{booking.apartmentCode}</td><td>{dateText(booking.date)}</td><td>{booking.startTime.slice(0, 5)}–{booking.endTime.slice(0, 5)}</td><td><select aria-label={`Trạng thái lịch ${booking.facility}`} className="form-input" style={{ minWidth: 145 }} value={booking.status} disabled={savingId === booking.id || booking.status === 'CANCELLED'} onChange={event => void updateBooking(booking, event.target.value as ManagerBookingStatus)}>{bookingOptions(booking.status).map(status => <option key={status} value={status}>{bookingStatusText(status)}</option>)}</select><small style={{ display: 'block', color: 'var(--text-muted)', marginTop: '.25rem' }}>{bookingStatusText(booking.status)}</small></td></tr>)}</tbody></table></div> : <EmptyState>{bookings.length ? 'Không có lịch đặt phù hợp với bộ lọc.' : 'Chưa có lịch đặt tiện ích.'}</EmptyState>}
-    </section>
+    </section>}
 
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.25rem', alignItems: 'start' }}>
-      <section className="glass-panel" style={{ padding: '1.25rem' }}>
+    {section === 'lich-bao-tri' && <LichBaoTriQuanLy />}
+
+    {section === 'yeu-cau' && <section className="glass-panel" style={{ padding: '1.25rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}><div><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.25rem' }}><Wrench className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Xử lý yêu cầu dịch vụ</h2><p style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Luồng xử lý: <b>Mới</b> → <b>Đang xử lý</b> → <b>Hoàn tất</b>. Nếu không thể xử lý, hãy hủy yêu cầu.</p></div><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>{visibleRequests.length} yêu cầu</span></div>
-        <div className="filter-bar solid-panel" style={{ marginTop: '1rem' }}><div className="filter-group" style={{ flex: 1 }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.75rem', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.25rem' }} value={requestQuery} onChange={event => setRequestQuery(event.target.value)} placeholder="Tìm yêu cầu, căn hộ..." aria-label="Tìm yêu cầu dịch vụ" /></div><select className="form-input" style={{ minWidth: 155 }} value={requestFilter} onChange={event => setRequestFilter(event.target.value as RequestFilter)} aria-label="Lọc yêu cầu dịch vụ"><option value="OPEN">Đang cần xử lý</option><option value="ALL">Tất cả trạng thái</option><option value="DONE">Hoàn tất</option><option value="CANCELLED">Đã hủy</option></select></div></div>
-        {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleRequests.length ? <div className="request-list">{visibleRequests.map(request => { const actions = requestActions(request.status); return <article className="request-card" key={request.id}><div className="request-card-main"><div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}><span className="badge badge-primary">{request.category}</span><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Căn hộ {request.apartmentCode}</span></div><h3 className="request-card-title">{request.title}</h3><p className="request-card-detail">{request.detail || 'Cư dân chưa cung cấp mô tả chi tiết.'}</p><div className="request-card-meta"><span>Gửi lúc {timeText(request.createdAt)}</span><span>Cập nhật {timeText(request.updatedAt)}</span></div></div><div className="request-card-actions"><div className="request-card-status"><span className="request-card-label">Trạng thái</span><span className={badgeClass(request.status)}>{requestStatusText(request.status)}</span></div><div><span className="request-card-label">Thao tác</span>{actions.length > 0 ? <div className="request-card-buttons">{actions.map(action => <button key={action.status} className={`btn ${action.className}`} style={{ padding: '.5rem .7rem', fontSize: '.78rem' }} disabled={savingId === request.id} onClick={() => handleRequestAction(request, action.status)}>{action.label}</button>)}</div> : <div style={{ color: 'var(--text-muted)', fontSize: '.8rem', marginTop: '.35rem' }}>Yêu cầu đã kết thúc</div>}</div></div></article>; })}</div> : <EmptyState>{requests.length ? 'Không có yêu cầu phù hợp với bộ lọc.' : 'Chưa có yêu cầu dịch vụ.'}</EmptyState>}
-      </section>
+        <div className="filter-bar solid-panel" style={{ marginTop: '1rem' }}><div className="filter-group" style={{ flex: 1 }}><div style={{ position: 'relative', flex: 1 }}><Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.75rem', color: 'var(--text-muted)' }} /><input className="form-input" style={{ paddingLeft: '2.25rem' }} value={requestQuery} onChange={event => setRequestQuery(event.target.value)} placeholder="Tìm yêu cầu, căn hộ..." aria-label="Tìm yêu cầu dịch vụ" /></div><select className="form-input" style={{ minWidth: 155, width: 'auto' }} value={requestFilter} onChange={event => setRequestFilter(event.target.value as RequestFilter)} aria-label="Lọc yêu cầu dịch vụ"><option value="OPEN">Đang cần xử lý</option><option value="ALL">Tất cả trạng thái</option><option value="DONE">Hoàn tất</option><option value="CANCELLED">Đã hủy</option></select></div></div>
+        {loading ? <div style={{ color: 'var(--text-muted)' }}>Đang tải…</div> : visibleRequests.length ? <div className="request-list">{visibleRequests.map(request => { const actions = requestActions(request.status); return <article className="request-card" key={request.id}><div className="request-card-main"><div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}><span className="badge badge-primary">{nhanLoai(request.category)}</span><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>Căn hộ {request.apartmentCode}</span></div><h3 className="request-card-title">{request.title}</h3><p className="request-card-detail">{request.detail || 'Cư dân chưa cung cấp mô tả chi tiết.'}</p><div className="request-card-meta"><span>Gửi lúc {timeText(request.createdAt)}</span><span>Cập nhật {timeText(request.updatedAt)}</span></div><DinhKemPhanAnh items={request.attachments} /><DongThoiGianPhanAnh history={request.history} />{request.rating != null && <div style={{ marginTop: '.5rem', fontSize: '.8rem' }}>Cư dân đánh giá: <SaoDanhGia value={request.rating} />{request.ratingComment && <span style={{ color: 'var(--text-secondary)' }}> — {request.ratingComment}</span>}</div>}</div><div className="request-card-actions"><div className="request-card-status"><span className="request-card-label">Trạng thái</span><span className={badgeClass(request.status)}>{requestStatusText(request.status)}</span></div><div><span className="request-card-label">Thao tác</span>{actions.length > 0 ? <div className="request-card-buttons">{actions.map(action => <button key={action.status} className={`btn ${action.className}`} style={{ padding: '.5rem .7rem', fontSize: '.78rem' }} disabled={savingId === request.id} onClick={() => handleRequestAction(request, action.status)}>{action.label}</button>)}</div> : <div style={{ color: 'var(--text-muted)', fontSize: '.8rem', marginTop: '.35rem' }}>Yêu cầu đã kết thúc</div>}</div></div></article>; })}</div> : <EmptyState>{requests.length ? 'Không có yêu cầu phù hợp với bộ lọc.' : 'Chưa có yêu cầu dịch vụ.'}</EmptyState>}
+      </section>}
 
-      <section className="glass-panel" style={{ padding: '1.25rem' }}>
+      {section === 'thong-bao' && <section className="glass-panel" style={{ padding: '1.25rem' }}>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.25rem' }}><Bell className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Phát hành thông báo</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '.8rem', marginBottom: '1rem' }}>Gửi toàn khu hoặc gửi theo mã căn hộ, không cần nhớ User ID.</p>
         <form onSubmit={sendNotification} style={{ display: 'grid', gap: '.8rem' }}>
@@ -302,7 +326,6 @@ export function ManagerOperationsPage() {
           <label className="form-group">Nội dung<textarea className="form-input" rows={5} required value={notification.content} onChange={event => setNotification({ ...notification, content: event.target.value })} placeholder="Nội dung cư dân sẽ nhận được" /></label>
           <button className="btn btn-primary" type="submit" disabled={sending}><Send className="w-4 h-4" />{sending ? 'Đang phát hành…' : 'Gửi thông báo'}</button>
         </form>
-      </section>
-    </div>
+      </section>}
   </div>;
 }

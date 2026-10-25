@@ -5,6 +5,7 @@ import { RequireRole } from './auth/RequireRole';
 import { useAuth } from './auth/useAuth';
 import { landingPath } from './auth/permissions';
 import { LoginPage } from './pages/LoginPage';
+import { DangKyPage } from './pages/DangKyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AccountManagementPage } from './pages/AccountManagementPage';
 import { ResidentManagementPage } from './pages/ResidentManagementPage';
@@ -25,16 +26,24 @@ import { SuCoTab } from './pages/security/SuCoTab';
 import { LichSuTab } from './pages/security/LichSuTab';
 import { CuaTab } from './pages/security/CuaTab';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
+import { PatrolAdminPage } from './pages/patrol/PatrolAdminPage';
+import { TuanTraTab } from './pages/security/TuanTraTab';
+import { PatrolReportsPage } from './pages/patrol/PatrolReportsPage';
+import { XemAnhPage } from './pages/XemAnhPage';
 import { ParcelsPage } from './pages/ParcelsPage';
 import { EmergencyPage } from './pages/EmergencyPage';
 import BillingReturnPage from './pages/BillingReturnPage';
 import DashboardPage from './pages/DashboardPage';
-// Đổi tên khi import: ResidentPortalPage từng xuất một component cùng tên ResidentDashboardPage.
+// Bang tong quan cu dan (/tong-quan); trang tong quan cu /resident da gop vao day.
 import BangTongQuanCuDan from './pages/ResidentDashboardPage';
 import ResidentBillingPage from './pages/ResidentBillingPage';
 import { ResidentAssistantPage } from './pages/ResidentAssistantPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ResidentFacilityPage } from './pages/ResidentFacilityPage';
+import { ResidentHouseholdPage } from './pages/resident/ThanhVienHo';
+import { ResidentMemberDetailPage } from './pages/resident/ChiTietThanhVien';
+import { ResidentAddMemberPage } from './pages/resident/ThemThanhVien';
+import { ResidentVehiclePage } from './pages/resident/PhuongTien';
 import {
   ResidentApartmentPage, ResidentVisitorPage, ResidentParcelPage, ResidentRequestPage,
   ResidentNotificationPage,
@@ -50,6 +59,7 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/dang-ky" element={<DangKyPage />} />
 
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<HomeRedirect />} />
@@ -65,11 +75,15 @@ function App() {
         <Route path="apartments" element={<RequireRole><ApartmentManagementPage /></RequireRole>} />
         <Route path="vehicles" element={<RequireRole><VehicleManagementPage /></RequireRole>} />
         <Route path="billing" element={<RequireRole><BillingManagementPage /></RequireRole>} />
-        {/* Cư dân từng có hai trang tổng quan (/resident và /tong-quan); gộp về một. */}
-        <Route path="tong-quan" element={<Navigate to="/resident" replace />} />
+        <Route path="tong-quan" element={<RequireRole><BangTongQuanCuDan /></RequireRole>} />
         <Route path="phi-cua-toi" element={<RequireRole><ResidentBillingPage /></RequireRole>} />
-        <Route path="resident" element={<RequireRole><BangTongQuanCuDan /></RequireRole>} />
+        {/* Tổng quan cư dân gộp về /tong-quan; giữ /resident cho link cũ. */}
+        <Route path="resident" element={<Navigate to="/tong-quan" replace />} />
         <Route path="resident/apartment" element={<RequireRole><ResidentApartmentPage /></RequireRole>} />
+        <Route path="resident/ho-gia-dinh" element={<RequireRole><ResidentHouseholdPage /></RequireRole>} />
+        <Route path="resident/ho-gia-dinh/them" element={<RequireRole><ResidentAddMemberPage /></RequireRole>} />
+        <Route path="resident/ho-gia-dinh/:memberId" element={<RequireRole><ResidentMemberDetailPage /></RequireRole>} />
+        <Route path="resident/phuong-tien" element={<RequireRole><ResidentVehiclePage /></RequireRole>} />
         <Route path="resident/visitors" element={<RequireRole><ResidentVisitorPage /></RequireRole>} />
         <Route path="resident/parcels" element={<RequireRole><ResidentParcelPage /></RequireRole>} />
         <Route path="resident/requests" element={<RequireRole><ResidentRequestPage /></RequireRole>} />
@@ -88,10 +102,19 @@ function App() {
           <Route path="su-co" element={<SuCoTab />} />
           <Route path="lich-su" element={<LichSuTab />} />
           <Route path="cua" element={<CuaTab />} />
+          <Route path="tuan-tra" element={<TuanTraTab />} />
         </Route>
-        <Route path="operations" element={<RequireRole><ManagerOperationsPage /></RequireRole>} />
+        <Route path="operations" element={<RequireRole><ManagerOperationsPage section="tong-quan" /></RequireRole>} />
+        <Route path="operations/yeu-cau" element={<RequireRole><ManagerOperationsPage key="yeu-cau" section="yeu-cau" /></RequireRole>} />
+        <Route path="operations/khach" element={<RequireRole><ManagerOperationsPage key="khach" section="khach" /></RequireRole>} />
+        <Route path="operations/dat-cho" element={<RequireRole><ManagerOperationsPage key="dat-cho" section="dat-cho" /></RequireRole>} />
+        <Route path="operations/lich-bao-tri" element={<RequireRole><ManagerOperationsPage key="lich-bao-tri" section="lich-bao-tri" /></RequireRole>} />
+        <Route path="operations/thong-bao" element={<RequireRole><ManagerOperationsPage key="thong-bao" section="thong-bao" /></RequireRole>} />
         <Route path="parcels" element={<RequireRole><ParcelsPage /></RequireRole>} />
         <Route path="emergencies" element={<RequireRole><EmergencyPage /></RequireRole>} />
+        <Route path="patrol-admin" element={<RequireRole><PatrolAdminPage /></RequireRole>} />
+        <Route path="patrol-reports" element={<RequireRole><PatrolReportsPage /></RequireRole>} />
+        <Route path="xem-anh" element={<RequireRole><XemAnhPage /></RequireRole>} />
         <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
         {/* Duong dan cu cua nhanh main (289866a) — giu de link da chia se van vao dung trang. */}
         <Route path="security/face" element={<Navigate to="/quet-mat" replace />} />

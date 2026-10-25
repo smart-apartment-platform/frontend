@@ -20,6 +20,9 @@ export interface Visitor {
   approvedAt: string | null;
   rejectReason: string | null;
   expired: boolean;
+  quaDem: boolean;
+  soDem: number;
+  cccdKhach: string | null;
 }
 
 export interface VisitorQuery {
@@ -38,6 +41,8 @@ export interface CreateVisitorInput {
   validFrom: string;
   validTo: string;
   note: string | null;
+  quaDem?: boolean;
+  cccdKhach?: string | null;
 }
 
 export interface DecideInput {

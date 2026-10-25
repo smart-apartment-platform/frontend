@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Shield, LogIn, RefreshCw, AlertTriangle } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/useAuth';
@@ -25,7 +25,7 @@ export function LoginPage() {
       // Quay lại trang định vào trước khi bị chặn — nhưng chỉ khi vai trò được phép,
       // nếu không thì về trang đầu tiên vai trò đó vào được.
       const from = (location.state as { from?: string } | null)?.from;
-      const dich = from && canSee(from, me.roles) ? from : landingPath(me.roles);
+      const dich = from && canSee(from.split(/[?#]/)[0], me.roles) ? from : landingPath(me.roles);
       navigate(dich, { replace: true });
     } catch (err) {
       setError(
@@ -102,7 +102,7 @@ export function LoginPage() {
         </form>
 
         <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '1.25rem', lineHeight: 1.6 }}>
-          Chưa có tài khoản thì nhờ quản trị viên tạo giúp — hệ thống không mở đăng ký tự do.
+          Có mã mời từ chủ hộ? <Link to="/dang-ky">Tạo tài khoản</Link>
         </p>
       </div>
     </div>

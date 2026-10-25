@@ -7,8 +7,10 @@ export type LicensePlateColor = 'WHITE' | 'YELLOW' | 'BLUE' | 'RED';
 export interface ResidentVehicle { id: string; vehicleType: string; brand: string | null; color: string | null; licensePlate: string | null; licensePlateColor: LicensePlateColor | null; status: string }
 export interface ResidentApartmentView { apartment: ResidentApartment; members: HouseholdMember[]; vehicles: ResidentVehicle[] }
 export type RequestStatus = 'NEW' | 'PROCESSING' | 'DONE' | 'CANCELLED';
-export interface ResidentRequest { id: string; title: string; category: string; detail: string | null; createdAt: string; status: RequestStatus }
-export interface RequestInput { title: string; category: string; detail: string }
+export interface RequestAttachment { url: string; kind: 'IMAGE' | 'VIDEO' }
+export interface RequestHistoryEntry { status: RequestStatus; note: string | null; actorRole: string | null; createdAt: string }
+export interface ResidentRequest { id: string; title: string; category: string; detail: string | null; createdAt: string; status: RequestStatus; attachments: RequestAttachment[]; history: RequestHistoryEntry[]; rating: number | null; ratingComment: string | null; ratedAt: string | null }
+export interface RequestInput { title: string; category: string; detail: string; attachments: RequestAttachment[] }
 export interface ResidentNotification { id: string; title: string; text: string; createdAt: string; type: string; read: boolean }
 export interface ResidentFacility { id: string; name: string; description: string | null; location: string | null; openTime: string; closeTime: string; bookingRequired: boolean; imageUrl: string | null; active: boolean }
 export interface FacilityInput { name: string; description: string; location: string; openTime: string; closeTime: string; bookingRequired: boolean; imageUrl: string | null }
@@ -24,6 +26,7 @@ export const residentPortalApi = {
   requests: () => apiFetch<ResidentRequest[]>('/residence/resident/requests'),
   createRequest: (input: RequestInput) => apiFetch<ResidentRequest>('/residence/resident/requests', { method: 'POST', body: input }),
   cancelRequest: (id: string) => apiFetch<void>(`/residence/resident/requests/${id}`, { method: 'DELETE' }),
+  rateRequest: (id: string, input: { rating: number; comment: string | null }) => apiFetch<ResidentRequest>(`/residence/resident/requests/${id}/rating`, { method: 'POST', body: input }),
   notifications: () => apiFetch<ResidentNotification[]>('/residence/resident/notifications'),
   markNotificationRead: (id: string) => apiFetch<void>(`/residence/resident/notifications/${id}/read`, { method: 'POST' }),
   markAllNotificationsRead: () => apiFetch<void>('/residence/resident/notifications/read-all', { method: 'POST' }),

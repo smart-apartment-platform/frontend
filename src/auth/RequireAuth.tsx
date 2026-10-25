@@ -16,7 +16,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   }
 
   // `state` giữ lại trang định vào để đăng nhập xong quay lại đúng chỗ.
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
 
   return <>{children}</>;
 }

@@ -30,7 +30,27 @@ export interface UpdateMeInput {
   newPassword?: string;
 }
 
+/**
+ * Tự đăng ký CHỈ bằng mã mời của chủ hộ. `ngaySinh` (yyyy-MM-dd) phải khớp sổ hộ thì
+ * tài khoản mới được gắn vào hồ sơ — việc gắn chạy bất đồng bộ sau vài giây.
+ */
+export interface RegisterInput {
+  username: string;
+  password: string;
+  fullName: string;
+  email?: string;
+  inviteCode: string;
+  ngaySinh: string;
+}
+
 export const authApi = {
+  register: (input: RegisterInput) =>
+    apiFetch<{ userId: string; username: string; roles: string[] }>('/identity/auth/register', {
+      method: 'POST',
+      body: input,
+      anonymous: true,
+    }),
+
   login: (username: string, password: string) =>
     apiFetch<TokenResponse>('/identity/auth/login', {
       method: 'POST',

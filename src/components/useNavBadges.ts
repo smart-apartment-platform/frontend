@@ -40,15 +40,10 @@ function countersFor(roles: string[]): Record<string, Counter> {
     };
   }
   if (roles.includes('MANAGER')) {
-    c['/operations'] = async () => {
-      const [visitors, requests, bookings] = await Promise.all([
-        visitorsApi.list({ status: 'CHO_DUYET', createdBy: 'CU_DAN' }, 0, 1),
-        managerApi.requests(),
-        managerApi.bookings(),
-      ]);
-      return visitors.total + requests.filter(r => r.status === 'NEW').length
-        + bookings.filter(b => b.status === 'PENDING').length;
-    };
+    // Mỗi khu của trang Điều hành giờ là một mục con riêng; nhóm "Vận hành" thu gọn thì cộng lại.
+    c['/operations/khach'] = async () => (await visitorsApi.list({ status: 'CHO_DUYET', createdBy: 'CU_DAN' }, 0, 1)).total;
+    c['/operations/yeu-cau'] = async () => (await managerApi.requests()).filter(r => r.status === 'NEW').length;
+    c['/operations/dat-cho'] = async () => (await managerApi.bookings()).filter(b => b.status === 'PENDING').length;
   }
   if (roles.includes('SECURITY')) {
     // Cảnh báo cổng chưa xử lý; còn được làm mới ngay khi có bản tin realtime (AlertToasts).

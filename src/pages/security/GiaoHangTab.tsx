@@ -22,7 +22,7 @@ function waitedText(from: string, now: number) {
  * "Cư dân đang chờ lấy" — chính đơn REQUESTED là thông báo cho bảo vệ, nên poll 5 giây.
  */
 export function GiaoHangTab() {
-  const { refreshKey, notify } = useSecurityOutlet();
+  const { refreshKey, notify, chiXem } = useSecurityOutlet();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ParcelRecipient[]>([]);
   const [searching, setSearching] = useState(false);
@@ -107,7 +107,7 @@ export function GiaoHangTab() {
       <p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '.5rem' }}>Cư dân đã bấm xác nhận và đang xuống quầy. Giao hàng tận tay rồi bấm “Đã giao”.</p>
       {requested.map(p => <div key={p.id} style={rowStyle}>
         <div><b>{p.residentName}</b> · {p.apartmentCode} · <b>{p.quantity} kiện</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Chờ {waitedText(p.requestedAt ?? p.receivedAt, now)}{p.note ? ` · ${p.note}` : ''}</small></div>
-        <button className="btn btn-primary" disabled={busyId === p.id} onClick={() => void handOver(p)}><CheckCircle2 className="w-4 h-4" /> Đã giao</button>
+        <button className="btn btn-primary" disabled={busyId === p.id || chiXem} onClick={() => void handOver(p)}><CheckCircle2 className="w-4 h-4" /> Đã giao</button>
       </div>)}
     </section>}
 
@@ -141,7 +141,7 @@ export function GiaoHangTab() {
             </div>
           </label>
           <label className="form-group" style={{ marginBottom: 0 }}>Ghi chú<input className="form-input" maxLength={255} value={note} onChange={e => setNote(e.target.value)} placeholder="Không bắt buộc (vd hàng dễ vỡ, để tủ lạnh)" /></label>
-          <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Lưu</button>
+          <button className="btn btn-primary" type="submit" disabled={saving || chiXem}>{saving ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Lưu</button>
         </div>}
       </form>
     </section>
@@ -151,8 +151,8 @@ export function GiaoHangTab() {
       {waiting.length ? waiting.map(p => <div key={p.id} style={rowStyle}>
         <div><b>{p.residentName}</b> · {p.apartmentCode} · <b>{p.quantity} kiện</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Nhận lúc {timeText(p.receivedAt)}{p.note ? ` · ${p.note}` : ''}</small></div>
         <div style={{ display: 'flex', gap: '.4rem' }}>
-          <button className="btn btn-primary" disabled={busyId === p.id} onClick={() => void handOver(p)}><CheckCircle2 className="w-4 h-4" /> Đã giao</button>
-          <button className="btn btn-secondary" disabled={busyId === p.id} onClick={() => cancel(p)}><X className="w-4 h-4" /> Hủy</button>
+          <button className="btn btn-primary" disabled={busyId === p.id || chiXem} onClick={() => void handOver(p)}><CheckCircle2 className="w-4 h-4" /> Đã giao</button>
+          <button className="btn btn-secondary" disabled={busyId === p.id || chiXem} onClick={() => cancel(p)}><X className="w-4 h-4" /> Hủy</button>
         </div>
       </div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.84rem' }}>Không có hàng đang giữ.</p>}
     </section>
