@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
-import { PageHeader, useToast } from '../../components/ui';
+import { Alert, PageHeader, useToast } from '../../components/ui';
 import type { SecurityOutlet } from './shared';
 import { useTrongCa } from '../../auth/useTrongCa';
 import { NgoaiCaBanner } from '../../components/NgoaiCaBanner';
@@ -19,7 +19,7 @@ export function SecurityLayout() {
   // Tab Giao hàng/Khách poll 5 giây: mất mạng thì cùng một lỗi lặp lại — lỗi trùng chỉ hiện lại sau 10 giây.
   const lastRef = useRef({ text: '', at: 0 });
 
-  const { chiXem } = useTrongCa();
+  const { chiXem, banQuanLy } = useTrongCa();
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -40,8 +40,10 @@ export function SecurityLayout() {
   return <div className="fade-in stack-lg">
     <PageHeader
       icon={<ShieldCheck className="w-5 h-5" />}
-      title="Kiểm soát ra vào & sự cố"
-      subtitle="Kiểm tra người ra vào, lưu nhật ký và xử lý sự cố tại chốt."
+      title={banQuanLy ? 'An ninh & ra vào' : 'Kiểm soát ra vào & sự cố'}
+      subtitle={banQuanLy
+        ? 'Theo dõi cảnh báo AI tại cổng, sự cố an ninh và lịch sử ra vào.'
+        : 'Kiểm tra người ra vào, lưu nhật ký và xử lý sự cố tại chốt.'}
       actions={<>
         <label className="row sec-tight text-sm text-muted">
           <input type="checkbox" checked={autoRefresh} onChange={event => setAutoRefresh(event.target.checked)} /> Tự cập nhật 30 giây
@@ -49,7 +51,9 @@ export function SecurityLayout() {
         <button className="btn btn-secondary" onClick={() => setRefreshKey(k => k + 1)}><RefreshCw className="w-4 h-4" /> Làm mới</button>
       </>}
     />
-    {chiXem && <NgoaiCaBanner />}
+    {banQuanLy
+      ? <Alert tone="info" title="Chế độ xem của ban quản lý">Cảnh báo, sự cố và lịch sử ra vào hiển thị để theo dõi; việc xử lý do bảo vệ tại chốt thực hiện.</Alert>
+      : chiXem && <NgoaiCaBanner />}
     <Outlet context={context} />
   </div>;
 }

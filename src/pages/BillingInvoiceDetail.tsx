@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { Ban, Banknote, Edit, Loader2, Receipt, RefreshCw, Smartphone } from 'lucide-react';
+import { Ban, Banknote, Edit, FileDown, Loader2, Receipt, RefreshCw, Smartphone } from 'lucide-react';
 import type { Invoice } from '../api/invoices';
 import { Alert, EmptyState } from '../components/ui';
 import { STATUS_CFG, displayStatus, formatPeriod } from './billingShared';
@@ -14,11 +14,13 @@ type Props = {
   onRecordManual: () => void;
   onPayMoMo: () => void;
   onCancel: () => void;
+  downloadingPdf: boolean;
+  onDownloadPdf: () => void;
 };
 
 /** Khung bên phải trang hóa đơn: nút thao tác + "tờ hóa đơn" của hóa đơn đang chọn. */
 export const BillingInvoiceDetail = forwardRef<HTMLElement, Props>(function BillingInvoiceDetail(
-  { inv, acting, actionErr, canPay, canCancel, onEdit, onRecordManual, onPayMoMo, onCancel }, ref,
+  { inv, acting, actionErr, canPay, canCancel, onEdit, onRecordManual, onPayMoMo, onCancel, downloadingPdf, onDownloadPdf }, ref,
 ) {
   if (!inv) {
     return (
@@ -40,6 +42,9 @@ export const BillingInvoiceDetail = forwardRef<HTMLElement, Props>(function Bill
             <Loader2 className="w-3.5 h-3.5 spin" /> Đang có một đơn MoMo còn hiệu lực cho hóa đơn này.
           </span>
         )}
+        <button className="btn btn-secondary btn-sm" onClick={onDownloadPdf} disabled={downloadingPdf}>
+          {downloadingPdf ? <Loader2 className="w-3.5 h-3.5 spin" /> : <FileDown className="w-3.5 h-3.5" />} Tải PDF
+        </button>
         {inv.status === 'UNPAID' && (
           <button className="btn btn-secondary btn-sm" onClick={onEdit}><Edit className="w-3.5 h-3.5" /> Sửa hóa đơn</button>
         )}

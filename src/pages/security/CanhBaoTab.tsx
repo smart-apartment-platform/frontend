@@ -5,6 +5,8 @@ import { REALTIME_ALERT_NEW, REALTIME_ALERT_UPDATE } from '../../realtime/realti
 import { useRealtime } from '../../realtime/useRealtime';
 import { NAV_BADGES_REFRESH } from '../../components/useNavBadges';
 import { Alert, Badge, EmptyState, Panel, Skeleton, StatCard } from '../../components/ui';
+import { useAuth } from '../../auth/useAuth';
+import { laBanQuanLyChiXem } from '../../auth/useTrongCa';
 import { errorText, timeText, useSecurityOutlet } from './shared';
 
 /** Số cảnh báo vừa chốt trong ca còn hiện mờ bên dưới (chỉ trên máy này, không gọi API). */
@@ -16,6 +18,8 @@ const GIU_DA_XU_LY = 5;
  */
 export function CanhBaoTab() {
   const { refreshKey, notify, chiXem } = useSecurityOutlet();
+  // Ban quản lý chỉ theo dõi: không có ô ghi chú, nút chốt, hay thẻ "đã chốt trong ca".
+  const banQuanLy = laBanQuanLyChiXem(useAuth().user?.roles ?? []);
   const [items, setItems] = useState<SecurityAlert[]>([]);
   const [ghiChu, setGhiChu] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -66,7 +70,7 @@ export function CanhBaoTab() {
     <div className="sec-stat-grid">
       <StatCard icon={<ShieldAlert className="w-5 h-5" />} tone={items.length > 0 ? 'danger' : 'success'} label="Cảnh báo chưa xử lý" value={loaded ? items.length : '—'} />
       <StatCard icon={<Siren className="w-5 h-5" />} tone={soCao > 0 ? 'danger' : 'primary'} label="Mức độ cao" value={loaded ? soCao : '—'} hint="Người lạ, không đủ quyền…" />
-      <StatCard icon={<CheckCircle2 className="w-5 h-5" />} tone="success" label="Đã chốt trong ca này" value={soDaChot} hint="Tính trên máy này" />
+      {!banQuanLy && <StatCard icon={<CheckCircle2 className="w-5 h-5" />} tone="success" label="Đã chốt trong ca này" value={soDaChot} hint="Tính trên máy này" />}
     </div>
 
     <Panel title="Cảnh báo chưa xử lý" icon={<ShieldAlert className="w-4 h-4 text-danger" />} actions={items.length > 0 && <Badge tone="danger" dot>{items.length} mới</Badge>}>
@@ -84,11 +88,11 @@ export function CanhBaoTab() {
               </span>
             </div>
             <div className="text-sm">{alertSubject(a)}{a.canHo ? ` · ${a.canHo}` : ''} — {a.moTa}</div>
-            <div className="row">
+            {!banQuanLy && <div className="row">
               <input className="form-input sec-grow" aria-label={`Ghi chú xử lý cảnh báo ${ALERT_LABEL[a.loai]}`} placeholder="Ghi chú (không bắt buộc)" value={ghiChu[a.id] ?? ''} onChange={e => setGhiChu(g => ({ ...g, [a.id]: e.target.value }))} />
               <button className="btn btn-success" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'xuLy')}><CheckCircle2 className="w-4 h-4" /> Đã xử lý</button>
               <button className="btn btn-outline-danger" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'chuyenSuCo')}><Siren className="w-4 h-4" /> Chuyển thành sự cố</button>
-            </div>
+            </div>}
           </div>)}
         </div>}
     </Panel>

@@ -14,6 +14,7 @@ import {
 import { DangKyKhuonMat } from '../components/DangKyKhuonMat';
 import { Alert, Field, LoadingState, PageHeader, Panel, useToast } from '../components/ui';
 import { CccdImagePicker, ThongTinCccdDaXacThuc, ThongTinDong, TrangThaiXacThuc, TruongVanBanOcr } from './ProfileCccd';
+import { ProfileChangeRequest } from './ProfileChangeRequest';
 import { chuanHoaKetQuaOcr, formatDate, mapGioiTinh } from './profileCccdHelpers';
 import '../styles/ho-so.css';
 
@@ -355,6 +356,7 @@ export function ProfilePage() {
               )}
             </form>
           )}
+          {tab === 'info' && isResident && <ProfileChangeRequest profile={hoSoCuDan} />}
 
           {/* ---------------------------------------------------------------- */}
           {/* Tab: Bảo mật                                                      */}

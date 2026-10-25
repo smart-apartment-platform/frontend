@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Bell, CalendarDays, CheckCircle2, ClipboardList, RefreshCw, Send, Users, Wallet, Wrench, XCircle } from 'lucide-react';
-import { managerApi, type ManagerBooking, type ManagerBookingStatus, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerRevenueSummary } from '../api/manager';
+import { AlarmClock, Bell, CalendarDays, CheckCircle2, ClipboardList, RefreshCw, Send, UserCheck, Users, Wallet, Wrench, XCircle } from 'lucide-react';
+import { managerApi, PRIORITY_LABEL, type RequestAssignmentInput, type RequestPriority, type ManagerBooking, type ManagerBookingStatus, type ManagerNotificationInput, type ManagerOverview, type ManagerRequest, type ManagerRequestStatus, type ManagerRevenueSummary } from '../api/manager';
 import { visitorsApi, type Visitor } from '../api/visitors';
 import { ApiError } from '../api/client';
 import { DinhKemPhanAnh, DongThoiGianPhanAnh, SaoDanhGia } from '../components/PhanAnh';
@@ -8,6 +8,7 @@ import { nhanLoai } from '../components/phanAnhNhan';
 import { Alert, Badge, EmptyState, Field, LoadingState, Modal, PageHeader, Panel, SearchBox, StatCard, useConfirm, useToast, type Tone } from '../components/ui';
 import { LichBaoTriQuanLy } from './manager/LichBaoTriQuanLy';
 import { RejectReasonModal } from './RejectReasonModal';
+import { RequestAssignModal } from './RequestAssignModal';
 import '../styles/van-hanh.css';
 
 const emptyOverview: ManagerOverview = { residentCount: 0, pendingVisitors: 0, openRequests: 0, activeFacilities: 0, generalNotifications: 0 };
@@ -16,6 +17,7 @@ const initialNotification: ManagerNotificationInput = { audience: 'GENERAL', tit
 
 type VisitorFilter = 'PENDING' | 'ALL' | 'HIEU_LUC' | 'TU_CHOI' | 'DA_HUY';
 type RequestFilter = 'OPEN' | 'ALL' | 'DONE' | 'CANCELLED';
+type PriorityFilter = 'ALL' | RequestPriority;
 type BookingFilter = 'PENDING' | 'ALL' | 'CONFIRMED' | 'CANCELLED';
 type RequestAction = { status: Exclude<ManagerRequestStatus, 'NEW'>; label: string; className: string };
 
@@ -57,6 +59,15 @@ function timeRangeText(visitor: Visitor) {
 
 function requestStatusText(status: ManagerRequestStatus) {
   return { NEW: 'Mới', PROCESSING: 'Đang xử lý', DONE: 'Hoàn tất', CANCELLED: 'Đã hủy' }[status];
+}
+
+const PRIORITY_TONE: Record<RequestPriority, Tone> = { URGENT: 'danger', HIGH: 'warning', NORMAL: 'neutral', LOW: 'neutral' };
+const PRIORITY_RANK: Record<RequestPriority, number> = { URGENT: 3, HIGH: 2, NORMAL: 1, LOW: 0 };
+
+/** Quá hạn lên đầu, rồi ưu tiên cao trước; cùng hạng giữ thứ tự backend trả. */
+function compareRequests(a: ManagerRequest, b: ManagerRequest) {
+  return Number(!!b.overdue) - Number(!!a.overdue)
+    || PRIORITY_RANK[b.priority ?? 'NORMAL'] - PRIORITY_RANK[a.priority ?? 'NORMAL'];
 }
 
 function bookingStatusText(status: ManagerBookingStatus) {
@@ -147,6 +158,9 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
   const [visitorQuery, setVisitorQuery] = useState('');
   const [requestFilter, setRequestFilter] = useState<RequestFilter>('OPEN');
   const [requestQuery, setRequestQuery] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('ALL');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [assigning, setAssigning] = useState<ManagerRequest | null>(null);
   const [bookingFilter, setBookingFilter] = useState<BookingFilter>('PENDING');
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState('');
@@ -166,7 +180,7 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
         tongQuan && managerApi.overview().then(setOverview),
         tongQuan && managerApi.revenue().then(setRevenue),
         (tongQuan || section === 'khach') && visitorsApi.listAll({}).then(setVisitors),
-        section === 'yeu-cau' && managerApi.requests().then(setRequests),
+        (tongQuan || section === 'yeu-cau') && managerApi.requests().then(setRequests),
         (tongQuan || section === 'dat-cho') && managerApi.bookings().then(setBookings),
       ]);
     } catch (err) {
@@ -191,8 +205,11 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
     return requests.filter(request => (requestFilter === 'ALL'
       || (requestFilter === 'OPEN' && (request.status === 'NEW' || request.status === 'PROCESSING'))
       || request.status === requestFilter)
-      && (!query || [request.title, request.category, request.apartmentCode, request.detail ?? ''].some(value => value.toLowerCase().includes(query))));
-  }, [requestFilter, requestQuery, requests]);
+      && (priorityFilter === 'ALL' || (request.priority ?? 'NORMAL') === priorityFilter)
+      && (!overdueOnly || request.overdue)
+      && (!query || [request.title, request.category, request.apartmentCode, request.detail ?? '', request.assigneeName ?? ''].some(value => value.toLowerCase().includes(query))))
+      .sort(compareRequests);
+  }, [requestFilter, requestQuery, priorityFilter, overdueOnly, requests]);
 
   const visibleBookings = useMemo(() => bookings.filter(booking => bookingFilter === 'ALL' || booking.status === bookingFilter), [bookingFilter, bookings]);
 
@@ -225,6 +242,21 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
       toast.success('Đã cập nhật trạng thái yêu cầu dịch vụ.');
     } catch (err) {
       toast.error(errorText(err));
+    } finally {
+      setSavingId('');
+    }
+  }
+
+  async function assignRequest(request: ManagerRequest, input: RequestAssignmentInput) {
+    setSavingId(request.id);
+    try {
+      const updated = await managerApi.assignRequest(request.id, input);
+      setRequests(current => current.map(item => item.id === updated.id ? updated : item));
+      toast.success(input.assigneeId ? `Đã phân công cho ${input.assigneeName ?? 'nhân viên'}.` : 'Đã cập nhật (bỏ phân công).');
+      return true;
+    } catch (err) {
+      toast.error(errorText(err));
+      return false;
     } finally {
       setSavingId('');
     }
@@ -295,6 +327,13 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
         onConfirm={note => void updateRequest(pendingAction.request, pendingAction.action.status, note)}
       />
     )}
+    {assigning && (
+      <RequestAssignModal
+        request={assigning}
+        onClose={() => setAssigning(null)}
+        onSubmit={input => assignRequest(assigning, input)}
+      />
+    )}
 
     <PageHeader
       title={heading.title}
@@ -312,6 +351,7 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
           <StatCard label="Cư dân" value={dash(overview.residentCount)} icon={<Users className="w-5 h-5" />} />
           <StatCard label="Khách chờ duyệt" value={dash(visitors.filter(isManagerPending).length)} icon={<ClipboardList className="w-5 h-5" />} tone="warning" />
           <StatCard label="Yêu cầu đang mở" value={dash(overview.openRequests)} icon={<Wrench className="w-5 h-5" />} tone="warning" />
+          <StatCard label="Quá hạn xử lý" value={dash(requests.filter(request => request.overdue).length)} icon={<AlarmClock className="w-5 h-5" />} tone="danger" to="/operations/yeu-cau" />
           <StatCard label="Lịch chờ duyệt" value={dash(bookings.filter(booking => booking.status === 'PENDING').length)} icon={<CalendarDays className="w-5 h-5" />} tone="warning" />
           <StatCard label="Tiện ích hoạt động" value={dash(overview.activeFacilities)} icon={<ClipboardList className="w-5 h-5" />} tone="success" />
           <StatCard label="Thông báo toàn khu" value={dash(overview.generalNotifications)} icon={<Bell className="w-5 h-5" />} />
@@ -405,13 +445,20 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
           <select className="form-input compact" value={requestFilter} onChange={event => setRequestFilter(event.target.value as RequestFilter)} aria-label="Lọc yêu cầu dịch vụ">
             <option value="OPEN">Đang cần xử lý</option><option value="ALL">Tất cả trạng thái</option><option value="DONE">Hoàn tất</option><option value="CANCELLED">Đã hủy</option>
           </select>
+          <select className="form-input compact" value={priorityFilter} onChange={event => setPriorityFilter(event.target.value as PriorityFilter)} aria-label="Lọc theo mức ưu tiên">
+            <option value="ALL">Mọi mức ưu tiên</option>
+            {(['URGENT', 'HIGH', 'NORMAL', 'LOW'] as const).map(priority => <option key={priority} value={priority}>{PRIORITY_LABEL[priority]}</option>)}
+          </select>
+          <label className="rq-check"><input type="checkbox" checked={overdueOnly} onChange={event => setOverdueOnly(event.target.checked)} /> Chỉ quá hạn</label>
           <span className="ml-auto text-xs text-muted">{visibleRequests.length} yêu cầu</span>
         </div>
         {loading ? <div className="panel"><LoadingState /></div> : blocked ? null : visibleRequests.length ? <div className="request-list">{visibleRequests.map(request => {
           const actions = requestActions(request.status);
-          return <article className="request-card" key={request.id}>
+          const priority = request.priority ?? 'NORMAL';
+          const open = request.status === 'NEW' || request.status === 'PROCESSING';
+          return <article className={`request-card${request.overdue ? ' rq-overdue' : ''}`} key={request.id}>
             <div className="request-card-main">
-              <div className="row"><Badge tone="primary">{nhanLoai(request.category)}</Badge><span className="text-sm text-muted">Căn hộ {request.apartmentCode}</span></div>
+              <div className="row"><Badge tone="primary">{nhanLoai(request.category)}</Badge><span className={priority === 'LOW' ? 'rq-priority-low' : undefined}><Badge tone={PRIORITY_TONE[priority]}>{PRIORITY_LABEL[priority]}</Badge></span>{request.overdue && <Badge tone="danger" dot>Quá hạn</Badge>}<span className="text-sm text-muted">Căn hộ {request.apartmentCode}</span></div>
               <h3 className="request-card-title">{request.title}</h3>
               <p className="request-card-detail">{request.detail || 'Cư dân chưa cung cấp mô tả chi tiết.'}</p>
               <div className="request-card-meta"><span>Gửi lúc {timeText(request.createdAt)}</span><span>Cập nhật {timeText(request.updatedAt)}</span></div>
@@ -421,6 +468,13 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
             </div>
             <div className="request-card-actions">
               <div className="request-card-status"><span className="request-card-label">Trạng thái</span><Badge tone={statusTone(request.status)}>{requestStatusText(request.status)}</Badge></div>
+              <div className="rq-assign">
+                <div className="rq-assign-row"><span className="request-card-label">Phụ trách</span><span className={request.assigneeName ? 'font-semibold' : 'text-muted'}>{request.assigneeName ?? 'Chưa phân công'}</span></div>
+                <div className="rq-assign-row"><span className="request-card-label">Hạn xử lý</span>{request.dueAt
+                  ? <span className={`tabular${request.overdue ? ' text-danger font-semibold' : ''}`}>{timeText(request.dueAt)}</span>
+                  : <span className="text-muted">Chưa đặt</span>}</div>
+                {open && <button className="btn btn-secondary btn-sm" disabled={savingId === request.id} onClick={() => setAssigning(request)}><UserCheck className="w-4 h-4" /> Phân công</button>}
+              </div>
               <div>
                 <span className="request-card-label">Thao tác</span>
                 {actions.length > 0

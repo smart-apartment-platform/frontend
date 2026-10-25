@@ -5,24 +5,35 @@ import { patrolGuardApi } from '../api/patrol';
 const CHU_KY_MS = 60_000;
 
 /**
- * Bảo vệ ngoài ca chỉ xem (spec Q5). Chỉ người CHỈ có SECURITY mới bị khóa; lỗi khi hỏi thì
- * không khóa giao diện — gateway vẫn chặn thật, đây chỉ để nút hiện đúng trạng thái.
+ * Ban quản lý (MANAGER không kèm SECURITY/ADMIN) chỉ XEM cảnh báo, sự cố, lịch sử ra vào:
+ * gateway mở GET các API này cho MANAGER, mọi lệnh ghi vẫn chỉ dành cho bảo vệ.
  */
-export function useTrongCa(): { chiXem: boolean } {
+export function laBanQuanLyChiXem(roles: string[]): boolean {
+  return roles.includes('MANAGER') && !roles.includes('SECURITY') && !roles.includes('ADMIN');
+}
+
+/**
+ * Cờ chỉ xem cho nhóm màn hình bảo vệ.
+ * - Ban quản lý: luôn chỉ xem (`banQuanLy = true`).
+ * - Bảo vệ ngoài ca chỉ xem (spec Q5). Chỉ người CHỈ có SECURITY mới bị khóa; lỗi khi hỏi thì
+ *   không khóa giao diện — gateway vẫn chặn thật, đây chỉ để nút hiện đúng trạng thái.
+ */
+export function useTrongCa(): { chiXem: boolean; banQuanLy: boolean } {
   const { user } = useAuth();
   const roles = user?.roles ?? [];
+  const banQuanLy = laBanQuanLyChiXem(roles);
   const apDung = roles.includes('SECURITY') && !roles.includes('ADMIN') && !roles.includes('MANAGER');
-  const [chiXem, setChiXem] = useState(false);
+  const [ngoaiCa, setNgoaiCa] = useState(false);
 
   useEffect(() => {
-    if (!apDung) { setChiXem(false); return; }
+    if (!apDung) { setNgoaiCa(false); return; }
     let huy = false;
     const tai = async () => {
       try {
         const k = await patrolGuardApi.trongCa();
-        if (!huy) setChiXem(k.batBuoc && !k.dangTrongCa);
+        if (!huy) setNgoaiCa(k.batBuoc && !k.dangTrongCa);
       } catch {
-        if (!huy) setChiXem(false);
+        if (!huy) setNgoaiCa(false);
       }
     };
     void tai();
@@ -30,5 +41,5 @@ export function useTrongCa(): { chiXem: boolean } {
     return () => { huy = true; window.clearInterval(id); };
   }, [apDung]);
 
-  return { chiXem };
+  return { chiXem: banQuanLy || ngoaiCa, banQuanLy };
 }

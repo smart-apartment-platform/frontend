@@ -3,6 +3,7 @@ import { residentsApi } from './residents';
 import { invoicesApi } from './invoices';
 import { managerApi } from './manager';
 import { accessApi } from './access';
+import { alertsApi } from './alerts';
 
 /**
  * Số liệu cho bảng điều khiển.
@@ -52,6 +53,10 @@ export interface SoLieuBangDieuKhien {
   khachTrongChungCu: ChiSo;
   luotVaoHomNay: ChiSo;
   luotRaHomNay: ChiSo;
+  /** Sự cố an ninh OPEN|INVESTIGATING. null = không tải được (không làm hỏng cả bảng điều khiển). */
+  suCoDangMo: ChiSo | null;
+  /** Cảnh báo AI tại cổng còn MOI. null = không tải được. */
+  canhBaoChuaXuLy: ChiSo | null;
 }
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -65,13 +70,18 @@ const conNo = (status: string, dueDate: string) =>
   status === 'UNPAID' || status === 'PROCESSING' || status === 'OVERDUE'
   || (status === 'UNPAID' && dueDate < todayISO());
 
+/** Số an ninh là phần phụ: lỗi (403/404 khi backend chưa mở quyền) chỉ làm ô đó hiện "—". */
+const hoacNull = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
+
 export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
-  const [canHo, cuDan, hoaDon, quanLy, homNay] = await Promise.all([
+  const [canHo, cuDan, hoaDon, quanLy, homNay, suCo, canhBao] = await Promise.all([
     apartmentsApi.list(),
     residentsApi.list(),
     invoicesApi.list(),
     managerApi.overview(),
     accessApi.today(),
+    hoacNull(accessApi.incidents()),
+    hoacNull(alertsApi.demMoi()),
   ]);
 
   const daThu = hoaDon.filter(i => i.status === 'PAID').reduce((s, i) => s + i.total, 0);
@@ -107,5 +117,9 @@ export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
     khachTrongChungCu: { giaTri: homNay.visitorsInside, that: true },
     luotVaoHomNay: { giaTri: homNay.entriesToday, that: true },
     luotRaHomNay: { giaTri: homNay.exitsToday, that: true },
+    suCoDangMo: suCo && {
+      giaTri: suCo.filter(i => i.status === 'OPEN' || i.status === 'INVESTIGATING').length, that: true,
+    },
+    canhBaoChuaXuLy: canhBao && { giaTri: canhBao.soLuong, that: true },
   };
 }
