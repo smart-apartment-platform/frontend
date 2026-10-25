@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Receipt } from 'lucide-react';
+import { Panel, EmptyState } from './ui';
 
 /**
  * Thu phí — biểu đồ tròn (donut) hai phần.
@@ -43,60 +45,56 @@ export default function BieuDoThuPhi({ daThu, chuaThu }: { daThu: number; chuaTh
         aria-label={`${TEN[phan]}: ${giaTri.toLocaleString('vi-VN')} nghìn đồng, ${Math.round(pct(giaTri))}%`}
         onMouseEnter={() => setHover(phan)} onMouseLeave={() => setHover(null)}
         onFocus={() => setHover(phan)} onBlur={() => setHover(null)}
-        style={{ transition: 'opacity .12s', opacity: hover && hover !== phan ? 0.45 : 1, cursor: 'default' }}
+        style={{ opacity: hover && hover !== phan ? 0.45 : 1 }}
       />
     );
   };
 
   if (!tong) {
     return (
-      <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem' }}>
-        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.75rem' }}>Thu phí</div>
-        <div role="status" style={{ color: 'var(--text-muted)', fontSize: '0.85rem', padding: '1rem 0' }}>Chưa có hóa đơn nào.</div>
-      </div>
+      <Panel title="Thu phí">
+        <div role="status">
+          <EmptyState icon={<Receipt className="w-5 h-5" />} title="Chưa có hóa đơn nào"
+            description="Khi phát hành hóa đơn, tỷ lệ đã thu sẽ hiện ở đây." />
+        </div>
+      </Panel>
     );
   }
 
   return (
-    <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-      <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Thu phí</div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap', flex: 1 }}>
-        <div style={{ position: 'relative', width: 120, height: 120, flexShrink: 0 }}>
-          <svg width="120" height="120" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }} aria-hidden={false}>
+    <Panel title="Thu phí">
+      <div className="row gap-5 flex-1">
+        <div className="donut">
+          <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden={false}>
             {cung('daThu', daThu, 0)}
             {cung('chuaThu', chuaThu, (daThu / tong) * CHU_VI)}
           </svg>
           {/* Con số nằm giữa mới là thứ để đọc — vòng tròn chỉ để nhìn nhanh. */}
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-            <span style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>{tiLeThu}%</span>
-            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>đã thu</span>
+          <div className="donut-center">
+            <span className="chart-big tabular">{tiLeThu}%</span>
+            <span className="text-muted donut-sub">đã thu</span>
           </div>
         </div>
 
         {/* Cả hai giá trị luôn hiển thị — không giấu sau hover. */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem', minWidth: 0, flex: 1 }}>
+        <div className="stack-sm flex-1">
           {(['daThu', 'chuaThu'] as Phan[]).map(k => {
             const v = k === 'daThu' ? daThu : chuaThu;
             return (
-              <div key={k} style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, background: MAU[k], flexShrink: 0, alignSelf: 'center' }} />
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{TEN[k]}</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
-                  {v.toLocaleString('vi-VN')}k
-                </span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', minWidth: 34, textAlign: 'right' }}>
-                  {Math.round(pct(v))}%
-                </span>
+              <div key={k} className="donut-row">
+                <span className="swatch" style={{ background: MAU[k] }} />
+                <span className="text-secondary donut-label">{TEN[k]}</span>
+                <span className="ml-auto font-bold text-primary tabular">{v.toLocaleString('vi-VN')}k</span>
+                <span className="text-muted tabular donut-pct">{Math.round(pct(v))}%</span>
               </div>
             );
           })}
-          <div style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.5rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-            <span style={{ color: 'var(--text-secondary)' }}>Tổng phát hành</span>
-            <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{tong.toLocaleString('vi-VN')}k</span>
+          <div className="chart-foot">
+            <span className="text-secondary">Tổng phát hành</span>
+            <span className="font-bold text-primary tabular">{tong.toLocaleString('vi-VN')}k</span>
           </div>
         </div>
       </div>
-    </div>
+    </Panel>
   );
 }

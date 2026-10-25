@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, type LucideIcon } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee } from '../auth/permissions';
@@ -101,6 +101,16 @@ function visibleNav(roles: string[]): NavEntry[] {
   });
 }
 
+/** Thanh đáy trên điện thoại cho cư dân — bốn việc hay dùng nhất, còn lại nằm trong "Thêm". */
+const RESIDENT_BOTTOM: NavLeaf[] = [
+  { path: '/tong-quan', icon: Home, label: 'Tổng quan' },
+  { path: '/phi-cua-toi', icon: Receipt, label: 'Hóa đơn' },
+  { path: '/resident/visitors', icon: Users, label: 'Khách' },
+  { path: '/resident/requests', icon: Wrench, label: 'Yêu cầu' },
+];
+
+const ROLE_LABEL: Record<string, string> = { ADMIN: 'Quản trị viên', MANAGER: 'Ban quản lý', SECURITY: 'Bảo vệ', RESIDENT: 'Cư dân' };
+
 const OPEN_GROUPS_KEY = 'nav-open-groups';
 function readOpenGroups(): string[] {
   try {
@@ -174,7 +184,7 @@ export function Layout() {
   // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
   // nên hiển thị tên đăng nhập và vẽ chữ cái đầu thay cho ảnh.
   const tenHienThi = user?.username ?? '';
-  const vaiTro = user?.roles.join(', ') ?? '';
+  const vaiTro = roles.map(r => ROLE_LABEL[r] ?? r).join(', ');
   const chuCaiDau = tenHienThi.slice(0, 1).toUpperCase();
 
   // Khẩn cấp: bảo vệ xử lý (còi + nút), quản lý chỉ được báo (spec 2026-10-05 mục 6.1).
@@ -185,30 +195,34 @@ export function Layout() {
   const nhanRealtime = isGuard || roles.includes('MANAGER') || roles.includes('ADMIN');
   useEffect(() => (nhanRealtime ? openRealtime() : undefined), [nhanRealtime]);
 
+  // Tên trang hiện tại trên header (nhóm menu làm breadcrumb) — lấy từ chính mục menu đang active.
+  const activeLeaf = nav.flatMap(e => isGroup(e) ? e.children : [e]).find(e => e.path === activePath);
+  const isResident = roles.includes('RESIDENT');
+  const bottomItems = isResident ? RESIDENT_BOTTOM.filter(item => canSee(item.path, roles)) : [];
+  const showBell = isResident && canSee('/resident/notifications', roles);
+
   return (
-    <div className="app-container">
+    <div className={`app-container ${bottomItems.length ? 'has-bottom-nav' : ''} ${isGuard ? 'role-security' : ''}`}>
       {isMobileMenuOpen && (
         <div className="mobile-overlay" onClick={() => setIsMobileMenuOpen(false)}></div>
       )}
 
       {/* Sidebar */}
-      <aside className={`sidebar ${isMobileMenuOpen ? 'open' : ''}`}>
+      <aside className={`sidebar ${isMobileMenuOpen ? 'open' : ''}`} aria-label="Menu chính">
         <div className="sidebar-logo">
           <Shield className="w-6 h-6 icon-glow" />
           <span>SmartRes</span>
-          <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(false)} style={{ marginLeft: 'auto' }}>
+          <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(false)} style={{ marginLeft: 'auto' }} aria-label="Đóng menu">
             <X className="w-5 h-5" />
           </button>
         </div>
         
         <nav className="sidebar-nav">
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.05em', paddingLeft: '0.5rem' }}>
-            Menu Chính
-          </div>
+          <div className="nav-group-label">Menu chính</div>
           {nav.map(entry => {
             if (!isGroup(entry)) {
               return (
-                <Link key={entry.path} to={entry.path} className={`nav-item ${activePath === entry.path ? 'active' : ''}`}>
+                <Link key={entry.path} to={entry.path} aria-current={activePath === entry.path ? 'page' : undefined} className={`nav-item ${activePath === entry.path ? 'active' : ''}`}>
                   <entry.icon className="w-5 h-5" />
                   {entry.label}
                   <NavBadge count={badges[entry.path]} />
@@ -243,7 +257,7 @@ export function Layout() {
                 {open && (
                   <div className="nav-sub">
                     {entry.children.map(child => (
-                      <Link key={child.path} to={child.path}
+                      <Link key={child.path} to={child.path} aria-current={activePath === child.path ? 'page' : undefined}
                         className={`nav-item nav-sub-item ${activePath === child.path ? 'active' : ''}`}>
                         <child.icon className="w-4 h-4" />
                         {child.label}
@@ -263,34 +277,41 @@ export function Layout() {
         {showEmergency && <EmergencyAlertBar canAct={isGuard} />}
         {nhanRealtime && <AlertToasts />}
         <header className="top-header">
-          <div className="flex items-center gap-2">
-            <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(true)}>
+          <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
+            <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(true)} aria-label="Mở menu">
               <Menu className="w-6 h-6" />
             </button>
-            <div className="mobile-only sidebar-logo" style={{ border: 'none', padding: 0 }}>
-               <Shield className="w-5 h-5 icon-glow" />
-            </div>
+            {activeLeaf && (
+              <div className="header-title">
+                {activeGroup && <nav className="breadcrumb hide-on-mobile" aria-label="Vị trí"><span>{activeGroup.label}</span></nav>}
+                <span className="header-page-title truncate">{activeLeaf.label}</span>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 md-gap-4">
+          <div className="flex items-center gap-2">
             {/* Theme Toggle */}
-            <div className="theme-toggle" onClick={toggleTheme}>
+            <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}>
               <div className="theme-toggle-slider" style={{ transform: isDark ? 'translateX(0)' : 'translateX(36px)' }}></div>
               <div className={`theme-icon ${isDark ? 'active' : ''}`}><Moon className="w-4 h-4" /></div>
               <div className={`theme-icon ${!isDark ? 'active' : ''}`}><Sun className="w-4 h-4" /></div>
-            </div>
-            
-            <button className="btn-icon hide-on-mobile"><Bell className="w-5 h-5" /></button>
-            <button className="btn-icon hide-on-mobile"><Settings className="w-5 h-5" /></button>
-            
+            </button>
+
+            {showBell && (
+              <Link to="/resident/notifications" className="btn-icon" aria-label="Thông báo" style={{ position: 'relative' }}>
+                <Bell className="w-5 h-5" />
+                {!!badges['/resident/notifications'] && <span className="nav-badge header-badge">{badges['/resident/notifications']}</span>}
+              </Link>
+            )}
+
             {/* User Profile Dropdown */}
             <div className="user-profile-box" ref={dropdownRef} style={{ position: 'relative' }}>
-              <div 
-                className="flex items-center gap-3" 
-                style={{ cursor: 'pointer', padding: '0.25rem 0.5rem', borderRadius: 'var(--radius-md)', transition: 'background 0.2s' }}
+              <button
+                type="button"
+                className="flex items-center gap-3 user-menu-trigger"
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--surface-border)'}
-                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                aria-haspopup="menu"
+                aria-expanded={isDropdownOpen}
               >
                 <div className="hide-on-mobile" style={{ textAlign: 'right' }}>
                   <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>{tenHienThi}</div>
@@ -302,22 +323,23 @@ export function Layout() {
                   </div>
                   <ChevronDown className="w-4 h-4 hide-on-mobile" style={{ color: 'var(--text-muted)', transition: 'transform 0.2s', transform: isDropdownOpen ? 'rotate(180deg)' : 'rotate(0)' }} />
                 </div>
-              </div>
+              </button>
 
               {/* Dropdown Menu */}
               {isDropdownOpen && (
-                <div className="dropdown-menu fade-in">
+                <div className="dropdown-menu fade-in" role="menu">
                   <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--surface-border)', display: 'flex', flexDirection: 'column' }} className="mobile-only">
                     <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{tenHienThi}</span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{vaiTro}</span>
                   </div>
-                  <Link to="/profile" className="dropdown-item">
+                  <Link to="/profile" className="dropdown-item" role="menuitem">
                     <UserIcon className="w-4 h-4" /> Hồ sơ của tôi
                   </Link>
                   <div style={{ height: '1px', background: 'var(--surface-border)', margin: '4px 0' }}></div>
                   <button
                     className="dropdown-item text-danger w-full text-left"
                     style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+                    role="menuitem"
                     onClick={() => { void logout(); }}
                   >
                     <LogOut className="w-4 h-4" /> Đăng xuất
@@ -332,6 +354,22 @@ export function Layout() {
           <Outlet />
         </div>
       </main>
+
+      {bottomItems.length > 0 && (
+        <nav className="bottom-nav" aria-label="Điều hướng nhanh">
+          {bottomItems.map(item => (
+            <Link key={item.path} to={item.path} className={activePath === item.path ? 'active' : ''} aria-current={activePath === item.path ? 'page' : undefined}>
+              <item.icon className="w-5 h-5" />
+              {item.label}
+              <NavBadge count={badges[item.path]} />
+            </Link>
+          ))}
+          <button type="button" onClick={() => setIsMobileMenuOpen(true)}>
+            <MoreHorizontal className="w-5 h-5" />
+            Thêm
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

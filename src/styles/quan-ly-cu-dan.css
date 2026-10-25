@@ -1,0 +1,88 @@
+/* Nhóm trang QUẢN LÝ CƯ DÂN & CĂN HỘ (cư dân, căn hộ, hộ gia đình).
+   Chỉ chứa phần riêng của nhóm; phần dùng chung nằm cuối src/index.css. */
+
+/* Ảnh đại diện nhỏ trong bảng */
+.ql-avatar { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--primary-light); color: var(--primary-color); font-weight: 700; border: 1px solid var(--surface-border); }
+.ql-person { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+
+/* Ô tải ảnh đại diện trong form cư dân */
+.ql-avatar-upload { position: relative; display: block; width: 80px; height: 80px; border-radius: 50%; cursor: pointer; flex-shrink: 0; }
+.ql-avatar-upload:focus-within { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.ql-avatar-upload img, .ql-avatar-upload .ql-avatar-empty { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid var(--surface-border); }
+.ql-avatar-upload .ql-avatar-empty { display: grid; place-items: center; border-style: dashed; background: var(--surface-hover); color: var(--text-muted); }
+.ql-avatar-upload .ql-avatar-busy { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--surface-solid) 70%, transparent); color: var(--primary-color); }
+.ql-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Khối thông tin phụ (CCCD đã xác thực, ghi chú…) */
+.ql-subtle-box { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-hover); border: 1px solid var(--surface-border); }
+
+/* Nút lọc dạng thẻ số liệu (kiểm tra hồ sơ tạm trú) */
+.ql-filter-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.ql-filter-card { text-align: left; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--surface-border); background: transparent; color: var(--text-primary); cursor: pointer; font: inherit; }
+.ql-filter-card:hover { background: var(--surface-hover); }
+.ql-filter-card[aria-pressed="true"] { border-color: var(--tone-color, var(--primary-color)); background: var(--surface-hover); }
+.ql-filter-card:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.ql-filter-card .ql-filter-value { font-size: 1.3rem; font-weight: 800; color: var(--tone-color, var(--primary-color)); }
+
+/* Ô nhập có tiền tố (mã căn: "A1-" + số phòng) */
+.ql-prefix-input { display: flex; align-items: stretch; }
+.ql-prefix-input .ql-prefix { display: flex; align-items: center; padding: 0 .75rem; border: 1px solid var(--surface-border); border-right: 0; border-radius: var(--radius-md) 0 0 var(--radius-md); background: var(--surface-hover); color: var(--text-secondary); font-weight: 600; }
+.ql-prefix-input .form-input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.ql-check { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; font-weight: 500; }
+
+/* Thanh tỷ lệ lấp đầy căn hộ */
+.ql-occupancy-bar { display: flex; height: 10px; border-radius: var(--radius-full); overflow: hidden; background: var(--surface-border); }
+.ql-occupancy-bar > span { transition: width .6s ease; }
+.ql-legend { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--text-xs); color: var(--text-muted); }
+.ql-legend i { width: 8px; height: 8px; border-radius: 2px; }
+.ql-stat-inline { text-align: center; }
+.ql-stat-inline strong { display: block; font-size: 1.5rem; line-height: 1; }
+
+/* Lưới thẻ căn hộ + khung chi tiết bên phải. --block-color lấy từ dữ liệu tòa. */
+.ql-apt-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.ql-apt-layout.has-detail { grid-template-columns: minmax(0, 1fr) 320px; }
+.ql-apt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.ql-apt-card { position: relative; overflow: hidden; display: block; width: 100%; text-align: left; font: inherit; color: var(--text-primary); padding: var(--space-4); border-radius: var(--radius-lg); border: 2px solid var(--surface-border); background: var(--surface-solid); box-shadow: var(--shadow-sm); cursor: pointer; transition: border-color .18s, transform .18s, box-shadow .18s; }
+.ql-apt-card:hover { border-color: color-mix(in srgb, var(--block-color) 45%, transparent); transform: translateY(-2px); }
+.ql-apt-card:focus-visible { outline: 2px solid var(--block-color); outline-offset: 2px; }
+.ql-apt-card[aria-pressed="true"] { border-color: var(--block-color); background: color-mix(in srgb, var(--block-color) 6%, var(--surface-solid)); box-shadow: 0 4px 16px color-mix(in srgb, var(--block-color) 18%, transparent); }
+.ql-apt-card .ql-block-tag { position: absolute; top: 0; right: 0; padding: .25rem .75rem; border-radius: 0 var(--radius-md) 0 var(--radius-md); background: var(--block-color); color: #fff; font-size: .7rem; font-weight: 800; letter-spacing: .06em; }
+.ql-apt-card .ql-apt-number { font-size: 1.25rem; font-weight: 800; margin-top: .25rem; }
+.ql-apt-card .ql-apt-specs { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; font-size: .78rem; color: var(--text-secondary); }
+.ql-apt-card .ql-apt-specs span { display: inline-flex; align-items: center; gap: .3rem; }
+.ql-apt-card .ql-apt-fee { font-size: .78rem; font-weight: 700; color: var(--block-color); }
+.ql-apt-card .ql-apt-resident { display: flex; align-items: center; gap: .35rem; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px dashed var(--surface-border); font-size: var(--text-xs); color: var(--text-secondary); }
+
+.ql-apt-detail { position: sticky; top: 0; overflow: hidden; }
+.ql-apt-detail-head { position: relative; padding: var(--space-5); color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--block-color) 87%, transparent), color-mix(in srgb, var(--block-color) 53%, transparent)); }
+.ql-apt-detail-head .eyebrow { color: rgba(255, 255, 255, .7); }
+.ql-apt-detail-head .ql-apt-big { font-size: 2rem; font-weight: 900; line-height: 1; margin-top: var(--space-3); }
+.ql-apt-detail-head .btn-icon { position: absolute; top: var(--space-3); right: var(--space-3); color: #fff; background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .25); }
+.ql-apt-detail .kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.ql-apt-detail .kv-grid > div { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-hover); border: 1px solid var(--surface-border); }
+
+/* Hộ gia đình: khối thành viên trong form và dòng mở rộng trong bảng */
+.ql-member { padding: var(--space-4); border: 1px solid var(--surface-border); border-radius: var(--radius-md); background: var(--surface-hover); }
+.ql-member .form-group { margin-bottom: var(--space-3); }
+tr.ql-expand-row > td { background: var(--surface-hover); padding-top: var(--space-3); padding-bottom: var(--space-3); }
+tr.ql-expand-row:hover { background: transparent; }
+.ql-member-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-2); }
+.ql-member-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-solid); border: 1px solid var(--surface-border); min-width: 0; }
+
+@media (max-width: 1024px) {
+  .ql-apt-layout.has-detail { grid-template-columns: minmax(0, 1fr); }
+  /* Màn hẹp: khung chi tiết lên trên lưới để thấy ngay sau khi chọn thẻ. */
+  .ql-apt-detail { position: static; order: -1; }
+}
+@media (max-width: 768px) {
+  .ql-apt-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+.kv-grid .span-2 { grid-column: 1 / -1; }
+/* Trang dùng .stack-lg nên thanh công cụ không cần lề dưới riêng. */
+.ql-page > .toolbar { margin-bottom: 0; }
+.ql-page > .page-header { margin-bottom: 0; }
+.ql-between { justify-content: space-between; }
+.ql-big-stat { font-size: 2rem; font-weight: 800; line-height: 1; }
+.ql-occupancy-rest { flex: 1; background: color-mix(in srgb, var(--success-color) 27%, transparent); }
+.ql-apt-detail dt { display: flex; align-items: center; gap: .3rem; }
+.ql-nowrap { white-space: nowrap; }
