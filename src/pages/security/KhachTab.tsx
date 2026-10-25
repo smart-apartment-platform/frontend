@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AlertTriangle, Camera, CameraOff, CheckCircle2, LogIn, LogOut, Phone, RefreshCw, ShieldX, UserPlus, Users2, XCircle } from 'lucide-react';
+import { AlertTriangle, Camera, CameraOff, CheckCircle2, LogIn, LogOut, Phone, RefreshCw, UserPlus, Users2, XCircle } from 'lucide-react';
 import { QuetQrCamera } from './QuetQrCamera';
 import { accessApi, type GateScanResult, type InsideVisitor } from '../../api/access';
 import { visitorsApi, type Visitor } from '../../api/visitors';
 import { ApiError } from '../../api/client';
-import { errorText, h2Style, panelStyle, timeText, useSecurityOutlet } from './shared';
+import { Alert, Badge, EmptyState, Field, Modal, Panel, Skeleton } from '../../components/ui';
+import { errorText, timeText, useSecurityOutlet } from './shared';
+import { Verdict } from './Verdict';
 
 /** Lý do từ ScanService (không dấu) → câu hiển thị. Lý do lạ hiện nguyên văn. */
 const LY_DO_QUET: Record<string, string> = {
@@ -49,6 +51,9 @@ export function KhachTab() {
   const [enteredCodes, setEnteredCodes] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [loi, setLoi] = useState('');
+  const [hoi, setHoi] = useState<{ kind: 'xacNhan' | 'tuChoi'; v: Visitor; note: string; reason: string } | null>(null);
 
   const loadSeq = useRef(0);
   const load = useCallback(async (quiet = false) => {
@@ -67,8 +72,9 @@ export function KhachTab() {
       setEnteredCodes(new Set(ev
         .filter(e => e.direction === 'IN' && e.decision === 'ALLOWED' && e.accessMethod === 'GATE_SCAN')
         .map(e => e.identifier.replace(/[\s-]/g, '').toUpperCase())));
-    } catch (err) { if (!quiet) notify(errorText(err), 'error'); }
-  }, [notify]);
+      setLoi(''); setLoaded(true);
+    } catch (err) { if (!quiet) { setLoi(errorText(err)); setLoaded(true); } }
+  }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp theo refreshKey của layout
   useEffect(() => { void load(); }, [refreshKey]);
@@ -126,104 +132,122 @@ export function KhachTab() {
     } finally { setBusyId(''); await load(); }
   }
 
-  function confirmByPhone(v: Visitor) {
-    const note = window.prompt(`Đã gọi xác nhận với ai cho khách ${v.fullName}? (ví dụ: chị Lan 0905…)`)?.trim();
-    if (!note) return;
-    void act(v, () => visitorsApi.decide(v.id, { decision: 'DUYET', note }), 'Đã ghi nhận xác nhận qua điện thoại.');
-  }
-  function rejectForResident(v: Visitor) {
-    const reason = window.prompt(`Lý do cư dân từ chối khách ${v.fullName}?`)?.trim();
-    if (!reason) return;
-    const note = window.prompt('Đã gọi xác nhận với ai?')?.trim();
-    if (!note) return;
-    void act(v, () => visitorsApi.decide(v.id, { decision: 'TU_CHOI', reason, note }), 'Đã ghi nhận cư dân từ chối.');
+  /** Hộp thoại hỏi "đã gọi ai" (và lý do từ chối) — thay window.prompt, dễ gõ trên tablet. */
+  function confirmByPhone(v: Visitor) { setHoi({ kind: 'xacNhan', v, note: '', reason: '' }); }
+  function rejectForResident(v: Visitor) { setHoi({ kind: 'tuChoi', v, note: '', reason: '' }); }
+  function guiHoi(e: FormEvent) {
+    e.preventDefault();
+    if (!hoi) return;
+    const note = hoi.note.trim(), reason = hoi.reason.trim();
+    if (!note || (hoi.kind === 'tuChoi' && !reason)) return;
+    const v = hoi.v;
+    setHoi(null);
+    if (hoi.kind === 'xacNhan') void act(v, () => visitorsApi.decide(v.id, { decision: 'DUYET', note }), 'Đã ghi nhận xác nhận qua điện thoại.');
+    else void act(v, () => visitorsApi.decide(v.id, { decision: 'TU_CHOI', reason, note }), 'Đã ghi nhận cư dân từ chối.');
   }
 
+  const verdictTone = result?.kind === 'allowed' ? 'allow' : result?.kind === 'error' ? 'pending' : 'deny';
   const resultText = result && (result.kind === 'allowed'
     ? (result.direction === 'IN' ? 'CHO VÀO' : 'ĐÃ GHI RA')
     : result.kind === 'error' ? 'LỖI – THỬ LẠI' : 'TỪ CHỐI');
-  const resultColor = result?.kind === 'allowed' ? 'var(--success-color)' : result?.kind === 'error' ? 'var(--warning-color)' : 'var(--danger-color)';
 
-  return <div style={{ display: 'grid', gap: '1.25rem' }}>
-    <section className="glass-panel" style={panelStyle}>
-      <h2 style={h2Style}><LogIn className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Quét mã khách</h2>
-      <form onSubmit={submitCode} style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', alignItems: 'end', marginTop: '.75rem' }}>
-        <div role="group" aria-label="Chiều" style={{ display: 'flex', gap: '.35rem' }}>
-          <button type="button" className={`btn ${direction === 'IN' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setDirection('IN')}><LogIn className="w-4 h-4" /> Vào</button>
-          <button type="button" className={`btn ${direction === 'OUT' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setDirection('OUT')}><LogOut className="w-4 h-4" /> Ra</button>
+  return <div className="stack-lg">
+    {loi && <Alert tone="danger" title="Không tải được danh sách khách" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}>Thử lại</button>}>{loi}</Alert>}
+
+    <Panel title="Quét mã khách" icon={<LogIn className="w-4 h-4 text-accent" />}>
+      <form onSubmit={submitCode} className="row items-end">
+        <div role="group" aria-label="Chiều" className="row sec-tight nowrap">
+          <button type="button" aria-pressed={direction === 'IN'} className={`btn ${direction === 'IN' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setDirection('IN')}><LogIn className="w-4 h-4" /> Vào</button>
+          <button type="button" aria-pressed={direction === 'OUT'} className={`btn ${direction === 'OUT' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setDirection('OUT')}><LogOut className="w-4 h-4" /> Ra</button>
         </div>
-        <label className="form-group" style={{ marginBottom: 0, flex: '1 1 220px' }}>Mã khách<input className="form-input" value={code} onChange={e => setCode(e.target.value)} placeholder="Gõ mã 12 ký tự, có hay không có gạch đều được" autoComplete="off" /></label>
+        <Field label="Mã khách" htmlFor="khach-ma" className="m-0 flex-1"><input id="khach-ma" className="form-input" value={code} onChange={e => setCode(e.target.value)} placeholder="Gõ mã 12 ký tự, có hay không có gạch đều được" autoComplete="off" /></Field>
         <button className="btn btn-primary" type="submit" disabled={scanning || chiXem}>{scanning ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Kiểm tra</button>
-      </form>
-      <div style={{ marginTop: '.75rem' }}>
         <button type="button" className="btn btn-secondary" disabled={chiXem} onClick={() => setCameraOn(on => !on)}>
           {cameraOn ? <><CameraOff className="w-4 h-4" /> Tắt camera</> : <><Camera className="w-4 h-4" /> Mở camera quét QR</>}
         </button>
-        {cameraOn && <QuetQrCamera paused={scanning} direction={direction} resetKey={cameraReset} onCode={qr => void scan(qr, direction)} />}
-      </div>
-      {result && <div role="status" style={{ marginTop: '1rem', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: `2px solid ${resultColor}`, display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        {result.kind === 'allowed' ? <CheckCircle2 className="w-8 h-8" style={{ color: resultColor, flexShrink: 0 }} />
-          : result.kind === 'error' ? <AlertTriangle className="w-8 h-8" style={{ color: resultColor, flexShrink: 0 }} />
-          : <ShieldX className="w-8 h-8" style={{ color: resultColor, flexShrink: 0 }} />}
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: resultColor }}>{resultText}</div>
-          {result.kind === 'error'
-            ? <div>{result.reason}</div>
-            : <>
-              <div>{result.fullName ?? 'Không rõ tên'}{result.apartmentCode ? ` · Căn ${result.apartmentCode}` : ''}</div>
-              {result.kind === 'denied' && result.reason && <div style={{ color: 'var(--text-muted)' }}>{LY_DO_QUET[result.reason] ?? result.reason}</div>}
-            </>}
-          <small style={{ color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>Mã {result.code ? `${result.code.slice(0, 4)}…` : '(trống)'} · {result.at.toLocaleTimeString('vi-VN')}</small>
-        </div>
+      </form>
+      {cameraOn && <QuetQrCamera paused={scanning} direction={direction} resetKey={cameraReset} onCode={qr => void scan(qr, direction)} />}
+      {result && <div className="mt-6">
+        <Verdict tone={verdictTone}
+          icon={result.kind === 'error' ? <AlertTriangle aria-hidden /> : undefined}
+          title={resultText}
+          name={result.kind === 'error' ? result.reason : `${result.fullName ?? 'Không rõ tên'}${result.apartmentCode ? ` · Căn ${result.apartmentCode}` : ''}`}
+          meta={result.kind === 'denied' && result.reason ? (LY_DO_QUET[result.reason] ?? result.reason) : undefined}>
+          <span className="verdict-meta">Mã {result.code ? `${result.code.slice(0, 4)}…` : '(trống)'} · {result.at.toLocaleTimeString('vi-VN')}</span>
+        </Verdict>
       </div>}
-    </section>
+    </Panel>
 
-    <section className="glass-panel" style={panelStyle}>
-      <h2 style={h2Style}><UserPlus className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Tạo khách vãng lai</h2>
-      <form onSubmit={createWalkIn} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.65rem', alignItems: 'end', marginTop: '.75rem' }}>
-        <label className="form-group" style={{ marginBottom: 0 }}>Họ tên<input className="form-input" required maxLength={100} value={walkIn.fullName} onChange={e => setWalkIn({ ...walkIn, fullName: e.target.value })} /></label>
-        <label className="form-group" style={{ marginBottom: 0 }}>Số điện thoại<input className="form-input" maxLength={20} value={walkIn.phone} onChange={e => setWalkIn({ ...walkIn, phone: e.target.value })} placeholder="09…" /></label>
-        <label className="form-group" style={{ marginBottom: 0 }}>Căn hộ<input className="form-input" required maxLength={20} value={walkIn.apartmentCode} onChange={e => setWalkIn({ ...walkIn, apartmentCode: e.target.value })} placeholder="A1-101" /></label>
-        <label className="form-group" style={{ marginBottom: 0 }}>Biển số<input className="form-input" maxLength={20} value={walkIn.plateNumber} onChange={e => setWalkIn({ ...walkIn, plateNumber: e.target.value })} placeholder="Không bắt buộc" /></label>
-        <label className="form-group" style={{ marginBottom: 0 }}>Hiệu lực đến<input className="form-input" type="datetime-local" required value={walkIn.validToLocal} onChange={e => setWalkIn({ ...walkIn, validToLocal: e.target.value })} /></label>
+    <Panel title="Tạo khách vãng lai" icon={<UserPlus className="w-4 h-4 text-accent" />}>
+      <form onSubmit={createWalkIn} className="sec-form-row">
+        <Field label="Họ tên" htmlFor="vl-ten" required className="m-0"><input id="vl-ten" className="form-input" required maxLength={100} value={walkIn.fullName} onChange={e => setWalkIn({ ...walkIn, fullName: e.target.value })} /></Field>
+        <Field label="Số điện thoại" htmlFor="vl-sdt" className="m-0"><input id="vl-sdt" className="form-input" type="tel" maxLength={20} value={walkIn.phone} onChange={e => setWalkIn({ ...walkIn, phone: e.target.value })} placeholder="09…" /></Field>
+        <Field label="Căn hộ" htmlFor="vl-can-ho" required className="m-0"><input id="vl-can-ho" className="form-input" required maxLength={20} value={walkIn.apartmentCode} onChange={e => setWalkIn({ ...walkIn, apartmentCode: e.target.value })} placeholder="A1-101" /></Field>
+        <Field label="Biển số" htmlFor="vl-bien-so" className="m-0"><input id="vl-bien-so" className="form-input" maxLength={20} value={walkIn.plateNumber} onChange={e => setWalkIn({ ...walkIn, plateNumber: e.target.value })} placeholder="Không bắt buộc" /></Field>
+        <Field label="Hiệu lực đến" htmlFor="vl-hieu-luc" required className="m-0"><input id="vl-hieu-luc" className="form-input" type="datetime-local" required value={walkIn.validToLocal} onChange={e => setWalkIn({ ...walkIn, validToLocal: e.target.value })} /></Field>
         <button className="btn btn-primary" type="submit" disabled={creating || chiXem}>{creating ? <RefreshCw className="w-4 h-4 spin" /> : <UserPlus className="w-4 h-4" />} Tạo lượt</button>
       </form>
-    </section>
+    </Panel>
 
-    <section className="glass-panel" style={panelStyle}>
-      <h2 style={h2Style}><Phone className="w-4 h-4" style={{ color: 'var(--warning-color)' }} /> Đang chờ cư dân xác nhận <span style={{ color: 'var(--text-muted)', fontSize: '.8rem', fontWeight: 400 }}>· tự cập nhật 5 giây</span></h2>
-      {pending.length ? pending.map(v => <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '.8rem 0', borderTop: '1px solid var(--surface-border)', flexWrap: 'wrap' }}>
-        <div><b>{v.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {v.apartmentCode}{v.phone ? ` · ${v.phone}` : ''} · tạo {timeText(v.validFrom)}</small>
-          {v.status === 'TU_CHOI' && <small style={{ display: 'block', color: 'var(--danger-color)' }}>Từ chối: {v.rejectReason}</small>}</div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          {v.status === 'CHO_DUYET' && <>
-            <span className="badge badge-warning">Chờ cư dân</span>
-            <button className="btn btn-secondary" disabled={busyId === v.id || chiXem} onClick={() => confirmByPhone(v)}><Phone className="w-4 h-4" /> Đã xác nhận qua điện thoại</button>
-            <button className="btn btn-secondary" disabled={busyId === v.id || chiXem} onClick={() => rejectForResident(v)}><XCircle className="w-4 h-4" /> Từ chối hộ</button>
-            <button className="btn btn-secondary" disabled={busyId === v.id || chiXem} onClick={() => void act(v, () => visitorsApi.cancel(v.id), 'Đã hủy lượt khách.')}>Hủy</button>
-          </>}
-          {v.status === 'HIEU_LUC' && <>
-            <span className="badge badge-success">{v.approvalMethod === 'BAO_VE_GOI_DIEN' ? 'Đã xác nhận qua điện thoại' : 'Cư dân đã đồng ý'}</span>
-            <button className="btn btn-primary" disabled={scanning || chiXem} onClick={() => void scan(v.code, 'IN')}><LogIn className="w-4 h-4" /> Cho vào</button>
-          </>}
-          {v.status === 'TU_CHOI' && <button className="btn btn-secondary" onClick={() => setHidden(h => new Set(h).add(v.id))}>Ẩn</button>}
-        </div>
-      </div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Không có khách vãng lai đang chờ.</p>}
-    </section>
+    <Panel className={pending.some(v => v.status === 'HIEU_LUC') ? 'is-urgent' : ''} title="Đang chờ cư dân xác nhận" icon={<Phone className="w-4 h-4 text-warning" />} actions={<span className="text-xs text-muted">Tự cập nhật 5 giây</span>}>
+      {!loaded ? <Skeleton lines={3} />
+        : pending.length ? pending.map(v => <div key={v.id} className="list-row flex-wrap">
+          <div className="flex-1">
+            <b>{v.fullName}</b>
+            <span className="sec-sub">Căn {v.apartmentCode}{v.phone ? ` · ${v.phone}` : ''} · tạo {timeText(v.validFrom)}</span>
+            {v.status === 'TU_CHOI' && <span className="sec-sub text-danger">Từ chối: {v.rejectReason}</span>}
+          </div>
+          <div className="row sec-tight">
+            {v.status === 'CHO_DUYET' && <>
+              <Badge tone="warning">Chờ cư dân</Badge>
+              <button className="btn btn-secondary" disabled={busyId === v.id || chiXem} onClick={() => confirmByPhone(v)}><Phone className="w-4 h-4" /> Đã xác nhận qua điện thoại</button>
+              <button className="btn btn-outline-danger" disabled={busyId === v.id || chiXem} onClick={() => rejectForResident(v)}><XCircle className="w-4 h-4" /> Từ chối hộ</button>
+              <button className="btn btn-ghost" disabled={busyId === v.id || chiXem} onClick={() => void act(v, () => visitorsApi.cancel(v.id), 'Đã hủy lượt khách.')}>Hủy</button>
+            </>}
+            {v.status === 'HIEU_LUC' && <>
+              <Badge tone="success">{v.approvalMethod === 'BAO_VE_GOI_DIEN' ? 'Đã xác nhận qua điện thoại' : 'Cư dân đã đồng ý'}</Badge>
+              <button className="btn btn-success btn-lg" disabled={scanning || chiXem} onClick={() => void scan(v.code, 'IN')}><LogIn className="w-5 h-5" /> Cho vào</button>
+            </>}
+            {v.status === 'TU_CHOI' && <button className="btn btn-secondary" onClick={() => setHidden(h => new Set(h).add(v.id))}>Ẩn</button>}
+          </div>
+        </div>)
+        : !loi && <EmptyState icon={<Users2 className="w-5 h-5" />} title="Không có khách vãng lai đang chờ" description="Tạo lượt ở khối trên; cư dân đồng ý xong khách sẽ hiện nút Cho vào." />}
+    </Panel>
 
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.25rem', alignItems: 'start' }}>
-      <section className="glass-panel" style={panelStyle}>
-        <h2 style={h2Style}><Users2 className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Khách đăng ký hôm nay</h2>
-        {today.length ? today.map(v => <div key={v.id} style={{ padding: '.6rem 0', borderTop: '1px solid var(--surface-border)' }}><b>{v.fullName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {v.apartmentCode} · {timeText(v.validFrom)} – {timeText(v.validTo)}{v.plateNumber ? ` · ${v.plateNumber}` : ''}</small></div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Hôm nay chưa có khách đăng ký trước.</p>}
-      </section>
-      <section className="glass-panel" style={panelStyle}>
-        <h2 style={h2Style}><LogOut className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Đang trong tòa <span style={{ color: 'var(--text-muted)', fontSize: '.8rem', fontWeight: 400 }}>· {inside.length}</span></h2>
-        {inside.length ? inside.map(v => <div key={v.code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '.6rem 0', borderTop: '1px solid var(--surface-border)' }}>
-          <div><b>{v.fullName}</b>{v.quaDem && <span className="badge badge-primary" style={{ marginLeft: '.4rem' }}>Qua đêm</span>}<small style={{ display: 'block', color: 'var(--text-muted)' }}>Căn {v.apartmentCode ?? '—'} · vào {timeText(v.enteredAt)}{v.quaDem && v.validTo ? ` · hạn ra ${timeText(v.validTo)}` : ''}</small>
-            {v.overdue && <small style={{ display: 'block', color: 'var(--warning-color)' }}>⚠ Quá giờ, chưa ra</small>}</div>
-          <button className="btn btn-secondary" disabled={scanning || chiXem} onClick={() => void scan(v.code, 'OUT')}><LogOut className="w-4 h-4" /> Ghi ra</button>
-        </div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Không có khách trong tòa.</p>}
-      </section>
+    <div className="grid-2 items-start">
+      <Panel title="Khách đăng ký hôm nay" icon={<Users2 className="w-4 h-4 text-accent" />}>
+        {!loaded ? <Skeleton lines={3} />
+          : today.length ? today.map(v => <div key={v.id} className="list-row"><div className="flex-1"><b>{v.fullName}</b><span className="sec-sub">Căn {v.apartmentCode} · {timeText(v.validFrom)} – {timeText(v.validTo)}{v.plateNumber ? ` · ${v.plateNumber}` : ''}</span></div></div>)
+          : !loi && <EmptyState icon={<Users2 className="w-5 h-5" />} title="Hôm nay chưa có khách đăng ký trước" description="Khách do cư dân đăng ký trong ngày sẽ hiện ở đây." />}
+      </Panel>
+      <Panel title="Đang trong tòa" icon={<LogOut className="w-4 h-4 text-accent" />} actions={<Badge tone="neutral">{inside.length}</Badge>}>
+        {!loaded ? <Skeleton lines={3} />
+          : inside.length ? inside.map(v => <div key={v.code} className="list-row">
+            <div className="flex-1">
+              <b>{v.fullName}</b>{v.quaDem && <> <Badge tone="primary">Qua đêm</Badge></>}
+              <span className="sec-sub">Căn {v.apartmentCode ?? '—'} · vào {timeText(v.enteredAt)}{v.quaDem && v.validTo ? ` · hạn ra ${timeText(v.validTo)}` : ''}</span>
+              {v.overdue && <span className="sec-sub text-warning"><AlertTriangle className="w-3 h-3" /> Quá giờ, chưa ra</span>}
+            </div>
+            <button className="btn btn-secondary" disabled={scanning || chiXem} onClick={() => void scan(v.code, 'OUT')}><LogOut className="w-4 h-4" /> Ghi ra</button>
+          </div>)
+          : !loi && <EmptyState icon={<LogOut className="w-5 h-5" />} title="Không có khách trong tòa" description="Khách quét mã vào sẽ hiện ở đây cho tới khi ghi ra." />}
+      </Panel>
     </div>
+
+    {hoi && <Modal title={hoi.kind === 'xacNhan' ? `Xác nhận qua điện thoại — ${hoi.v.fullName}` : `Cư dân từ chối — ${hoi.v.fullName}`}
+      icon={hoi.kind === 'xacNhan' ? <Phone className="w-5 h-5 text-accent" /> : <XCircle className="w-5 h-5 text-danger" />}
+      width={460} onClose={() => setHoi(null)}
+      footer={<>
+        <button type="button" className="btn btn-secondary" onClick={() => setHoi(null)}>Hủy</button>
+        <button type="submit" form="khach-hoi" className={`btn ${hoi.kind === 'xacNhan' ? 'btn-success' : 'btn-danger'}`}
+          disabled={!hoi.note.trim() || (hoi.kind === 'tuChoi' && !hoi.reason.trim())}>
+          {hoi.kind === 'xacNhan' ? 'Ghi nhận đồng ý' : 'Ghi nhận từ chối'}
+        </button>
+      </>}>
+      <form id="khach-hoi" onSubmit={guiHoi}>
+        {hoi.kind === 'tuChoi' && <Field label="Lý do cư dân từ chối" htmlFor="khach-ly-do" required><input id="khach-ly-do" className="form-input" autoFocus value={hoi.reason} onChange={e => setHoi({ ...hoi, reason: e.target.value })} /></Field>}
+        <Field label="Đã gọi xác nhận với ai?" htmlFor="khach-goi-ai" required hint="Ví dụ: chị Lan 0905…"><input id="khach-goi-ai" className="form-input" value={hoi.note} onChange={e => setHoi({ ...hoi, note: e.target.value })} /></Field>
+      </form>
+    </Modal>}
   </div>;
 }

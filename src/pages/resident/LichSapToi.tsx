@@ -1,40 +1,36 @@
-import { useEffect, useState } from 'react';
-import { CalendarClock } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { CalendarClock, RefreshCw } from 'lucide-react';
 import { lichBaoTriApi, type LichBaoTri } from '../../api/manager';
 import { dangDienRa, khoangGioText, nhanLoaiLich, phamViText } from '../../components/lichBaoTriNhan';
+import { Alert, Badge, EmptyState, Panel, Skeleton } from '../../components/ui';
 
 /** Thẻ "Lịch sắp tới" của cư dân: bảo trì / cắt điện / cắt nước thuộc phạm vi của mình. */
 export function LichSapToi() {
   const [ds, setDs] = useState<LichBaoTri[] | null>(null);
   const [loi, setLoi] = useState(false);
+  const [lanTai, setLanTai] = useState(0);
 
   useEffect(() => {
     let huy = false;
-    lichBaoTriApi.cuaToi().then(r => { if (!huy) setDs(r); }).catch(() => { if (!huy) setLoi(true); });
+    lichBaoTriApi.cuaToi().then(r => { if (!huy) { setDs(r); setLoi(false); } }).catch(() => { if (!huy) setLoi(true); });
     return () => { huy = true; };
-  }, []);
+  }, [lanTai]);
+  const taiLai = useCallback(() => { setLoi(false); setDs(null); setLanTai(n => n + 1); }, []);
 
   const now = Date.now();
   return (
-    <section style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '.875rem', minWidth: 0 }}>
-      <header style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-        <span style={{ color: 'var(--text-muted)', display: 'flex' }}><CalendarClock className="w-4 h-4" /></span>
-        <h2 style={{ fontSize: '.8rem', fontWeight: 700, margin: 0, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Lịch sắp tới</h2>
-      </header>
-      {loi ? <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', margin: 0 }}>Không tải được lịch bảo trì.</p>
-        : ds === null ? <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', margin: 0 }}>Đang tải…</p>
-        : ds.length === 0 ? <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', margin: 0 }}>Chưa có lịch bảo trì, cắt điện hoặc cắt nước sắp tới.</p>
-        : <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '.625rem' }}>
-          {ds.map(l => <li key={l.id} style={{ padding: '.625rem .75rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-color)', border: '1px solid var(--surface-border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', alignItems: 'center' }}>
-              <b style={{ fontSize: '.85rem' }}>{l.tieuDe}</b>
-              {dangDienRa(l, now) && <span className="badge badge-warning">Đang diễn ra</span>}
-            </div>
-            <div style={{ fontSize: '.75rem', color: 'var(--text-muted)' }}>{nhanLoaiLich(l.loai)} · {phamViText(l)}</div>
-            <div style={{ fontSize: '.75rem', color: 'var(--text-secondary)' }}>{khoangGioText(l)}</div>
-            {l.noiDung && <div style={{ fontSize: '.8rem', color: 'var(--text-secondary)', marginTop: '.25rem' }}>{l.noiDung}</div>}
-          </li>)}
-        </ul>}
-    </section>
+    <Panel title="Lịch sắp tới" icon={<CalendarClock className="w-4 h-4 text-accent" />}>
+      {loi ? <Alert tone="danger" action={<button type="button" className="btn btn-secondary btn-sm" onClick={taiLai}><RefreshCw className="w-4 h-4" /> Thử lại</button>}>Không tải được lịch bảo trì.</Alert>
+        : ds === null ? <Skeleton lines={2} />
+        : ds.length === 0 ? <EmptyState icon={<CalendarClock className="w-5 h-5" />} title="Chưa có lịch sắp tới" description="Chưa có lịch bảo trì, cắt điện hoặc cắt nước nào trong phạm vi của bạn." />
+        : ds.map(l => <div key={l.id} className="list-row items-start">
+          <div className="flex-1 stack-sm gap-1">
+            <div className="row gap-1"><span className="font-semibold text-sm flex-1">{l.tieuDe}</span>{dangDienRa(l, now) && <Badge tone="warning">Đang diễn ra</Badge>}</div>
+            <div className="text-xs text-muted">{nhanLoaiLich(l.loai)} · {phamViText(l)}</div>
+            <div className="text-xs text-secondary">{khoangGioText(l)}</div>
+            {l.noiDung && <div className="text-sm text-secondary">{l.noiDung}</div>}
+          </div>
+        </div>)}
+    </Panel>
   );
 }

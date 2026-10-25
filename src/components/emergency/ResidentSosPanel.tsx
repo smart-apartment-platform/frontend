@@ -3,6 +3,8 @@ import { CheckCircle2, Siren, X } from 'lucide-react';
 import { emergencyApi, type Emergency, type EmergencyType } from '../../api/emergency';
 import { ApiError } from '../../api/client';
 import { EMERGENCY_TYPES, TypeIcon, clockText, typeLabel } from './emergencyText';
+import { Alert, Field, useConfirm } from '../ui';
+import '../../styles/cu-dan.css';
 
 const POLL_MS = 5000;
 
@@ -11,6 +13,7 @@ const POLL_MS = 5000;
  * Bước xác nhận riêng để một cú chạm nhầm không làm còi kêu ở chốt bảo vệ.
  */
 export function ResidentSosPanel() {
+  const confirm = useConfirm();
   const [current, setCurrent] = useState<Emergency | null>(null);
   const [picking, setPicking] = useState(false);
   const [type, setType] = useState<EmergencyType | null>(null);
@@ -42,25 +45,26 @@ export function ResidentSosPanel() {
   }
 
   async function cancel() {
-    if (!current || !window.confirm('Hủy báo khẩn cấp (báo nhầm)?')) return;
+    if (!current) return;
+    if (!(await confirm({ title: 'Hủy báo khẩn cấp?', message: 'Chỉ hủy khi bạn bấm nhầm. Bảo vệ sẽ ngừng đến hỗ trợ.', confirmText: 'Hủy (báo nhầm)', cancelText: 'Giữ báo động', tone: 'danger' }))) return;
     try { setCurrent(await emergencyApi.cancel(current.id)); }
     catch (err) { setError(err instanceof ApiError ? err.detail : 'Không hủy được.'); await load(); }
   }
 
   const open = current && (current.status === 'NEW' || current.status === 'ACKNOWLEDGED');
 
-  return <section className="glass-panel" style={{ padding: '1.25rem', display: 'grid', gap: '1rem', marginBottom: '1.25rem' }}>
+  return <section className="panel panel-body stack">
     {current && <StatusCard e={current} onCancel={cancel} />}
     {!open && !picking && <button className="emergency-sos" onClick={() => { setPicking(true); setError(null); }}><Siren className="w-6 h-6" /> KHẨN CẤP</button>}
-    {!open && picking && <div style={{ display: 'grid', gap: '.85rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center' }}><b>Chọn loại khẩn cấp</b><button className="btn-icon" style={{ marginLeft: 'auto' }} aria-label="Đóng" onClick={() => { setPicking(false); setType(null); }}><X className="w-5 h-5" /></button></div>
-      <div className="emergency-type-grid">
-        {EMERGENCY_TYPES.map(t => { const Icon = TypeIcon[t]; return <button key={t} className={`emergency-type ${type === t ? 'selected' : ''}`} onClick={() => setType(t)}><Icon className="w-7 h-7" />{typeLabel(t)}</button>; })}
+    {!open && picking && <div className="stack">
+      <div className="row"><b>Chọn loại khẩn cấp</b><button className="btn-icon ml-auto" aria-label="Đóng" onClick={() => { setPicking(false); setType(null); }}><X className="w-5 h-5" /></button></div>
+      <div className="emergency-type-grid" role="radiogroup" aria-label="Loại khẩn cấp">
+        {EMERGENCY_TYPES.map(t => { const Icon = TypeIcon[t]; return <button key={t} role="radio" aria-checked={type === t} className={`emergency-type ${type === t ? 'selected' : ''}`} onClick={() => setType(t)}><Icon className="w-7 h-7" />{typeLabel(t)}</button>; })}
       </div>
-      <label className="form-group">Vị trí cụ thể (không bắt buộc — mặc định là căn hộ của bạn)<input className="form-input" maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="Ví dụ: hầm B2, hành lang tầng 5" /></label>
+      <Field label="Vị trí cụ thể (không bắt buộc — mặc định là căn hộ của bạn)" htmlFor="sos-note" className="m-0"><input id="sos-note" className="form-input" maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="Ví dụ: hầm B2, hành lang tầng 5" /></Field>
       <button className="emergency-sos" disabled={!type || sending} onClick={() => void send()}>{sending ? 'Đang gửi…' : type ? `GỬI BÁO ${typeLabel(type).toUpperCase()}` : 'Chọn loại để gửi'}</button>
     </div>}
-    {error && <div role="alert" style={{ color: 'var(--danger-color)', fontWeight: 600 }}>{error}</div>}
+    {error && <Alert tone="danger">{error}</Alert>}
   </section>;
 }
 
@@ -72,10 +76,10 @@ function StatusCard({ e, onCancel }: { e: Emergency; onCancel: () => void }) {
     RESOLVED: `Đã xử lý lúc ${clockText(e.resolvedAt)}.${e.resolutionNote ? ` ${e.resolutionNote}` : ''}`,
     CANCELLED: `Đã hủy lúc ${clockText(e.cancelledAt)}.`,
   }[e.status];
-  const color = e.status === 'NEW' ? 'var(--danger-color)' : e.status === 'ACKNOWLEDGED' ? 'var(--warning-color)' : 'var(--success-color)';
-  return <div role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: '.85rem', flexWrap: 'wrap', padding: '.9rem 1rem', borderRadius: 'var(--radius-md)', border: `2px solid ${color}` }}>
-    {e.status === 'RESOLVED' ? <CheckCircle2 className="w-7 h-7" style={{ color }} /> : <Icon className="w-7 h-7" style={{ color }} />}
-    <div><b>Khẩn cấp: {typeLabel(e.type)}</b> · gửi lúc {clockText(e.createdAt)}<div style={{ color }}>{text}</div></div>
-    {e.status === 'NEW' && <button className="btn btn-secondary" style={{ marginLeft: 'auto' }} onClick={onCancel}>Hủy (báo nhầm)</button>}
+  const tone = e.status === 'NEW' ? 'new' : e.status === 'ACKNOWLEDGED' ? 'ack' : '';
+  return <div role="status" aria-live="polite" className={`cd-sos-status ${tone}`}>
+    {e.status === 'RESOLVED' ? <CheckCircle2 className="w-7 h-7" /> : <Icon className="w-7 h-7" />}
+    <div className="flex-1"><b>Khẩn cấp: {typeLabel(e.type)}</b> · gửi lúc {clockText(e.createdAt)}<div className="cd-sos-text">{text}</div></div>
+    {e.status === 'NEW' && <button className="btn btn-secondary" onClick={onCancel}>Hủy (báo nhầm)</button>}
   </div>;
 }

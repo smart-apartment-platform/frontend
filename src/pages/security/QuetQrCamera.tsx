@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
+import { Alert } from '../../components/ui';
+import '../../styles/security.css';
 
 /**
  * Mở camera sau (nếu có), đọc QR ~4 lần/giây. Trong một phiên camera, mỗi mã chỉ báo MỘT lần
@@ -57,9 +59,9 @@ export function QuetQrCamera({ onCode, paused, direction, resetKey }: { onCode: 
     return () => { cancelled = true; window.clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); };
   }, []);
 
-  if (error) return <p role="alert" style={{ color: 'var(--warning-color)', fontSize: '.85rem', marginTop: '.75rem' }}>{error}</p>;
-  return <div style={{ marginTop: '.75rem' }}>
-    <video ref={videoRef} muted playsInline style={{ width: '100%', maxWidth: 420, borderRadius: 'var(--radius-md)', background: '#000' }} />
-    <canvas ref={canvasRef} style={{ display: 'none' }} />
+  if (error) return <div className="mt-2"><Alert tone="warning">{error}</Alert></div>;
+  return <div className="mt-2">
+    <video ref={videoRef} muted playsInline className="qr-video" />
+    <canvas ref={canvasRef} hidden />
   </div>;
 }

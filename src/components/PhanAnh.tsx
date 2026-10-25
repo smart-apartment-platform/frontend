@@ -3,6 +3,7 @@ import { Star } from 'lucide-react';
 import { AuthenticatedImage } from './AuthenticatedImage';
 import { AuthenticatedVideo } from './AuthenticatedVideo';
 import type { RequestAttachment, RequestHistoryEntry } from '../api/residentPortal';
+import '../styles/cu-dan.css';
 
 const TRANG_THAI: Record<string, string> = { NEW: 'Mới tạo', PROCESSING: 'Đang xử lý', DONE: 'Đã hoàn tất', CANCELLED: 'Đã hủy' };
 const VAI_TRO: Record<string, string> = { RESIDENT: 'Cư dân', MANAGER: 'Ban quản lý', ADMIN: 'Quản trị' };
@@ -12,12 +13,12 @@ export function DinhKemPhanAnh({ items }: { items: RequestAttachment[] }) {
   const [dangPhat, setDangPhat] = useState<string | null>(null);
   if (!items.length) return null;
   return (
-    <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', marginTop: '.5rem' }}>
+    <div className="row gap-1 mt-2">
       {items.map((a, i) => a.kind === 'IMAGE'
-        ? <AuthenticatedImage key={a.url} src={a.url} alt={`Ảnh đính kèm ${i + 1}`} loading="lazy" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 'var(--radius-md)' }} />
+        ? <AuthenticatedImage key={a.url} src={a.url} alt={`Ảnh đính kèm ${i + 1}`} loading="lazy" className="cd-attach-img" />
         : dangPhat === a.url
-          ? <AuthenticatedVideo key={a.url} src={a.url} style={{ maxWidth: 260, maxHeight: 180, borderRadius: 'var(--radius-md)' }} />
-          : <button key={a.url} type="button" className="btn btn-secondary" onClick={() => setDangPhat(a.url)}>Phát video {i + 1}</button>)}
+          ? <AuthenticatedVideo key={a.url} src={a.url} className="cd-attach-video" />
+          : <button key={a.url} type="button" className="btn btn-secondary btn-sm" onClick={() => setDangPhat(a.url)}>Phát video {i + 1}</button>)}
     </div>
   );
 }
@@ -25,12 +26,12 @@ export function DinhKemPhanAnh({ items }: { items: RequestAttachment[] }) {
 export function DongThoiGianPhanAnh({ history }: { history: RequestHistoryEntry[] }) {
   if (!history.length) return null;
   return (
-    <ol style={{ listStyle: 'none', margin: '.5rem 0 0', padding: '0 0 0 .75rem', borderLeft: '2px solid var(--surface-border)', display: 'grid', gap: '.4rem' }}>
+    <ol className="cd-timeline">
       {history.map((h, i) => (
-        <li key={i} style={{ fontSize: '.8rem' }}>
+        <li key={i}>
           <b>{TRANG_THAI[h.status] ?? h.status}</b>
-          <span style={{ color: 'var(--text-muted)' }}> · {new Date(h.createdAt).toLocaleString('vi-VN')}{h.actorRole ? ` · ${VAI_TRO[h.actorRole] ?? h.actorRole}` : ''}</span>
-          {h.note && <div style={{ color: 'var(--text-secondary)' }}>{h.note}</div>}
+          <span className="text-muted"> · {new Date(h.createdAt).toLocaleString('vi-VN')}{h.actorRole ? ` · ${VAI_TRO[h.actorRole] ?? h.actorRole}` : ''}</span>
+          {h.note && <div className="text-secondary">{h.note}</div>}
         </li>
       ))}
     </ol>
@@ -39,11 +40,11 @@ export function DongThoiGianPhanAnh({ history }: { history: RequestHistoryEntry[
 
 export function SaoDanhGia({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
   return (
-    <span role={onChange ? 'radiogroup' : undefined} aria-label="Đánh giá" style={{ display: 'inline-flex', gap: '.15rem' }}>
+    <span role={onChange ? 'radiogroup' : undefined} aria-label="Đánh giá" className="cd-stars">
       {[1, 2, 3, 4, 5].map(n => {
-        const sao = <Star className="w-4 h-4" style={{ color: n <= value ? 'var(--warning-color)' : 'var(--text-muted)', fill: n <= value ? 'var(--warning-color)' : 'none' }} />;
+        const sao = <Star className={`w-4 h-4 cd-star ${n <= value ? 'on' : ''}`} />;
         return onChange
-          ? <button key={n} type="button" aria-label={`${n} sao`} onClick={() => onChange(n)} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>{sao}</button>
+          ? <button key={n} type="button" aria-label={`${n} sao`} role="radio" aria-checked={n === value} onClick={() => onChange(n)}>{sao}</button>
           : <span key={n}>{sao}</span>;
       })}
     </span>

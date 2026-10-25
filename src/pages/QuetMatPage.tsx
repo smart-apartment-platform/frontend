@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ScanFace, Play, Square, CameraOff, AlertTriangle, CheckCircle2, XCircle,
-  Clock, History, LogIn, LogOut, Check, Ban, Loader2,
+  Clock, History, LogIn, LogOut, Check, Ban, Loader2, UserX,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
-import { useToast } from '../hooks/useToast';
+import { Alert, Badge, EmptyState, PageHeader, Panel, useToast } from '../components/ui';
+import { Verdict, type VerdictTone } from './security/Verdict';
 import { useTrongCa } from '../auth/useTrongCa';
 import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import { BangMoCua } from '../components/door/BangMoCua';
@@ -47,6 +48,18 @@ const MAU_DA_CHO_QUA = '#64748b';
 const NHAN_DA_CHO_QUA = 'ĐÃ CHO QUA';
 
 const laKhungLapChoQua = (m: FaceResult) => m.decision === 'ALLOWED' && m.recorded === false;
+
+const TONE: Record<FaceDecision, VerdictTone> = { ALLOWED: 'allow', PENDING: 'pending', DENIED: 'deny' };
+
+/** Mặt to nhất trong khung = người đứng gần camera nhất, là người bảo vệ đang nhìn. */
+function matChinh(mats: FaceResult[]): FaceResult | null {
+  let tot: FaceResult | null = null;
+  for (const m of mats) {
+    const dt = (m.bbox[2] ?? 0) * (m.bbox[3] ?? 0);
+    if (!tot || dt > (tot.bbox[2] ?? 0) * (tot.bbox[3] ?? 0)) tot = m;
+  }
+  return tot;
+}
 
 interface DongNhatKy {
   stt: number;
@@ -175,7 +188,7 @@ export function QuetMatPage() {
   const [nhatKy, setNhatKy] = useState<DongNhatKy[]>([]);
   const [dangChot, setDangChot] = useState<string | null>(null);
 
-  const { toast, showToast } = useToast();
+  const toast = useToast();
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -440,7 +453,7 @@ export function QuetMatPage() {
       setDangCho(cu => cu.filter(p => p.pendingId !== pendingId));
       themNhatKy([kq]);
       ghiNhoTen([kq]);
-      showToast(allow ? 'Đã cho vào và ghi nhật ký.' : 'Đã từ chối và ghi nhật ký.');
+      toast.success(allow ? 'Đã cho vào và ghi nhật ký.' : 'Đã từ chối và ghi nhật ký.');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
         // Lượt chờ đã được chốt rồi (hoặc hết hạn) — bỏ khỏi danh sách để bảo vệ
@@ -457,42 +470,39 @@ export function QuetMatPage() {
 
   const demTheoQuyetDinh = (d: FaceDecision) => nhatKy.filter(n => n.decision === d).length;
 
+  // Kết quả lớn của khung hình mới nhất — chỉ hiển thị, không ảnh hưởng vòng quét.
+  const chinh = matChinh(khungKetQua.mats);
+  const tenChinh = chinh ? (chinh.subjectName ?? (chinh.residentId ? tenDaBiet[chinh.residentId]?.ten : null) ?? null) : null;
+  const canHoChinh = chinh ? (chinh.apartmentCode ?? (chinh.residentId ? tenDaBiet[chinh.residentId]?.canHo : null) ?? null) : null;
+  const lapChinh = chinh ? laKhungLapChoQua(chinh) : false;
+
   return (
-    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {toast && (
-        <div className="fade-in" style={{ position: 'fixed', bottom: '2rem', right: '2rem', background: 'var(--surface-solid)', border: '1px solid var(--success-color)', color: 'var(--success-color)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
-          <CheckCircle2 className="w-4 h-4" /> {toast}
-        </div>
-      )}
+    <div className="fade-in stack-lg">
+      <PageHeader
+        icon={<ScanFace className="w-5 h-5" />}
+        title="Quét mặt tại cổng"
+        subtitle="Hướng camera vào người ra vào. Máy gửi 2 khung hình mỗi giây; lượt nào máy chưa chắc thì bảo vệ tự chốt."
+        actions={
+          <button
+            className={`btn btn-lg ${dangQuet ? 'btn-secondary' : 'btn-primary'}`}
+            onClick={doiTrangThaiQuet}
+            disabled={!!loiCamera || !quetDuoc || (chiXem && !dangQuet)}
+          >
+            {dangQuet ? <><Square className="w-5 h-5" /> Dừng quét</> : <><Play className="w-5 h-5" /> Bắt đầu quét</>}
+          </button>
+        }
+      />
 
       {chiXem && <NgoaiCaBanner />}
 
-      {/* Tiêu đề + điều khiển */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Quét mặt tại cổng</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>
-            Hướng camera vào người ra vào. Máy gửi 2 khung hình mỗi giây; lượt nào máy chưa chắc thì bảo vệ tự chốt.
-          </p>
-        </div>
-        <button
-          className={`btn ${dangQuet ? 'btn-secondary' : 'btn-primary'}`}
-          style={{ padding: '0.625rem 1.25rem', fontSize: '0.9rem' }}
-          onClick={doiTrangThaiQuet}
-          disabled={!!loiCamera || !quetDuoc || (chiXem && !dangQuet)}
-        >
-          {dangQuet ? <><Square className="w-4 h-4" /> Dừng quét</> : <><Play className="w-4 h-4" /> Bắt đầu quét</>}
-        </button>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(320px, 1fr)', gap: '1.25rem', alignItems: 'start' }}>
+      <div className="grid-main-side">
         {/* ── Cột trái: khung hình ── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+        <Panel>
+          <div className="stack">
             {/* Cổng + chiều */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.875rem', flexWrap: 'wrap' }}>
+            <div className="row items-end">
               {gates.length > 0 && (
-                <div className="form-group" style={{ marginBottom: 0, minWidth: 180 }}>
+                <div className="form-group m-0">
                   <label className="form-label" htmlFor="quetmat-cong">Cổng</label>
                   <select id="quetmat-cong" className="form-input" value={congChon} onChange={e => chonCong(e.target.value)}>
                     {gates.map(g => <option key={g.id} value={g.id}>{g.ten}</option>)}
@@ -502,7 +512,7 @@ export function QuetMatPage() {
               )}
 
               {congChon && (
-                <div style={{ alignSelf: 'center', fontSize: '.85rem', color: quetDuoc ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
+                <div className={`text-sm ${quetDuoc ? 'text-secondary' : 'text-muted'}`}>
                   {camCong?.loai === 'KIOSK'
                     ? <>Webcam: <b>{camCong.ten}</b> · {camCong.direction === 'OUT' ? 'Ra' : 'Vào'}</>
                     : camCong ? 'Cổng này dùng camera IP — máy chủ tự quét.' : 'Cổng này chưa có camera.'}
@@ -510,113 +520,103 @@ export function QuetMatPage() {
               )}
 
               {!congChon && (
-              <div className="form-group" style={{ marginBottom: 0, minWidth: 180 }}>
-                <label className="form-label" htmlFor="quetmat-gate">Mã cổng</label>
-                <input
-                  id="quetmat-gate"
-                  className="form-input"
-                  placeholder="CONG_CHINH"
-                  maxLength={50}
-                  value={gate}
-                  onChange={e => setGate(e.target.value.toUpperCase())}
-                />
-              </div>
+                <div className="form-group m-0">
+                  <label className="form-label" htmlFor="quetmat-gate">Mã cổng</label>
+                  <input
+                    id="quetmat-gate"
+                    className="form-input"
+                    placeholder="CONG_CHINH"
+                    maxLength={50}
+                    value={gate}
+                    onChange={e => setGate(e.target.value.toUpperCase())}
+                  />
+                </div>
               )}
 
               {!congChon && (
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Chiều</label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  {([['IN', 'Vào', LogIn], ['OUT', 'Ra', LogOut]] as const).map(([v, nhan, Icon]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      className={`btn ${direction === v ? 'btn-primary' : 'btn-secondary'}`}
-                      style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }}
-                      onClick={() => setDirection(v)}
-                    >
-                      <Icon className="w-4 h-4" /> {nhan}
-                    </button>
-                  ))}
+                <div className="form-group m-0">
+                  <span className="form-label" id="quetmat-chieu">Chiều</span>
+                  <div className="row sec-tight nowrap" role="group" aria-labelledby="quetmat-chieu">
+                    {([['IN', 'Vào', LogIn], ['OUT', 'Ra', LogOut]] as const).map(([v, nhan, Icon]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={direction === v}
+                        className={`btn ${direction === v ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => setDirection(v)}
+                      >
+                        <Icon className="w-4 h-4" /> {nhan}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
               )}
 
-              <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.825rem', color: dangQuet ? '#10b981' : 'var(--text-muted)', fontWeight: 600 }}>
-                <span style={{ width: 9, height: 9, borderRadius: '50%', background: dangQuet ? '#10b981' : 'var(--text-muted)', display: 'inline-block' }} />
-                {dangQuet ? 'Đang quét' : 'Đã dừng'}
-              </div>
+              <span className={`status-dot ml-auto ${dangQuet ? 'on' : 'idle'}`}>{dangQuet ? 'Đang quét' : 'Đã dừng'}</span>
             </div>
 
             {/* Khung hình + lớp vẽ */}
-            <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', background: '#0b0f14', borderRadius: 'var(--radius-md)', overflow: 'hidden', border: '1px solid var(--surface-border)' }}>
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-              />
-              <canvas
-                ref={overlayRef}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
-              />
+            <div className="camera-stage">
+              <video ref={videoRef} autoPlay playsInline muted />
+              <canvas ref={overlayRef} />
               {loiCamera && (
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', padding: '2rem', textAlign: 'center', background: 'rgba(11,15,20,0.92)' }}>
-                  <CameraOff className="w-10 h-10" style={{ color: '#f43f5e' }} />
-                  <div style={{ color: '#f8fafc', fontSize: '0.9rem', fontWeight: 600, maxWidth: 420 }}>{loiCamera}</div>
+                <div className="camera-overlay is-error" role="alert">
+                  <CameraOff className="w-10 h-10" />
+                  <div>{loiCamera}</div>
                 </div>
               )}
             </div>
 
-            {canhBao && (
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', background: 'rgba(244,63,94,0.10)', border: '1px solid #f43f5e', color: '#f43f5e', fontSize: '0.85rem', fontWeight: 600 }}>
-                <AlertTriangle className="w-4 h-4" style={{ flexShrink: 0, marginTop: 2 }} />
-                <span>{canhBao}</span>
-              </div>
-            )}
+            {canhBao && <Alert tone="danger">{canhBao}</Alert>}
+
+            {/* Kết quả lớn của người đang đứng trước camera */}
+            {chinh ? (
+              <Verdict
+                tone={lapChinh ? 'neutral' : TONE[chinh.decision]}
+                icon={chinh.decision === 'DENIED' ? <XCircle aria-hidden /> : undefined}
+                title={lapChinh ? NHAN_DA_CHO_QUA : NHAN[chinh.decision]}
+                name={tenChinh ?? (chinh.residentId ? 'Cư dân (chưa tra được tên)' : 'Không rõ cư dân')}
+                meta={[canHoChinh && `Căn hộ ${canHoChinh}`, lapChinh ? 'Vừa cho vào — không ghi lại, cửa không mở lại' : chinh.reason].filter(Boolean).join(' · ') || undefined}
+                score={chinh.similarity}
+              >
+                {khungKetQua.mats.length > 1 && <span className="verdict-meta">Khung hình có {khungKetQua.mats.length} khuôn mặt — đang hiện người gần camera nhất.</span>}
+              </Verdict>
+            ) : dangQuet && !canhBao ? (
+              <Verdict tone="neutral" compact icon={<UserX aria-hidden />} title="Chưa thấy khuôn mặt" meta="Đứng thẳng, nhìn vào camera." />
+            ) : null}
 
             {/* Chú giải màu */}
-            <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            <div className="sec-legend">
               {(Object.keys(MAU) as FaceDecision[]).map(d => (
-                <span key={d} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ width: 12, height: 12, borderRadius: 3, background: MAU[d], display: 'inline-block' }} />
-                  {NHAN[d]}
-                </span>
+                <span key={d}><span className="sec-legend-swatch" style={{ background: MAU[d] }} />{NHAN[d]}</span>
               ))}
-              <span style={{ marginLeft: 'auto' }}>
+              <span className="ml-auto tabular">
                 Lượt gần đây: {demTheoQuyetDinh('ALLOWED')} cho qua · {demTheoQuyetDinh('PENDING')} chờ chốt · {demTheoQuyetDinh('DENIED')} từ chối
               </span>
             </div>
           </div>
-        </div>
+        </Panel>
 
         {/* ── Cột phải: chờ chốt + nhật ký ── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="stack-lg">
           {/* Nút mở cửa tay: mỗi cửa một nút, bấm là mở */}
           <BangMoCua doorId={congChon ? (doorCong?.id ?? null) : undefined} chiXem={chiXem} />
 
           {/* Đang chờ bảo vệ chốt */}
-          <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.875rem 1rem', borderBottom: '1px solid var(--surface-border)', fontWeight: 700, fontSize: '0.9rem' }}>
-              <Clock className="w-4 h-4" style={{ color: MAU.PENDING }} />
-              Đang chờ bảo vệ chốt
-              <span className="badge badge-warning" style={{ marginLeft: 'auto' }}>{dangCho.length}</span>
-            </div>
-
-            {loiChot && (
-              <div style={{ padding: '0.625rem 1rem', color: '#f43f5e', fontSize: '0.8rem', borderBottom: '1px solid var(--surface-border)' }}>
-                {loiChot}
-              </div>
-            )}
+          <Panel
+            flush
+            className={dangCho.length > 0 ? 'is-urgent' : ''}
+            title="Đang chờ bảo vệ chốt"
+            icon={<Clock className="w-4 h-4 text-warning" />}
+            actions={<Badge tone={dangCho.length > 0 ? 'warning' : 'neutral'}>{dangCho.length}</Badge>}
+          >
+            {loiChot && <div className="panel-note"><Alert tone="danger">{loiChot}</Alert></div>}
 
             {dangCho.length === 0 ? (
-              <div style={{ padding: '1.25rem 1rem', color: 'var(--text-muted)', fontSize: '0.825rem' }}>
-                Chưa có lượt nào cần bảo vệ quyết định.
-              </div>
+              <EmptyState icon={<CheckCircle2 className="w-5 h-5" />} title="Không có lượt cần chốt" description="Lượt nào máy chưa đủ chắc chắn sẽ hiện ở đây kèm ảnh khuôn mặt." />
             ) : (
               // Thẻ cao hơn hẳn từ khi có ảnh mặt: giữ 300px thì không thấy trọn một thẻ.
-              <div style={{ maxHeight: 440, overflowY: 'auto' }}>
+              <div className="scroll-list padded stack">
                 {dangCho.map(p => {
                   // Tên của chính lượt này; thiếu thì lấy tên đã tra được lần trước
                   // của cùng cư dân — backend fail-soft nên lần này có thể trả null.
@@ -624,125 +624,73 @@ export function QuetMatPage() {
                   const ten = p.ket.subjectName ?? daNho?.ten ?? null;
                   const canHo = p.ket.apartmentCode ?? daNho?.canHo ?? null;
                   const daChuyenDi = (p.ket.residentStatus ?? daNho?.trangThai ?? null) === 'MOVED_OUT';
+                  const dangXuLy = dangChot === p.pendingId;
                   return (
-                  <div key={p.pendingId} style={{ padding: '0.875rem 1rem', borderBottom: '1px solid var(--surface-border)', display: 'flex', flexDirection: 'column', gap: '0.625rem', background: daChuyenDi ? 'rgba(244,63,94,0.08)' : undefined }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
-                      {p.anhMat ? (
-                        <img
-                          src={p.anhMat}
-                          alt="Khuôn mặt máy vừa bắt được"
-                          // Khung dọc + contain: mặt cao hơn rộng, để `cover` trong ô
-                          // vuông thì đúng phần biên vừa nới ra lại bị cắt mất.
-                          style={{ width: 104, height: 128, flexShrink: 0, objectFit: 'contain', borderRadius: 'var(--radius-md)', border: `2px solid ${MAU.PENDING}`, background: '#0b0f14' }}
-                        />
-                      ) : (
-                        <div style={{ width: 104, height: 128, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.35rem', textAlign: 'center', borderRadius: 'var(--radius-md)', border: '1px dashed var(--surface-border)', color: 'var(--text-muted)', fontSize: '0.7rem' }}>
-                          <ScanFace className="w-5 h-5" />
-                          Không giữ được ảnh
-                        </div>
+                    <Verdict
+                      key={p.pendingId}
+                      compact
+                      tone={daChuyenDi ? 'deny' : 'pending'}
+                      // Khung dọc + contain: mặt cao hơn rộng, để `cover` trong ô
+                      // vuông thì đúng phần biên vừa nới ra lại bị cắt mất.
+                      icon={p.anhMat
+                        ? <img src={p.anhMat} alt="Khuôn mặt máy vừa bắt được" className="face-crop" />
+                        : <div className="face-crop is-empty"><ScanFace />Không giữ được ảnh</div>}
+                      title={daChuyenDi ? <><AlertTriangle className="w-4 h-4" /> ĐÃ CHUYỂN ĐI</> : 'CHỜ CHỐT'}
+                      name={<span title={p.ket.residentId ?? undefined} className={ten ? undefined : 'mono'}>{ten ?? (p.ket.residentId ? p.ket.residentId.slice(0, 8) : 'Không rõ cư dân')}</span>}
+                      meta={canHo ? `Căn hộ ${canHo}` : undefined}
+                      score={p.ket.similarity}
+                      actions={<>
+                        <button className="btn btn-success btn-lg" disabled={dangXuLy || chiXem} onClick={() => void chot(p.pendingId, true)}>
+                          {dangXuLy ? <Loader2 className="w-5 h-5 spin" /> : <Check className="w-5 h-5" />} Cho vào
+                        </button>
+                        <button className="btn btn-danger btn-lg" disabled={dangXuLy || chiXem} onClick={() => void chot(p.pendingId, false)}>
+                          <Ban className="w-5 h-5" /> Từ chối
+                        </button>
+                      </>}
+                    >
+                      {!ten && (
+                        <span className="verdict-meta">
+                          {p.ket.residentId ? 'Chưa tra được tên — đối chiếu bằng ảnh bên cạnh.' : 'Máy chưa khớp được với cư dân nào.'}
+                        </span>
                       )}
-
-                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
-                          {/* Cho xuống dòng thay vì cắt bớt: cột hẹp mà ép một hàng thì
-                              hoặc mất tên, hoặc mất đúng cái nhãn cần thấy nhất. */}
-                          <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem', minWidth: 0 }}>
-                            <span
-                              title={p.ket.residentId ?? undefined}
-                              style={{ fontSize: ten ? '0.9rem' : '0.825rem', fontWeight: 700, fontFamily: ten ? undefined : 'monospace', wordBreak: 'break-word' }}
-                            >
-                              {ten ?? (p.ket.residentId ? p.ket.residentId.slice(0, 8) : 'Không rõ cư dân')}
-                            </span>
-                            {daChuyenDi && (
-                              <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.1rem 0.35rem', borderRadius: 4, background: MAU.DENIED, color: '#0b0f14', fontSize: '0.65rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                                <AlertTriangle className="w-3 h-3" /> ĐÃ CHUYỂN ĐI
-                              </span>
-                            )}
-                          </div>
-                          <span style={{ fontSize: '0.8rem', color: MAU.PENDING, fontWeight: 700, flexShrink: 0 }}>
-                            {(p.ket.similarity * 100).toFixed(0)}%
-                          </span>
-                        </div>
-                        {canHo && (
-                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Căn hộ {canHo}</div>
-                        )}
-                        {!ten && (
-                          <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)' }}>
-                            {p.ket.residentId ? 'Chưa tra được tên — đối chiếu bằng ảnh bên cạnh.' : 'Máy chưa khớp được với cư dân nào.'}
-                          </div>
-                        )}
-                        {p.ket.reason && (
-                          <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>{p.ket.reason}</div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button
-                        className="btn btn-primary"
-                        style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
-                        disabled={dangChot === p.pendingId || chiXem}
-                        onClick={() => void chot(p.pendingId, true)}
-                      >
-                        {dangChot === p.pendingId ? <Loader2 className="w-4 h-4 spin" /> : <Check className="w-4 h-4" />} Cho vào
-                      </button>
-                      <button
-                        className="btn btn-secondary"
-                        style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.8rem', color: '#f43f5e' }}
-                        disabled={dangChot === p.pendingId || chiXem}
-                        onClick={() => void chot(p.pendingId, false)}
-                      >
-                        <Ban className="w-4 h-4" /> Từ chối
-                      </button>
-                    </div>
-                  </div>
+                      {p.ket.reason && <span className="verdict-meta">{p.ket.reason}</span>}
+                    </Verdict>
                   );
                 })}
               </div>
             )}
-          </div>
+          </Panel>
 
           {/* Nhật ký */}
-          <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.875rem 1rem', borderBottom: '1px solid var(--surface-border)', fontWeight: 700, fontSize: '0.9rem' }}>
-              <History className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-              Nhật ký lượt quét
-            </div>
+          <Panel flush title="Nhật ký lượt quét" icon={<History className="w-4 h-4 text-muted" />}>
             {nhatKy.length === 0 ? (
-              <div style={{ padding: '1.25rem 1rem', color: 'var(--text-muted)', fontSize: '0.825rem' }}>
-                Chưa có lượt quét nào.
-              </div>
+              <EmptyState icon={<History className="w-5 h-5" />} title="Chưa có lượt quét nào" description="Bấm Bắt đầu quét; mỗi lượt đi qua được ghi một dòng." />
             ) : (
-              <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+              <div className="scroll-list short">
                 {nhatKy.map(n => {
                   // Backend không tra tên cho ALLOWED/DENIED, nên tên chỉ có khi một
                   // lượt PENDING trước đó của cùng người đã tra được.
                   const ten = n.residentId ? tenDaBiet[n.residentId]?.ten ?? null : null;
                   return (
-                  <div key={n.stt} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', padding: '0.55rem 1rem', borderBottom: '1px solid var(--surface-border)', fontSize: '0.8rem' }}>
-                    {n.decision === 'ALLOWED' && <CheckCircle2 className="w-4 h-4" style={{ color: MAU.ALLOWED, flexShrink: 0 }} />}
-                    {n.decision === 'PENDING' && <Clock className="w-4 h-4" style={{ color: MAU.PENDING, flexShrink: 0 }} />}
-                    {n.decision === 'DENIED' && <XCircle className="w-4 h-4" style={{ color: MAU.DENIED, flexShrink: 0 }} />}
-                    <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{n.gio}</span>
-                    <span style={{ fontWeight: 700, color: MAU[n.decision], flexShrink: 0 }}>{NHAN[n.decision]}</span>
-                    <span
-                      title={n.residentId ?? undefined}
-                      style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-secondary)', fontFamily: ten ? undefined : 'monospace' }}
-                    >
+                  <div key={n.stt} className="log-row">
+                    {n.decision === 'ALLOWED' && <CheckCircle2 className="w-4 h-4 text-success" />}
+                    {n.decision === 'PENDING' && <Clock className="w-4 h-4 text-warning" />}
+                    {n.decision === 'DENIED' && <XCircle className="w-4 h-4 text-danger" />}
+                    <span className="text-muted tabular">{n.gio}</span>
+                    <span className={`font-bold nowrap ${n.decision === 'ALLOWED' ? 'text-success' : n.decision === 'PENDING' ? 'text-warning' : 'text-danger'}`}>{NHAN[n.decision]}</span>
+                    <span title={n.residentId ?? undefined} className={`truncate text-secondary ${ten ? '' : 'mono'}`}>
                       {ten ?? (n.residentId ? n.residentId.slice(0, 8) : 'Không rõ')}
                     </span>
-                    <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                      {(n.similarity * 100).toFixed(0)}%
-                    </span>
+                    <span className="ml-auto text-muted tabular">{(n.similarity * 100).toFixed(0)}%</span>
                   </div>
                   );
                 })}
               </div>
             )}
-          </div>
+          </Panel>
 
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.775rem', color: 'var(--text-muted)' }}>
-            <ScanFace className="w-4 h-4" style={{ flexShrink: 0, marginTop: 1 }} />
+          <div className="row sec-tight nowrap items-start text-xs text-muted">
+            <ScanFace className="w-4 h-4" />
             <span>Đứng trước camera bao lâu cũng chỉ vào sổ <strong>một dòng</strong> — máy chủ tính theo lượt đi qua, không theo khung hình. Rời khỏi camera một lúc rồi quay lại mới tính lượt mới. Riêng trường hợp bị từ chối rồi sau đó được cho qua thì ghi cả hai, vì đó là hai việc khác nhau.</span>
           </div>
         </div>

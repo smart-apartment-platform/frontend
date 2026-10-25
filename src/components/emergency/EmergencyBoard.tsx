@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Siren } from 'lucide-react';
+import { ShieldCheck, Siren } from 'lucide-react';
+import { Alert, EmptyState, LoadingState, Panel } from '../ui';
 import { emergencyApi, type EmergencyPage, type EmergencyStatus } from '../../api/emergency';
 import { ApiError } from '../../api/client';
 import { durationText, locationText, statusLabel, typeLabel } from './emergencyText';
@@ -30,36 +31,37 @@ export function EmergencyBoard({ refreshKey = 0 }: { refreshKey?: number }) {
     return () => window.clearInterval(timer);
   }, [load, refreshKey]);
 
-  return <section className="glass-panel" style={{ padding: '1.25rem', display: 'grid', gap: '1rem' }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem' }}><Siren className="w-4 h-4" style={{ color: 'var(--danger-color)' }} /> Ca khẩn cấp</h2>
-      <select aria-label="Lọc trạng thái" className="form-input" style={{ width: 180, marginLeft: 'auto' }} value={status} onChange={e => { setStatus(e.target.value as EmergencyStatus | ''); setPage(0); }}>
-        {FILTERS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-      </select>
+  const loc = <select aria-label="Lọc trạng thái" className="form-input compact" value={status} onChange={e => { setStatus(e.target.value as EmergencyStatus | ''); setPage(0); }}>
+    {FILTERS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+  </select>;
+
+  return <Panel title="Ca khẩn cấp" icon={<Siren className="w-4 h-4 text-danger" />} actions={loc}>
+    <div className="stack">
+      {error && <Alert tone="danger" title="Không tải được lịch sử khẩn cấp" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}>Thử lại</button>}>{error}</Alert>}
+      {!data ? !error && <LoadingState />
+        : data.items.length === 0 ? <EmptyState icon={<ShieldCheck className="w-5 h-5" />} title="Chưa có ca khẩn cấp nào" description={status ? 'Thử chọn “Tất cả” ở bộ lọc trạng thái.' : 'Khi cư dân bấm SOS, ca sẽ hiện ở đây kèm thời gian phản hồi.'} />
+        : <div className="table-container">
+          <table>
+            <thead><tr><th>Lúc báo</th><th>Loại</th><th>Vị trí</th><th>Người báo</th><th>Trạng thái</th><th>Phản hồi</th><th>Xử lý</th><th>Ghi chú</th></tr></thead>
+            <tbody>
+              {data.items.map(e => <tr key={e.id}>
+                <td>{new Date(e.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                <td><b className={e.type === 'FIRE' || e.type === 'GAS_LEAK' ? 'text-danger' : undefined}>{typeLabel(e.type)}</b></td>
+                <td>{locationText(e)}</td>
+                <td>{e.reporterName}{e.reporterPhone && <span className="cell-sub">{e.reporterPhone}</span>}</td>
+                <td>{statusLabel(e.status)}</td>
+                <td className="tabular">{durationText(e.responseSeconds)}</td>
+                <td className="tabular">{durationText(e.handleSeconds)}</td>
+                <td>{[e.note, e.resolutionNote].filter(Boolean).join(' — ') || '—'}</td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>}
+      {data && data.pages > 1 && <div className="row justify-end">
+        <button className="btn btn-secondary" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Trước</button>
+        <span className="text-sm tabular">Trang {page + 1}/{data.pages}</span>
+        <button className="btn btn-secondary" disabled={page + 1 >= data.pages} onClick={() => setPage(p => p + 1)}>Sau</button>
+      </div>}
     </div>
-    {error && <div role="alert" style={{ color: 'var(--danger-color)' }}>{error}</div>}
-    <div className="table-container">
-      <table>
-        <thead><tr><th>Lúc báo</th><th>Loại</th><th>Vị trí</th><th>Người báo</th><th>Trạng thái</th><th>Phản hồi</th><th>Xử lý</th><th>Ghi chú</th></tr></thead>
-        <tbody>
-          {data?.items.map(e => <tr key={e.id}>
-            <td>{new Date(e.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
-            <td><b style={{ color: e.type === 'FIRE' || e.type === 'GAS_LEAK' ? 'var(--danger-color)' : undefined }}>{typeLabel(e.type)}</b></td>
-            <td>{locationText(e)}</td>
-            <td>{e.reporterName}{e.reporterPhone && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{e.reporterPhone}</small>}</td>
-            <td>{statusLabel(e.status)}</td>
-            <td>{durationText(e.responseSeconds)}</td>
-            <td>{durationText(e.handleSeconds)}</td>
-            <td>{[e.note, e.resolutionNote].filter(Boolean).join(' — ') || '—'}</td>
-          </tr>)}
-          {data && data.items.length === 0 && <tr><td colSpan={8} style={{ color: 'var(--text-muted)' }}>Chưa có ca khẩn cấp nào.</td></tr>}
-        </tbody>
-      </table>
-    </div>
-    {data && data.pages > 1 && <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end', alignItems: 'center' }}>
-      <button className="btn btn-secondary" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Trước</button>
-      <span style={{ fontSize: '.85rem' }}>Trang {page + 1}/{data.pages}</span>
-      <button className="btn btn-secondary" disabled={page + 1 >= data.pages} onClick={() => setPage(p => p + 1)}>Sau</button>
-    </div>}
-  </section>;
+  </Panel>;
 }

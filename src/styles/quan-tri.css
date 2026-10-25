@@ -2,7 +2,7 @@
    Chỉ chứa thứ riêng của nhóm; class dùng chung nằm ở cuối src/index.css. */
 
 /* ── Vai trò tài khoản: mỗi vai trò một sắc, dùng biến màu để hợp cả hai chế độ ── */
-.role-badge { display: inline-flex; align-items: center; padding: .2rem .65rem; border-radius: var(--radius-full); font-size: .72rem; font-weight: 700; letter-spacing: .04em; color: var(--role, var(--text-secondary)); background: color-mix(in srgb, var(--role, var(--text-secondary)) 12%, transparent); border: 1px solid color-mix(in srgb, var(--role, var(--text-secondary)) 28%, transparent); }
+.role-badge { display: inline-flex; align-items: center; padding: .15rem .5rem; border-radius: var(--radius-sm); font-size: .72rem; font-weight: 600; letter-spacing: 0; color: var(--role, var(--text-secondary)); background: color-mix(in srgb, var(--role, var(--text-secondary)) 12%, transparent); border: 1px solid color-mix(in srgb, var(--role, var(--text-secondary)) 28%, transparent); }
 .role-ADMIN { --role: var(--danger-color); }
 .role-MANAGER { --role: var(--warning-color); }
 .role-RESIDENT { --role: var(--success-color); }
@@ -12,7 +12,7 @@
 .th-check { width: 40px; }
 
 /* Hộp chi tiết tài khoản: dải đầu theo màu vai trò */
-.account-cover { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-5); border-bottom: 1px solid var(--surface-border); background: linear-gradient(135deg, color-mix(in srgb, var(--role, var(--primary-color)) 16%, transparent), transparent); }
+.account-cover { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-5); border-bottom: 1px solid var(--surface-border); background: var(--surface-hover); border-left: 4px solid var(--role, var(--primary-color)); }
 .account-cover .account-name { font-size: 1.2rem; font-weight: 700; }
 .subsection { min-width: 0; padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--surface-border); background: var(--input-bg); }
 .input-group { display: flex; align-items: stretch; }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { VideoOff } from 'lucide-react';
+import '../../styles/security.css';
 
 const CHU_KY_MS = 1000;
 
@@ -59,9 +60,9 @@ export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; heig
   anhRef.current = anh;
   useEffect(() => () => { if (anhRef.current) URL.revokeObjectURL(anhRef.current); }, []);
 
-  return <div ref={khungRef} style={{ position: 'relative', height, borderRadius: 'var(--radius-md)', overflow: 'hidden', background: '#0b0f14', border: '1px solid var(--surface-border)' }}>
-    {anh && !matTinHieu && <img src={anh} alt="Ảnh trực tiếp từ camera" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />}
-    {(matTinHieu || !anh) && <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '.35rem', color: matTinHieu ? 'var(--danger-color)' : 'var(--text-muted)', fontSize: '.8rem' }}>
+  return <div ref={khungRef} className="camera-stage live-frame" style={{ height }}>
+    {anh && !matTinHieu && <img src={anh} alt="Ảnh trực tiếp từ camera" />}
+    {(matTinHieu || !anh) && <div className={`camera-overlay ${matTinHieu ? 'is-danger' : ''}`} role="status">
       <VideoOff className="w-6 h-6" />
       {matTinHieu ? 'Không có tín hiệu' : 'Đang tải ảnh...'}
     </div>}

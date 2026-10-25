@@ -1,17 +1,21 @@
-import { FileSpreadsheet } from 'lucide-react';
+import { ArrowRightLeft, FileSpreadsheet } from 'lucide-react';
+import { PageHeader, Panel } from '../../components/ui';
 import { BaoCaoPanel } from './BaoCaoPanel';
 import { BanGiaoPanel } from './BanGiaoPanel';
 
 /** ADMIN/MANAGER xem báo cáo tuần tra mọi ca. */
 export function PatrolReportsPage() {
   return (
-    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: '.6rem', fontSize: '1.4rem' }}>
-        <FileSpreadsheet className="w-5 h-5" /> Báo cáo tuần tra
-      </h1>
-      <section className="glass-panel" style={{ padding: '1.25rem' }}><BaoCaoPanel coLoc /></section>
-      <h2 style={{ fontSize: '1.1rem' }}>Biên bản bàn giao ca</h2>
-      <section className="glass-panel" style={{ padding: '1.25rem' }}><BanGiaoPanel /></section>
+    <div className="fade-in stack-lg">
+      <PageHeader
+        title="Báo cáo tuần tra"
+        icon={<FileSpreadsheet className="w-5 h-5" />}
+        subtitle="Kết quả kiểm tra từng điểm theo ca, khu vực, bảo vệ và biên bản bàn giao ca."
+      />
+      <BaoCaoPanel coLoc />
+      <Panel title="Biên bản bàn giao ca" icon={<ArrowRightLeft className="w-5 h-5 text-accent" />}>
+        <BanGiaoPanel />
+      </Panel>
     </div>
   );
 }

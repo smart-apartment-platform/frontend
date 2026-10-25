@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Bot, Send } from 'lucide-react';
 import { residentPortalApi } from '../api/residentPortal';
 import { phiCuaToiApi, TEN_LOAI_PHI, type HoaDonCuaToi } from '../api/phiCuaToi';
+import { PageHeader, Panel } from '../components/ui';
+import '../styles/cu-dan.css';
 
 type Message = { from: 'bot' | 'me'; text: string };
 
@@ -28,6 +30,9 @@ export function ResidentAssistantPage() {
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const chatRef = useRef<HTMLDivElement>(null);
+  // Tin mới luôn nằm cuối khung: cuộn theo để người dùng không phải tự kéo xuống.
+  useEffect(() => { chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight }); }, [messages, sending]);
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -50,29 +55,25 @@ export function ResidentAssistantPage() {
   }
 
   return (
-    <section className="glass-panel" style={{ padding: '1.25rem' }}>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.5rem' }}>
-        <Bot className="w-4 h-4" /> Trợ lý cư dân
-      </h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', marginBottom: '1rem' }}>
-        Thử: “còn nợ phí bao nhiêu?”, “quy định đăng ký khách”, hoặc “tạo yêu cầu sửa chữa vòi nước bị rò rỉ”.
-      </p>
-      <div style={{ minHeight: 340, maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.75rem', padding: '.5rem 0' }}>
-        {messages.map((message, index) => (
-          <div
-            key={`${message.from}-${index}`}
-            style={{ alignSelf: message.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '.75rem 1rem', borderRadius: 'var(--radius-lg)', background: message.from === 'me' ? 'var(--primary-color)' : 'var(--surface-solid)', color: message.from === 'me' ? 'white' : 'var(--text-primary)' }}
-          >
-            {message.text}
-          </div>
-        ))}
-      </div>
-      <form onSubmit={send} style={{ display: 'flex', gap: '.6rem', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
-        <input className="form-input" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Hỏi về phí, khách, yêu cầu, quy định…" disabled={sending} />
-        <button className="btn btn-primary" disabled={sending || !input.trim()} aria-label="Gửi câu hỏi">
-          <Send className="w-4 h-4" />
-        </button>
-      </form>
-    </section>
+    <div className="fade-in stack-lg">
+      <PageHeader title="Trợ lý cư dân" icon={<Bot className="w-5 h-5" />}
+        subtitle="Thử: “còn nợ phí bao nhiêu?”, “quy định đăng ký khách”, hoặc “tạo yêu cầu sửa chữa vòi nước bị rò rỉ”." />
+      <Panel>
+        <div ref={chatRef} className="cd-chat" aria-live="polite">
+          {messages.map((message, index) => (
+            <div key={`${message.from}-${index}`} className={`cd-bubble ${message.from === 'me' ? 'me' : ''}`}>
+              {message.text}
+            </div>
+          ))}
+          {sending && <div className="cd-bubble text-muted">Đang trả lời…</div>}
+        </div>
+        <form onSubmit={send} className="cd-chat-form">
+          <input aria-label="Câu hỏi cho trợ lý" className="form-input" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Hỏi về phí, khách, yêu cầu, quy định…" disabled={sending} />
+          <button className="btn btn-primary" disabled={sending || !input.trim()} aria-label="Gửi câu hỏi">
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
+      </Panel>
+    </div>
   );
 }

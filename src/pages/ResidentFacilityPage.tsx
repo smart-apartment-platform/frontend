@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CalendarDays, Clock, MapPin, RefreshCw } from 'lucide-react';
 import { residentPortalApi, type ResidentBooking, type ResidentFacility } from '../api/residentPortal';
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
+import { Alert, Badge, EmptyState, Field, LoadingState, Modal, PageHeader, Panel, useConfirm, useToast } from '../components/ui';
+import '../styles/cu-dan.css';
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -13,9 +15,8 @@ function statusLabel(status: string) {
   return ({ PENDING: 'Chờ duyệt', CONFIRMED: 'Đã xác nhận', CANCELLED: 'Đã hủy' } as Record<string, string>)[status] ?? status;
 }
 
-function Panel({ children, title }: { children: React.ReactNode; title?: string }) {
-  return <section className="glass-panel" style={{ padding: '1.25rem' }}>{title && <h2 style={{ fontSize: '1.05rem', marginBottom: '1rem' }}>{title}</h2>}{children}</section>;
-}
+const bookingTone = (s: ResidentBooking['status']) => s === 'CONFIRMED' ? 'success' : s === 'CANCELLED' ? 'neutral' : 'warning';
+const hm = (t: string) => t.slice(0, 5);
 
 export function ResidentFacilityPage() {
   const [facilities, setFacilities] = useState<ResidentFacility[]>([]);
@@ -25,18 +26,23 @@ export function ResidentFacilityPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [formError, setFormError] = useState('');
+  const toast = useToast();
+  const confirm = useConfirm();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setError('');
     Promise.all([residentPortalApi.facilities(), residentPortalApi.bookings()])
       .then(([items, history]) => { setFacilities(items); setBookings(history); })
       .catch((reason) => setError(reason instanceof Error ? reason.message : 'Không thể tải tiện ích.'))
       .finally(() => setLoading(false));
   }, []);
+  useEffect(() => { load(); }, [load]);
 
   function openBooking(facility: ResidentFacility) {
     setSelected(facility);
-    setMessage('');
+    setFormError('');
     setForm({ date: today, startTime: facility.openTime.slice(0, 5), endTime: facility.closeTime.slice(0, 5) });
   }
 
@@ -44,59 +50,64 @@ export function ResidentFacilityPage() {
     e.preventDefault();
     if (!selected) return;
     setSaving(true);
-    setMessage('');
+    setFormError('');
     try {
       const created = await residentPortalApi.createBooking(selected.id, form);
       setBookings((current) => [created, ...current]);
       setSelected(null);
-      setMessage('Đặt tiện ích thành công. Lịch đang chờ ban quản lý xác nhận.');
+      toast.success('Đặt tiện ích thành công. Lịch đang chờ ban quản lý xác nhận.');
     } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : 'Không thể đặt tiện ích.');
+      setFormError(reason instanceof Error ? reason.message : 'Không thể đặt tiện ích.');
     } finally {
       setSaving(false);
     }
   }
 
-  async function cancel(id: string) {
-    setMessage('');
+  async function cancel(booking: ResidentBooking) {
+    if (!(await confirm({ title: 'Hủy lịch đặt này?', message: `${booking.facility} · ${dateText(booking.date)} ${hm(booking.startTime)}–${hm(booking.endTime)}`, confirmText: 'Hủy lịch', tone: 'danger' }))) return;
+    const id = booking.id;
     try {
       await residentPortalApi.cancelBooking(id);
-      setBookings((current) => current.map((booking) => booking.id === id ? { ...booking, status: 'CANCELLED' } : booking));
+      setBookings((current) => current.map((b) => b.id === id ? { ...b, status: 'CANCELLED' } : b));
     } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : 'Không thể hủy lịch đặt.');
+      toast.error(reason instanceof Error ? reason.message : 'Không thể hủy lịch đặt.');
     }
   }
 
-  if (loading) return <div className="fade-in"><div className="page-header"><h1>Tiện ích cư dân</h1></div><p style={{ color: 'var(--text-muted)' }}>Đang tải tiện ích…</p></div>;
+  const header = <PageHeader title="Tiện ích cư dân" icon={<CalendarDays className="w-5 h-5" />} subtitle="Xem giờ hoạt động, chọn ngày và gửi lịch đặt trực tiếp." />;
+  if (loading) return <div className="fade-in">{header}<LoadingState label="Đang tải tiện ích…" /></div>;
 
   return (
-    <div className="fade-in">
-      <div className="page-header"><div><h1 style={{ marginBottom: '.25rem' }}>Tiện ích cư dân</h1><p style={{ color: 'var(--text-muted)', fontSize: '.875rem' }}>Xem giờ hoạt động, chọn ngày và gửi lịch đặt trực tiếp.</p></div></div>
-      {error && <Panel><p style={{ color: 'var(--danger-color)' }}>{error}</p></Panel>}
-      {message && <p style={{ color: message.startsWith('Đặt') ? 'var(--success-color)' : 'var(--danger-color)' }}>{message}</p>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
-        {facilities.length ? facilities.map((facility) => <Panel key={facility.id}>
-          {facility.imageUrl ? <AuthenticatedImage src={facility.imageUrl} alt={facility.name} loading="lazy" style={{ width: '100%', height: 170, objectFit: 'cover', borderRadius: 'var(--radius-md)', marginBottom: '.85rem' }} /> : <div style={{ height: 170, display: 'grid', placeItems: 'center', background: 'var(--surface-secondary)', borderRadius: 'var(--radius-md)', marginBottom: '.85rem' }}><CalendarDays className="w-8 h-8" style={{ color: 'var(--text-muted)' }} /></div>}
-          <h3 style={{ fontSize: '1rem', marginBottom: '.3rem' }}>{facility.name}</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '.8rem', marginBottom: '1rem' }}>{facility.location || 'Chưa cập nhật địa điểm'} · {facility.openTime.slice(0, 5)}–{facility.closeTime.slice(0, 5)}</p>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '.85rem', minHeight: 38 }}>{facility.description || 'Chưa có mô tả.'}</p>
-          {facility.bookingRequired && <button className="btn btn-primary" onClick={() => openBooking(facility)}><CalendarDays className="w-4 h-4" /> Đặt lịch</button>}
-        </Panel>) : <Panel><p style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Chưa có tiện ích được ban quản lý công bố.</p></Panel>}
-      </div>
+    <div className="fade-in stack-lg">
+      {header}
+      {error && <Alert tone="danger" title="Không tải được tiện ích" action={<button className="btn btn-secondary btn-sm" onClick={load}><RefreshCw className="w-4 h-4" /> Thử lại</button>}>{error}</Alert>}
+      {facilities.length ? <div className="grid-auto">
+        {facilities.map((facility) => <Panel key={facility.id} className="cd-facility">
+          {facility.imageUrl ? <AuthenticatedImage src={facility.imageUrl} alt={facility.name} loading="lazy" className="cd-facility-img" /> : <div className="cd-facility-img"><CalendarDays className="w-8 h-8" /></div>}
+          <h3 className="text-lg m-0">{facility.name}</h3>
+          <div className="text-xs text-muted row gap-1"><MapPin className="w-3.5 h-3.5" />{facility.location || 'Chưa cập nhật địa điểm'}<Clock className="w-3.5 h-3.5" />{hm(facility.openTime)}–{hm(facility.closeTime)}</div>
+          <p className="text-sm text-secondary m-0">{facility.description || 'Chưa có mô tả.'}</p>
+          {facility.bookingRequired && <div className="cd-facility-action"><button className="btn btn-primary btn-block" onClick={() => openBooking(facility)}><CalendarDays className="w-4 h-4" /> Đặt lịch</button></div>}
+        </Panel>)}
+      </div> : !error && <Panel><EmptyState icon={<CalendarDays className="w-5 h-5" />} title="Chưa có tiện ích" description="Ban quản lý chưa công bố tiện ích nào. Quay lại sau nhé." /></Panel>}
 
-      {selected && <Panel title={`Đặt lịch: ${selected.name}`}>
-        <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '.75rem', alignItems: 'end' }}>
-          <label className="form-group">Ngày đặt<input className="form-input" type="date" min={today} required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-          <label className="form-group">Bắt đầu<input className="form-input" type="time" min={selected.openTime.slice(0, 5)} max={selected.closeTime.slice(0, 5)} required value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></label>
-          <label className="form-group">Kết thúc<input className="form-input" type="time" min={selected.openTime.slice(0, 5)} max={selected.closeTime.slice(0, 5)} required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></label>
-          <div><button className="btn btn-primary" disabled={saving} type="submit">{saving ? 'Đang gửi…' : 'Xác nhận đặt'}</button><button className="btn btn-secondary" type="button" style={{ marginLeft: '.5rem' }} onClick={() => setSelected(null)}>Đóng</button></div>
-        </form>
-        <small style={{ display: 'block', color: 'var(--text-muted)', marginTop: '.75rem' }}>Giờ hoạt động: {selected.openTime.slice(0, 5)}–{selected.closeTime.slice(0, 5)}. Không thể đặt trùng lịch đã có.</small>
-      </Panel>}
-
-      <Panel title="Lịch sử đặt tiện ích">
-        {bookings.length ? bookings.map((booking) => <div key={booking.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', padding: '.8rem 0', borderBottom: '1px solid var(--surface-border)' }}><span><b>{booking.facility}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{dateText(booking.date)} · {booking.startTime.slice(0, 5)}–{booking.endTime.slice(0, 5)}</small></span><span><span className={`badge badge-${booking.status === 'CONFIRMED' ? 'success' : booking.status === 'CANCELLED' ? 'primary' : 'warning'}`}>{statusLabel(booking.status)}</span>{booking.status !== 'CANCELLED' && <button className="btn btn-secondary" style={{ marginLeft: '.5rem' }} onClick={() => cancel(booking.id)}>Hủy</button>}</span></div>) : <p style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Chưa có lịch đặt tiện ích.</p>}
+      <Panel title="Lịch sử đặt tiện ích" icon={<CalendarDays className="w-4 h-4 text-accent" />}>
+        {bookings.length ? bookings.map((booking) => <div key={booking.id} className="list-row flex-wrap">
+          <div className="flex-1"><div className="font-semibold">{booking.facility}</div><div className="text-xs text-muted">{dateText(booking.date)} · {hm(booking.startTime)}–{hm(booking.endTime)}</div></div>
+          <div className="row gap-1"><Badge tone={bookingTone(booking.status)}>{statusLabel(booking.status)}</Badge>{booking.status !== 'CANCELLED' && <button className="btn btn-ghost btn-sm" onClick={() => void cancel(booking)}>Hủy</button>}</div>
+        </div>) : <EmptyState icon={<CalendarDays className="w-5 h-5" />} title="Chưa có lịch đặt tiện ích" description="Chọn một tiện ích ở trên và bấm “Đặt lịch”." />}
       </Panel>
+
+      {selected && <Modal title={`Đặt lịch: ${selected.name}`} icon={<CalendarDays className="w-5 h-5" />} onClose={() => setSelected(null)}
+        footer={<><button className="btn btn-secondary" type="button" onClick={() => setSelected(null)}>Đóng</button><button className="btn btn-primary" disabled={saving} type="submit" form="cd-booking-form">{saving ? 'Đang gửi…' : 'Xác nhận đặt'}</button></>}>
+        <form id="cd-booking-form" onSubmit={submit} className="form-grid">
+          <Field label="Ngày đặt" htmlFor="cd-b-date" required className="span-2"><input id="cd-b-date" className="form-input" type="date" min={today} required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
+          <Field label="Bắt đầu" htmlFor="cd-b-start" required><input id="cd-b-start" className="form-input" type="time" min={hm(selected.openTime)} max={hm(selected.closeTime)} required value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></Field>
+          <Field label="Kết thúc" htmlFor="cd-b-end" required><input id="cd-b-end" className="form-input" type="time" min={hm(selected.openTime)} max={hm(selected.closeTime)} required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></Field>
+          <p className="form-hint span-2 m-0">Giờ hoạt động: {hm(selected.openTime)}–{hm(selected.closeTime)}. Không thể đặt trùng lịch đã có.</p>
+          {formError && <div className="form-error span-2" role="alert">{formError}</div>}
+        </form>
+      </Modal>}
     </div>
   );
 }

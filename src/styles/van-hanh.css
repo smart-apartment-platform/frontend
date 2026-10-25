@@ -1,0 +1,104 @@
+/* Nhóm trang THU PHÍ & VẬN HÀNH của ban quản lý: hóa đơn, phương tiện, điều hành,
+   tiện ích, đơn hàng. Chỉ chứa phần riêng của nhóm; phần dùng chung nằm cuối index.css. */
+
+/* Dải thẻ số liệu: số thẻ khác nhau giữa các trang nên để tự chia cột. */
+.ops-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-4); }
+
+/* Gốc mỗi trang trong nhóm mang class .ops-page. */
+.ops-page .btn { white-space: nowrap; }
+.ops-page .grid-main-side > * { min-width: 0; }
+
+/* Bảng của nhóm hẹp hơn mặc định (800px / 720px) — đủ cho 5–6 cột, bớt cuộn ngang trên laptop.
+   Lặp đủ class để thắng `.table-container.panel table` trong index.css. */
+.table-container.ops-table table, .table-container.panel.ops-table table { min-width: 640px; }
+.ops-table .badge, .ops-table td.tabular, .ops-table .nowrap { white-space: nowrap; }
+/* Bảng nằm trong cột chính của bố cục hai cột (hóa đơn) — ít cột hơn nên cho hẹp hơn nữa. */
+.table-container.panel.ops-table.compact-table table { min-width: 500px; }
+.ops-table tbody tr.clickable { cursor: pointer; }
+.ops-table td { vertical-align: middle; }
+.ops-table .row-actions { display: inline-flex; gap: var(--space-1); align-items: center; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* ── Hóa đơn ── */
+.invoice-detail { position: sticky; top: calc(70px + var(--space-4)); }
+.invoice-detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px dashed var(--surface-border); }
+.invoice-detail-actions .processing-note { display: inline-flex; align-items: center; gap: .4rem; margin-right: auto; font-size: var(--text-xs); color: var(--text-muted); }
+
+.receipt { padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); }
+.receipt-head { text-align: center; }
+.receipt-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--primary-color); color: #fff; margin: 0 auto var(--space-3); }
+.receipt-title { margin: 0 0 .35rem; font-size: 1.1rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; }
+.receipt-meta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); padding: var(--space-4) 0; border-top: 1px dashed var(--surface-border); border-bottom: 1px dashed var(--surface-border); }
+.receipt-meta dt { font-size: var(--text-xs); color: var(--text-muted); }
+.receipt-meta dd { margin: .15rem 0 var(--space-2); font-weight: 700; overflow-wrap: anywhere; }
+.receipt-meta .end { text-align: right; }
+.receipt-lines { display: flex; flex-direction: column; }
+.receipt-line { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px dashed var(--surface-border); font-size: var(--text-sm); }
+.receipt-line.head { border-bottom-style: solid; font-size: var(--text-xs); color: var(--text-muted); text-transform: uppercase; }
+.receipt-total { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-3); }
+.receipt-total .amount { font-size: 1.75rem; font-weight: 800; color: var(--primary-color); line-height: 1; }
+.receipt-note { padding: var(--space-3); background: var(--surface-hover); border-radius: var(--radius-sm); font-size: var(--text-sm); color: var(--text-secondary); }
+.receipt-status { display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid; font-weight: 700; }
+.receipt-status.success { background: var(--success-light); color: var(--success-color); }
+.receipt-status.warning { background: var(--warning-light); color: var(--warning-color); }
+.receipt-status.danger { background: var(--danger-light); color: var(--danger-color); }
+.receipt-status.primary { background: var(--primary-light); color: var(--primary-color); }
+.receipt-status.neutral { background: var(--surface-hover); color: var(--text-secondary); }
+
+/* Form hóa đơn */
+.form-section-title { grid-column: 1 / -1; margin: var(--space-2) 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--surface-border); }
+.fee-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; gap: var(--space-3); align-items: end; }
+.fee-row .form-group { margin-bottom: 0; }
+.fee-list { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-5); }
+/* Dòng điện/nước: chỉ số cũ / mới / đơn giá nằm dưới dòng phí, chiếm cả hàng. */
+.fee-meter { grid-column: 1 / -1; }
+.fee-meter .fee-meter-note { grid-column: 1 / -1; }
+.receipt-line .receipt-sub { display: block; font-size: var(--text-xs); color: var(--text-muted); }
+
+/* Ô chọn căn hộ có gợi ý */
+.combo { position: relative; }
+.combo-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; background: var(--surface-solid); border: 1px solid var(--surface-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); max-height: 240px; overflow-y: auto; }
+.combo-option { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); font-size: .8rem; cursor: pointer; border-left: 3px solid transparent; }
+.combo-option.active { background: var(--surface-hover); }
+.combo-option.selected { border-left-color: var(--primary-color); }
+.combo-empty { padding: var(--space-3); font-size: .8rem; color: var(--text-muted); }
+
+/* Xem trước tạo hàng loạt */
+.preview-box { border: 1px solid var(--surface-border); border-radius: var(--radius-md); overflow: hidden; }
+.preview-head { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--surface-hover); font-size: .8rem; font-weight: 700; }
+.preview-list { max-height: 200px; overflow-y: auto; }
+.preview-row { display: flex; gap: var(--space-3); padding: .375rem var(--space-3); font-size: .78rem; border-top: 1px solid var(--surface-border); }
+.preview-foot { display: grid; gap: .2rem; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--surface-border); font-size: .73rem; color: var(--text-muted); }
+
+/* ── Phương tiện ── */
+/* Màu nền/chữ của biển số là màu dữ liệu (biển trắng/vàng/xanh/đỏ) nên đặt inline. */
+.plate { display: inline-block; min-width: 120px; padding: .3rem .7rem; border: 2px solid #333; border-radius: 4px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; letter-spacing: .1em; white-space: nowrap; background: var(--surface-hover); color: var(--text-muted); }
+.plate.none { border-style: dashed; border-color: var(--surface-border); font-size: var(--text-xs); letter-spacing: 0; font-weight: 600; }
+
+/* ── Điều hành ── */
+.metric-tile { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-hover); }
+.metric-tile .metric-value { display: block; margin-top: .35rem; font-size: 1.1rem; font-weight: 700; }
+.metric-tile.success { background: var(--success-light); } .metric-tile.success .metric-value { color: var(--success-color); }
+.metric-tile.warning { background: var(--warning-light); } .metric-tile.warning .metric-value { color: var(--warning-color); }
+.metric-tile.primary .metric-value { color: var(--primary-color); }
+
+/* ── Tiện ích ── */
+.facility-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
+.facility-card.inactive { opacity: .62; }
+.facility-card h3 { margin: 0; font-size: 1rem; }
+.facility-card .facility-desc { color: var(--text-secondary); font-size: var(--text-sm); min-height: 2.4rem; margin: 0; }
+.facility-img { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: var(--radius-md); }
+.facility-img.placeholder { display: grid; place-items: center; background: var(--surface-hover); color: var(--text-muted); }
+.facility-preview { display: block; width: 220px; max-width: 100%; height: 120px; object-fit: cover; border-radius: var(--radius-md); margin-top: var(--space-2); }
+.check-row { display: flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); margin-bottom: var(--space-5); }
+
+/* Màn chỉ có một biểu mẫu (phát hành thông báo): không kéo giãn hết bề ngang. */
+.ops-narrow { max-width: 720px; }
+
+@media (max-width: 768px) {
+  .invoice-detail { position: static; }
+  .receipt { padding: var(--space-4); }
+  .fee-row { grid-template-columns: minmax(0, 1fr) 110px auto; }
+  .receipt-meta { grid-template-columns: 1fr; }
+  .receipt-meta .end { text-align: left; }
+}

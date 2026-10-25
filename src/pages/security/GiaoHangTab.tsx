@@ -4,7 +4,8 @@ import { parcelsApi, type Parcel, type ParcelRecipient } from '../../api/parcels
 import { ApiError } from '../../api/client';
 import { startTicker } from '../../components/emergency/pollTicker';
 import { NAV_BADGES_REFRESH } from '../../components/useNavBadges';
-import { errorText, h2Style, panelStyle, timeText, useSecurityOutlet } from './shared';
+import { Alert, Badge, EmptyState, Field, Panel, Skeleton, useConfirm } from '../../components/ui';
+import { errorText, timeText, useSecurityOutlet } from './shared';
 
 const POLL_MS = 5000;
 
@@ -35,6 +36,9 @@ export function GiaoHangTab() {
   const [now, setNow] = useState(() => Date.now());
   const searchInput = useRef<HTMLInputElement>(null);
   const lastRequested = useRef<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loi, setLoi] = useState('');
+  const confirm = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -46,7 +50,9 @@ export function GiaoHangTab() {
         notify(`Có ${requested - lastRequested.current} cư dân vừa xác nhận xuống lấy hàng.`);
       }
       lastRequested.current = requested;
-    } catch (err) { notify(errorText(err), 'error'); }
+      setLoi('');
+    } catch (err) { setLoi(errorText(err)); }
+    finally { setLoaded(true); }
   }, [notify]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
@@ -91,70 +97,77 @@ export function GiaoHangTab() {
     finally { setBusyId(''); await load(); window.dispatchEvent(new Event(NAV_BADGES_REFRESH)); }
   }
   const handOver = (p: Parcel) => act(p, () => parcelsApi.handOver(p.id), `Đã giao ${p.quantity} kiện cho ${p.residentName}.`);
-  function cancel(p: Parcel) {
-    if (window.confirm(`Hủy đơn ${p.quantity} kiện của ${p.residentName} (${p.apartmentCode})? Chỉ dùng khi nhập nhầm.`)) {
-      void act(p, () => parcelsApi.cancel(p.id), 'Đã hủy đơn.');
-    }
+  async function cancel(p: Parcel) {
+    if (!(await confirm({ title: `Hủy đơn ${p.quantity} kiện của ${p.residentName} (${p.apartmentCode})?`, message: 'Chỉ dùng khi nhập nhầm.', confirmText: 'Hủy đơn', cancelText: 'Giữ lại', tone: 'danger' }))) return;
+    void act(p, () => parcelsApi.cancel(p.id), 'Đã hủy đơn.');
   }
 
   const requested = parcels.filter(p => p.status === 'REQUESTED');
   const waiting = parcels.filter(p => p.status === 'WAITING');
-  const rowStyle = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '.8rem 0', borderTop: '1px solid var(--surface-border)', flexWrap: 'wrap' } as const;
 
-  return <div style={{ display: 'grid', gap: '1.25rem' }}>
-    {requested.length > 0 && <section className="glass-panel" style={{ ...panelStyle, border: '2px solid var(--warning-color)' }}>
-      <h2 style={h2Style}><BellRing className="w-4 h-4" style={{ color: 'var(--warning-color)' }} /> Cư dân đang chờ lấy <span className="badge badge-warning">{requested.length}</span></h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '.5rem' }}>Cư dân đã bấm xác nhận và đang xuống quầy. Giao hàng tận tay rồi bấm “Đã giao”.</p>
-      {requested.map(p => <div key={p.id} style={rowStyle}>
-        <div><b>{p.residentName}</b> · {p.apartmentCode} · <b>{p.quantity} kiện</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Chờ {waitedText(p.requestedAt ?? p.receivedAt, now)}{p.note ? ` · ${p.note}` : ''}</small></div>
-        <button className="btn btn-primary" disabled={busyId === p.id || chiXem} onClick={() => void handOver(p)}><CheckCircle2 className="w-4 h-4" /> Đã giao</button>
+  return <div className="stack-lg">
+    {loi && <Alert tone="danger" title="Không tải được danh sách hàng" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}>Thử lại</button>}>{loi} Đang tự thử lại mỗi 5 giây.</Alert>}
+
+    {requested.length > 0 && <Panel className="is-urgent" title="Cư dân đang chờ lấy" icon={<BellRing className="w-4 h-4 text-warning" />} actions={<Badge tone="warning" dot>{requested.length}</Badge>}>
+      <p className="text-sm text-muted">Cư dân đã bấm xác nhận và đang xuống quầy. Giao hàng tận tay rồi bấm “Đã giao”.</p>
+      {requested.map(p => <div key={p.id} className="list-row flex-wrap">
+        <div className="flex-1">
+          <div><b>{p.residentName}</b> · {p.apartmentCode} · <b>{p.quantity} kiện</b></div>
+          <span className="sec-sub">Chờ {waitedText(p.requestedAt ?? p.receivedAt, now)}{p.note ? ` · ${p.note}` : ''}</span>
+        </div>
+        <button className="btn btn-success btn-lg" disabled={busyId === p.id || chiXem} onClick={() => void handOver(p)}><CheckCircle2 className="w-5 h-5" /> Đã giao</button>
       </div>)}
-    </section>}
+    </Panel>}
 
-    <section className="glass-panel" style={panelStyle}>
-      <h2 style={h2Style}><ClipboardCheck className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Ghi nhận hàng</h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '1rem' }}>Shipper đọc SĐT, tên hoặc căn hộ người nhận → tìm → chọn đúng người → nhập số kiện → Lưu. Chỉ người được chọn nhận thông báo.</p>
-      <form onSubmit={save} style={{ display: 'grid', gap: '.75rem' }}>
+    <Panel title="Ghi nhận hàng" icon={<ClipboardCheck className="w-4 h-4 text-accent" />}>
+      <p className="text-sm text-muted mb-4">Shipper đọc SĐT, tên hoặc căn hộ người nhận → tìm → chọn đúng người → nhập số kiện → Lưu. Chỉ người được chọn nhận thông báo.</p>
+      <form onSubmit={save} className="stack">
         {recipient
-          ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', padding: '.75rem 1rem', borderRadius: 'var(--radius-md)', background: 'var(--primary-light)', flexWrap: 'wrap' }}>
+          ? <div className="chosen-box">
               <span><b>{recipient.fullName}</b> · {recipient.apartmentCode}{recipient.phone ? ` · ${recipient.phone}` : ''}</span>
               <button type="button" className="btn btn-secondary" onClick={resetForm}><X className="w-4 h-4" /> Đổi người</button>
             </div>
-          : <div style={{ position: 'relative' }}>
-              <Search className="w-4 h-4" style={{ position: 'absolute', left: '.75rem', top: '.8rem', color: 'var(--text-muted)' }} />
-              <input ref={searchInput} className="form-input" style={{ paddingLeft: '2.25rem' }} autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="SĐT, tên hoặc căn hộ người nhận (vd 0901, An, A1-101)" aria-label="Tìm người nhận" />
-              {query.trim().length >= 2 && <div style={{ marginTop: '.35rem' }}>
-                {searching && results.length === 0 ? <small style={{ color: 'var(--text-muted)' }}>Đang tìm…</small>
-                  : results.length === 0 ? <small style={{ color: 'var(--text-muted)' }}>Không có cư dân có tài khoản khớp “{query.trim()}”.</small>
-                  : results.map(r => <button type="button" key={r.residentId} onClick={() => choose(r)} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: '1rem', padding: '.6rem .75rem', border: 'none', borderBottom: '1px solid var(--surface-border)', background: 'transparent', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
-                      <span><b>{r.fullName}</b>{r.phone ? <small style={{ color: 'var(--text-muted)' }}> · {r.phone}</small> : null}</span>
-                      <span className="badge badge-primary">{r.apartmentCode}</span>
-                    </button>)}
-              </div>}
+          : <div>
+              <div className="search-box sec-wide">
+                <Search />
+                <input ref={searchInput} className="form-input" type="search" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="SĐT, tên hoặc căn hộ người nhận (vd 0901, An, A1-101)" aria-label="Tìm người nhận" />
+              </div>
+              {query.trim().length >= 2 && (searching && results.length === 0 ? <div className="form-hint">Đang tìm…</div>
+                : results.length === 0 ? <div className="form-hint">Không có cư dân có tài khoản khớp “{query.trim()}”.</div>
+                : <div className="pick-list">
+                  {results.map(r => <button type="button" key={r.residentId} className="pick-item" onClick={() => choose(r)}>
+                    <span><b>{r.fullName}</b>{r.phone ? <span className="text-sm text-muted"> · {r.phone}</span> : null}</span>
+                    <Badge tone="primary">{r.apartmentCode}</Badge>
+                  </button>)}
+                </div>)}
             </div>}
-        {recipient && <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '.75rem', alignItems: 'end' }}>
-          <label className="form-group" style={{ marginBottom: 0 }}>Số kiện
-            <div style={{ display: 'flex', alignItems: 'center', gap: '.35rem' }}>
+        {recipient && <div className="row items-end">
+          <Field label="Số kiện" htmlFor="gh-so-kien" className="m-0">
+            <div className="row sec-tight nowrap">
               <button type="button" className="btn btn-secondary" aria-label="Bớt một kiện" disabled={quantity <= 1} onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus className="w-4 h-4" /></button>
-              <input className="form-input" style={{ width: 64, textAlign: 'center' }} type="number" min={1} max={99} required value={quantity} onChange={e => setQuantity(Math.min(99, Math.max(1, Number(e.target.value) || 1)))} />
+              <input id="gh-so-kien" className="form-input qty-input" type="number" min={1} max={99} required value={quantity} onChange={e => setQuantity(Math.min(99, Math.max(1, Number(e.target.value) || 1)))} />
               <button type="button" className="btn btn-secondary" aria-label="Thêm một kiện" disabled={quantity >= 99} onClick={() => setQuantity(q => Math.min(99, q + 1))}><Plus className="w-4 h-4" /></button>
             </div>
-          </label>
-          <label className="form-group" style={{ marginBottom: 0 }}>Ghi chú<input className="form-input" maxLength={255} value={note} onChange={e => setNote(e.target.value)} placeholder="Không bắt buộc (vd hàng dễ vỡ, để tủ lạnh)" /></label>
+          </Field>
+          <Field label="Ghi chú" htmlFor="gh-ghi-chu" className="m-0 flex-1"><input id="gh-ghi-chu" className="form-input" maxLength={255} value={note} onChange={e => setNote(e.target.value)} placeholder="Không bắt buộc (vd hàng dễ vỡ, để tủ lạnh)" /></Field>
           <button className="btn btn-primary" type="submit" disabled={saving || chiXem}>{saving ? <RefreshCw className="w-4 h-4 spin" /> : <CheckCircle2 className="w-4 h-4" />} Lưu</button>
         </div>}
       </form>
-    </section>
+    </Panel>
 
-    <section className="glass-panel" style={panelStyle}>
-      <h2 style={h2Style}><Package className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Đang giữ tại chốt <span style={{ color: 'var(--text-muted)', fontSize: '.8rem', fontWeight: 400 }}>· {waiting.length} đơn · {waiting.reduce((s, p) => s + p.quantity, 0)} kiện</span></h2>
-      {waiting.length ? waiting.map(p => <div key={p.id} style={rowStyle}>
-        <div><b>{p.residentName}</b> · {p.apartmentCode} · <b>{p.quantity} kiện</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>Nhận lúc {timeText(p.receivedAt)}{p.note ? ` · ${p.note}` : ''}</small></div>
-        <div style={{ display: 'flex', gap: '.4rem' }}>
-          <button className="btn btn-primary" disabled={busyId === p.id || chiXem} onClick={() => void handOver(p)}><CheckCircle2 className="w-4 h-4" /> Đã giao</button>
-          <button className="btn btn-secondary" disabled={busyId === p.id || chiXem} onClick={() => cancel(p)}><X className="w-4 h-4" /> Hủy</button>
-        </div>
-      </div>) : <p style={{ color: 'var(--text-muted)', fontSize: '.84rem' }}>Không có hàng đang giữ.</p>}
-    </section>
+    <Panel title="Đang giữ tại chốt" icon={<Package className="w-4 h-4 text-accent" />} actions={<span className="text-xs text-muted tabular">{waiting.length} đơn · {waiting.reduce((s, p) => s + p.quantity, 0)} kiện</span>}>
+      {!loaded ? <Skeleton lines={3} />
+        : waiting.length ? waiting.map(p => <div key={p.id} className="list-row flex-wrap">
+          <div className="flex-1">
+            <div><b>{p.residentName}</b> · {p.apartmentCode} · <b>{p.quantity} kiện</b></div>
+            <span className="sec-sub">Nhận lúc {timeText(p.receivedAt)}{p.note ? ` · ${p.note}` : ''}</span>
+          </div>
+          <div className="row sec-tight">
+            <button className="btn btn-success" disabled={busyId === p.id || chiXem} onClick={() => void handOver(p)}><CheckCircle2 className="w-4 h-4" /> Đã giao</button>
+            <button className="btn btn-outline-danger" disabled={busyId === p.id || chiXem} onClick={() => void cancel(p)}><X className="w-4 h-4" /> Hủy</button>
+          </div>
+        </div>)
+        : !loi && <EmptyState icon={<Package className="w-5 h-5" />} title="Không có hàng đang giữ" description="Hàng shipper gửi lại sẽ hiện ở đây sau khi ghi nhận ở khối trên." />}
+    </Panel>
   </div>;
 }

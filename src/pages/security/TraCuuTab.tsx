@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Car, ClipboardCheck, RefreshCw, Search, UserCheck } from 'lucide-react';
-import { accessApi, type SecurityResident, type SecurityVehicle, type VerifyAccessInput } from '../../api/access';
+import { accessApi, type AccessEvent, type SecurityResident, type SecurityVehicle, type VerifyAccessInput } from '../../api/access';
+import { Alert, Badge, EmptyState, Field, LoadingState, Panel } from '../../components/ui';
 import { errorText, useSecurityOutlet } from './shared';
+import { Verdict } from './Verdict';
 
 const initialVerify: VerifyAccessInput = { subjectType: 'RESIDENT', subjectName: '', identifier: '', apartmentCode: '', accessMethod: 'MANUAL', direction: 'IN', decision: 'ALLOWED', note: '' };
 
@@ -28,6 +30,8 @@ export function TraCuuTab() {
   const [lookupResults, setLookupResults] = useState<LookupItem[]>([]);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
+  /** Kết quả của lần ghi nhận gần nhất (response của verify) — hiện khối lớn cho bảo vệ. */
+  const [ketQua, setKetQua] = useState<AccessEvent | null>(null);
 
   async function lookup(event: FormEvent) {
     event.preventDefault();
@@ -81,40 +85,63 @@ export function TraCuuTab() {
   async function verify(e: FormEvent) {
     e.preventDefault(); setSaving(true);
     try {
-      await accessApi.verify(verifyForm);
+      setKetQua(await accessApi.verify(verifyForm));
       setVerifyForm(initialVerify); notify('Đã ghi nhận kết quả kiểm tra ra/vào.');
     } catch (err) { notify(errorText(err), 'error'); }
     finally { setSaving(false); }
   }
 
-  return <div style={{ display: 'grid', gap: '1.25rem' }}>
-    <section className="glass-panel" style={{ padding: '1.25rem' }}>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.35rem' }}><Search className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Tra cứu nhanh tại chốt</h2>
-      <p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '1rem' }}>Tìm cư dân hoặc phương tiện bằng dữ liệu đăng ký rồi đưa thẳng vào biểu mẫu xác minh. Khách thăm quét mã ở tab <Link to="/security/khach">Khách thăm</Link>; hàng shipper ghi nhận ở tab <Link to="/security/giao-hang">Giao hàng</Link>.</p>
-      <form onSubmit={lookup} style={{ display: 'grid', gridTemplateColumns: '180px minmax(0, 1fr) auto', gap: '.65rem', alignItems: 'end' }}>
-        <label className="form-group" style={{ marginBottom: 0 }}>Đối tượng<select className="form-input" value={lookupType} onChange={event => { setLookupType(event.target.value as LookupType); setLookupResults([]); setLookupError(''); }}><option value="RESIDENT">Cư dân</option><option value="VEHICLE">Phương tiện</option></select></label>
-        <label className="form-group" style={{ marginBottom: 0 }}>Từ khóa<input className="form-input" value={lookupQuery} onChange={event => setLookupQuery(event.target.value)} placeholder={lookupType === 'RESIDENT' ? 'Họ tên, CCCD, căn hộ…' : 'Biển số, chủ xe, căn hộ…'} /></label>
-        <button className="btn btn-secondary" type="submit" disabled={lookupLoading}>{lookupLoading ? <RefreshCw className="w-4 h-4 spin" /> : <Search className="w-4 h-4" />} Tra cứu</button>
-      </form>
-      {lookupError && <p role="alert" style={{ color: 'var(--danger-color)', marginTop: '.8rem', fontSize: '.84rem' }}>{lookupError}</p>}
-      {!lookupError && lookupQuery.trim().length >= 2 && !lookupLoading && lookupResults.length === 0 && <p style={{ color: 'var(--text-muted)', marginTop: '.8rem', fontSize: '.84rem' }}>Không tìm thấy dữ liệu phù hợp.</p>}
-      {lookupResults.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '.65rem', marginTop: '1rem' }}>
-        {lookupResults.map(item => <button key={`${item.type}-${item.id}`} type="button" onClick={() => fillFromLookup(item)} style={{ display: 'flex', alignItems: 'center', gap: '.75rem', textAlign: 'left', padding: '.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--surface-border)', background: 'var(--surface-color)', color: 'var(--text-primary)', cursor: 'pointer' }}>
-          <span style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary-color)', flexShrink: 0 }}>{item.type === 'RESIDENT' ? <UserCheck className="w-4 h-4" /> : <Car className="w-4 h-4" />}</span>
-          <span style={{ minWidth: 0, flex: 1 }}><b style={{ display: 'block' }}>{item.name}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{item.identifier} · {item.apartmentCode}</small><small style={{ display: 'block', color: item.valid ? 'var(--success-color)' : 'var(--warning-color)' }}>{item.secondary} · {item.validityLabel}</small></span>
-        </button>)}
-      </div>}
-    </section>
+  const isAuto = verifyForm.subjectType === 'RESIDENT' || verifyForm.subjectType === 'VEHICLE';
 
-    <section className="glass-panel" style={{ padding: '1.25rem' }}><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem', marginBottom: '.35rem' }}><ClipboardCheck className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Ghi nhận kiểm tra tại chốt</h2><p style={{ color: 'var(--text-muted)', fontSize: '.82rem', marginBottom: '1rem' }}>Dùng cho trường hợp kiểm tra thủ công hoặc quét mã ra vào. Mã khách thăm quét ở tab <Link to="/security/khach">Khách thăm</Link>.</p><form onSubmit={verify} style={{ display: 'grid', gap: '.8rem' }}>
-      <label className="form-group">Loại đối tượng<select className="form-input" value={verifyForm.subjectType} onChange={e => setVerifyForm({ ...verifyForm, subjectType: e.target.value })}><option value="RESIDENT">Cư dân</option><option value="VEHICLE">Phương tiện</option><option value="STAFF">Nhân viên</option></select></label>
-      <label className="form-group">Họ tên<input className="form-input" required={verifyForm.subjectType !== 'VEHICLE'} value={verifyForm.subjectName} onChange={e => setVerifyForm({ ...verifyForm, subjectName: e.target.value })} placeholder={verifyForm.subjectType === 'VEHICLE' ? 'Tự lấy từ biển số đã tra cứu' : 'Nhập họ tên cần kiểm tra'} /></label>
-      <label className="form-group">{verifyForm.subjectType === 'VEHICLE' ? 'Biển số xe' : verifyForm.subjectType === 'RESIDENT' ? 'Số CCCD cư dân' : 'Mã ra vào / giấy tờ'}<input className="form-input" required value={verifyForm.identifier} onChange={e => setVerifyForm({ ...verifyForm, identifier: e.target.value })} placeholder={verifyForm.subjectType === 'VEHICLE' ? 'Ví dụ: 59A1-123.45' : verifyForm.subjectType === 'RESIDENT' ? 'Nhập CCCD hoặc chọn từ tra cứu' : 'Ví dụ: SRP-AB12CD34'} /></label>
-      <label className="form-group">Căn hộ (nếu có)<input className="form-input" value={verifyForm.apartmentCode} onChange={e => setVerifyForm({ ...verifyForm, apartmentCode: e.target.value })} placeholder="Ví dụ: A-101" /></label>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.75rem' }}><label className="form-group">Phương thức<select className="form-input" value={verifyForm.accessMethod} onChange={e => setVerifyForm({ ...verifyForm, accessMethod: e.target.value })}><option value="MANUAL">Thủ công</option><option value="ID_CARD">CCCD</option><option value="PLATE">Biển số</option><option value="QR">QR / mã ra vào</option></select></label><label className="form-group">Chiều<select className="form-input" value={verifyForm.direction} onChange={e => setVerifyForm({ ...verifyForm, direction: e.target.value as 'IN' | 'OUT' })}><option value="IN">Vào</option><option value="OUT">Ra</option></select></label></div>
-      {verifyForm.subjectType === 'RESIDENT' || verifyForm.subjectType === 'VEHICLE' ? <div style={{ padding: '.7rem .8rem', borderRadius: '.6rem', background: 'rgba(56, 189, 248, .08)', color: 'var(--text-muted)', fontSize: '.82rem' }}>Hệ thống sẽ đối chiếu CCCD/biển số với dữ liệu đã đăng ký và tự quyết định cho phép hoặc từ chối.</div> : <label className="form-group">Kết quả<select className="form-input" value={verifyForm.decision} onChange={e => setVerifyForm({ ...verifyForm, decision: e.target.value as 'ALLOWED' | 'DENIED' })}><option value="ALLOWED">Cho phép</option><option value="DENIED">Từ chối</option></select></label>}
-      <label className="form-group">Ghi chú {verifyForm.decision === 'DENIED' && <span style={{ color: 'var(--danger-color)' }}>*</span>}<textarea className="form-input" rows={2} required={verifyForm.decision === 'DENIED'} value={verifyForm.note} onChange={e => setVerifyForm({ ...verifyForm, note: e.target.value })} placeholder="Lý do từ chối hoặc ghi chú ca trực" /></label>
-      <button className="btn btn-primary" type="submit" disabled={saving || chiXem}><ClipboardCheck className="w-4 h-4" />{saving ? 'Đang ghi nhận…' : 'Ghi nhận kết quả'}</button>
-      </form></section>
+  return <div className="grid-2 items-start">
+    <Panel title="Tra cứu nhanh tại chốt" icon={<Search className="w-4 h-4 text-accent" />}>
+      <p className="text-sm text-muted mb-4">Tìm cư dân hoặc phương tiện bằng dữ liệu đăng ký rồi đưa thẳng vào biểu mẫu xác minh. Khách thăm quét mã ở tab <Link to="/security/khach">Khách thăm</Link>; hàng shipper ghi nhận ở tab <Link to="/security/giao-hang">Giao hàng</Link>.</p>
+      <form onSubmit={lookup} className="row items-end">
+        <Field label="Đối tượng" htmlFor="tracuu-loai" className="m-0"><select id="tracuu-loai" className="form-input" value={lookupType} onChange={event => { setLookupType(event.target.value as LookupType); setLookupResults([]); setLookupError(''); }}><option value="RESIDENT">Cư dân</option><option value="VEHICLE">Phương tiện</option></select></Field>
+        <Field label="Từ khóa" htmlFor="tracuu-tu-khoa" className="m-0 flex-1"><input id="tracuu-tu-khoa" className="form-input" type="search" value={lookupQuery} onChange={event => setLookupQuery(event.target.value)} placeholder={lookupType === 'RESIDENT' ? 'Họ tên, CCCD, căn hộ…' : 'Biển số, chủ xe, căn hộ…'} /></Field>
+        <button className="btn btn-primary" type="submit" disabled={lookupLoading}>{lookupLoading ? <RefreshCw className="w-4 h-4 spin" /> : <Search className="w-4 h-4" />} Tra cứu</button>
+      </form>
+      <div className="mt-6">
+        {lookupError ? <Alert tone="danger">{lookupError}</Alert>
+          : lookupLoading ? <LoadingState label="Đang tra cứu…" />
+          : lookupResults.length > 0 ? <div className="stack-sm">
+            {lookupResults.map(item => <button key={`${item.type}-${item.id}`} type="button" className="pick-card" onClick={() => fillFromLookup(item)}>
+              <span className="pick-icon">{item.type === 'RESIDENT' ? <UserCheck className="w-4 h-4" /> : <Car className="w-4 h-4" />}</span>
+              <span className="flex-1">
+                <span className="font-semibold">{item.name}</span>
+                <span className="sec-sub">{item.identifier} · {item.apartmentCode} · {item.secondary}</span>
+              </span>
+              <Badge tone={item.valid ? 'success' : 'warning'}>{item.validityLabel}</Badge>
+            </button>)}
+          </div>
+          : lookupQuery.trim().length >= 2
+            ? <EmptyState icon={<Search className="w-5 h-5" />} title="Không tìm thấy dữ liệu phù hợp" description="Kiểm tra lại chính tả, hoặc thử tìm theo căn hộ." />
+            : <EmptyState icon={<Search className="w-5 h-5" />} title="Nhập từ khóa để tra cứu" description="Bấm vào kết quả để điền sẵn biểu mẫu xác minh bên cạnh." />}
+      </div>
+    </Panel>
+
+    <Panel title="Ghi nhận kiểm tra tại chốt" icon={<ClipboardCheck className="w-4 h-4 text-accent" />}>
+      <p className="text-sm text-muted mb-4">Dùng cho trường hợp kiểm tra thủ công hoặc quét mã ra vào. Mã khách thăm quét ở tab <Link to="/security/khach">Khách thăm</Link>.</p>
+      {ketQua && <div className="mb-4">
+        <Verdict tone={ketQua.decision === 'ALLOWED' ? 'allow' : 'deny'}
+          title={ketQua.decision === 'ALLOWED' ? (ketQua.direction === 'IN' ? 'CHO VÀO' : 'CHO RA') : 'TỪ CHỐI'}
+          name={ketQua.subjectName || ketQua.identifier}
+          meta={[ketQua.apartmentCode && `Căn ${ketQua.apartmentCode}`, ketQua.identifier, ketQua.note].filter(Boolean).join(' · ')} />
+      </div>}
+      <form onSubmit={verify}>
+        <div className="form-grid">
+          <Field label="Loại đối tượng" htmlFor="xm-loai"><select id="xm-loai" className="form-input" value={verifyForm.subjectType} onChange={e => setVerifyForm({ ...verifyForm, subjectType: e.target.value })}><option value="RESIDENT">Cư dân</option><option value="VEHICLE">Phương tiện</option><option value="STAFF">Nhân viên</option></select></Field>
+          <Field label="Chiều" htmlFor="xm-chieu"><select id="xm-chieu" className="form-input" value={verifyForm.direction} onChange={e => setVerifyForm({ ...verifyForm, direction: e.target.value as 'IN' | 'OUT' })}><option value="IN">Vào</option><option value="OUT">Ra</option></select></Field>
+          <Field label="Họ tên" htmlFor="xm-ten" required={verifyForm.subjectType !== 'VEHICLE'} className="span-2"><input id="xm-ten" className="form-input" required={verifyForm.subjectType !== 'VEHICLE'} value={verifyForm.subjectName} onChange={e => setVerifyForm({ ...verifyForm, subjectName: e.target.value })} placeholder={verifyForm.subjectType === 'VEHICLE' ? 'Tự lấy từ biển số đã tra cứu' : 'Nhập họ tên cần kiểm tra'} /></Field>
+          <Field label={verifyForm.subjectType === 'VEHICLE' ? 'Biển số xe' : verifyForm.subjectType === 'RESIDENT' ? 'Số CCCD cư dân' : 'Mã ra vào / giấy tờ'} htmlFor="xm-ma" required><input id="xm-ma" className="form-input" required value={verifyForm.identifier} onChange={e => setVerifyForm({ ...verifyForm, identifier: e.target.value })} placeholder={verifyForm.subjectType === 'VEHICLE' ? 'Ví dụ: 59A1-123.45' : verifyForm.subjectType === 'RESIDENT' ? 'Nhập CCCD hoặc chọn từ tra cứu' : 'Ví dụ: SRP-AB12CD34'} /></Field>
+          <Field label="Căn hộ (nếu có)" htmlFor="xm-can-ho"><input id="xm-can-ho" className="form-input" value={verifyForm.apartmentCode} onChange={e => setVerifyForm({ ...verifyForm, apartmentCode: e.target.value })} placeholder="Ví dụ: A-101" /></Field>
+          <Field label="Phương thức" htmlFor="xm-pt" className={isAuto ? 'span-2' : ''}><select id="xm-pt" className="form-input" value={verifyForm.accessMethod} onChange={e => setVerifyForm({ ...verifyForm, accessMethod: e.target.value })}><option value="MANUAL">Thủ công</option><option value="ID_CARD">CCCD</option><option value="PLATE">Biển số</option><option value="QR">QR / mã ra vào</option></select></Field>
+          {!isAuto && <Field label="Kết quả" htmlFor="xm-kq"><select id="xm-kq" className="form-input" value={verifyForm.decision} onChange={e => setVerifyForm({ ...verifyForm, decision: e.target.value as 'ALLOWED' | 'DENIED' })}><option value="ALLOWED">Cho phép</option><option value="DENIED">Từ chối</option></select></Field>}
+          {isAuto && <div className="span-2 mb-4"><Alert tone="info">Hệ thống sẽ đối chiếu CCCD/biển số với dữ liệu đã đăng ký và tự quyết định cho phép hoặc từ chối.</Alert></div>}
+          <Field label="Ghi chú" htmlFor="xm-ghi-chu" required={verifyForm.decision === 'DENIED'} className="span-2"><textarea id="xm-ghi-chu" className="form-input" rows={2} required={verifyForm.decision === 'DENIED'} value={verifyForm.note} onChange={e => setVerifyForm({ ...verifyForm, note: e.target.value })} placeholder="Lý do từ chối hoặc ghi chú ca trực" /></Field>
+        </div>
+        <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={saving || chiXem}><ClipboardCheck className="w-4 h-4" />{saving ? 'Đang ghi nhận…' : 'Ghi nhận kết quả'}</button>
+      </form>
+    </Panel>
   </div>;
 }

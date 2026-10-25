@@ -32,7 +32,7 @@ export function AuthenticatedVideo({ src, ...props }: AuthenticatedVideoProps) {
     };
   }, [src]);
 
-  if (failed) return <small style={{ color: 'var(--danger-color)' }}>Không tải được video.</small>;
-  if (!objectUrl) return <small style={{ color: 'var(--text-muted)' }}>Đang tải video…</small>;
+  if (failed) return <small className="text-danger" role="alert">Không tải được video.</small>;
+  if (!objectUrl) return <small className="text-muted" role="status">Đang tải video…</small>;
   return <video {...props} src={objectUrl} controls />;
 }

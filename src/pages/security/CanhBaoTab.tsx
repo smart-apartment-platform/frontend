@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import { CheckCircle2, ShieldAlert, ShieldCheck, Siren } from 'lucide-react';
 import { ALERT_LABEL, alertSubject, alertsApi, type SecurityAlert } from '../../api/alerts';
 import { REALTIME_ALERT_NEW, REALTIME_ALERT_UPDATE } from '../../realtime/realtime';
 import { useRealtime } from '../../realtime/useRealtime';
 import { NAV_BADGES_REFRESH } from '../../components/useNavBadges';
-import { errorText, h2Style, panelStyle, timeText, useSecurityOutlet } from './shared';
+import { Alert, Badge, EmptyState, Panel, Skeleton, StatCard } from '../../components/ui';
+import { errorText, timeText, useSecurityOutlet } from './shared';
+
+/** Số cảnh báo vừa chốt trong ca còn hiện mờ bên dưới (chỉ trên máy này, không gọi API). */
+const GIU_DA_XU_LY = 5;
 
 /**
  * Cảnh báo máy sinh tại cổng (spec 2026-10-06 mục 8). Danh sách MOI cập nhật tại chỗ theo
@@ -15,11 +19,18 @@ export function CanhBaoTab() {
   const [items, setItems] = useState<SecurityAlert[]>([]);
   const [ghiChu, setGhiChu] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loi, setLoi] = useState('');
+  /** Cảnh báo vừa tới qua realtime khi tab đang mở — viền nổi bật để bảo vệ nhìn thấy ngay. */
+  const [moiToi, setMoiToi] = useState<Set<string>>(new Set());
+  const [daXuLy, setDaXuLy] = useState<Array<SecurityAlert & { cach: 'xuLy' | 'chuyenSuCo' }>>([]);
+  const [soDaChot, setSoDaChot] = useState(0);
 
   const load = useCallback(async () => {
-    try { setItems(await alertsApi.list('MOI')); }
-    catch (err) { notify(errorText(err), 'error'); }
-  }, [notify]);
+    try { setItems(await alertsApi.list('MOI')); setLoi(''); }
+    catch (err) { setLoi(errorText(err)); }
+    finally { setLoaded(true); }
+  }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
   useEffect(() => { void load(); }, [refreshKey]);
@@ -27,6 +38,7 @@ export function CanhBaoTab() {
   useRealtime(REALTIME_ALERT_NEW, (data) => {
     const a = data as SecurityAlert;
     setItems(cur => [a, ...cur.filter(x => x.id !== a.id)]);
+    setMoiToi(cur => new Set(cur).add(a.id));
   }, () => void load());
   useRealtime(REALTIME_ALERT_UPDATE, (data) => {
     const a = data as SecurityAlert;
@@ -38,6 +50,8 @@ export function CanhBaoTab() {
     try {
       await (cach === 'xuLy' ? alertsApi.xuLy(a.id, ghiChu[a.id] ?? '') : alertsApi.chuyenSuCo(a.id, ghiChu[a.id] ?? ''));
       setItems(cur => cur.filter(x => x.id !== a.id));
+      setDaXuLy(cur => [{ ...a, cach }, ...cur.filter(x => x.id !== a.id)].slice(0, GIU_DA_XU_LY));
+      setSoDaChot(n => n + 1);
       window.dispatchEvent(new Event(NAV_BADGES_REFRESH));
       notify(cach === 'xuLy' ? 'Đã đánh dấu xử lý cảnh báo.' : 'Đã chuyển cảnh báo thành sự cố.');
     } catch (err) {
@@ -46,26 +60,48 @@ export function CanhBaoTab() {
     } finally { setBusy(null); }
   }
 
-  return <section className="glass-panel" style={panelStyle}>
-    <h2 style={h2Style}><ShieldAlert className="w-4 h-4" style={{ color: 'var(--danger-color)' }} /> Cảnh báo chưa xử lý</h2>
-    <p style={{ color: 'var(--text-muted)', fontSize: '.85rem', marginBottom: '1rem' }}>Hệ thống tự sinh khi từ chối ở cổng: người lạ, xe chưa đăng ký, không đủ quyền. Lặp lại trong 60 giây được gộp thành một dòng.</p>
-    {items.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '.85rem' }}>Không có cảnh báo mới.</p>}
-    <div style={{ display: 'grid', gap: '.75rem' }}>
-      {items.map(a => {
-        const mau = a.mucDo === 'CAO' ? 'var(--danger-color)' : 'var(--warning-color)';
-        return <div key={a.id} style={{ borderLeft: `4px solid ${mau}`, padding: '.7rem .9rem', background: 'var(--surface-color)', borderRadius: 8, display: 'grid', gap: '.45rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
-            <b style={{ color: mau }}>{ALERT_LABEL[a.loai]}{a.soLan > 1 ? ` · ${a.soLan} lần` : ''}</b>
-            <small style={{ color: 'var(--text-muted)' }}>{a.cong ?? 'Không rõ cổng'} · {timeText(a.lanCuoi)}</small>
-          </div>
-          <div style={{ fontSize: '.875rem' }}>{alertSubject(a)}{a.canHo ? ` · ${a.canHo}` : ''} — {a.moTa}</div>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <input className="form-input" style={{ flex: '1 1 200px' }} placeholder="Ghi chú (không bắt buộc)" value={ghiChu[a.id] ?? ''} onChange={e => setGhiChu(g => ({ ...g, [a.id]: e.target.value }))} />
-            <button className="btn btn-secondary" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'xuLy')}>Đã xử lý</button>
-            <button className="btn btn-secondary" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'chuyenSuCo')}>Chuyển thành sự cố</button>
-          </div>
-        </div>;
-      })}
+  const soCao = items.filter(a => a.mucDo === 'CAO').length;
+
+  return <div className="stack-lg">
+    <div className="sec-stat-grid">
+      <StatCard icon={<ShieldAlert className="w-5 h-5" />} tone={items.length > 0 ? 'danger' : 'success'} label="Cảnh báo chưa xử lý" value={loaded ? items.length : '—'} />
+      <StatCard icon={<Siren className="w-5 h-5" />} tone={soCao > 0 ? 'danger' : 'primary'} label="Mức độ cao" value={loaded ? soCao : '—'} hint="Người lạ, không đủ quyền…" />
+      <StatCard icon={<CheckCircle2 className="w-5 h-5" />} tone="success" label="Đã chốt trong ca này" value={soDaChot} hint="Tính trên máy này" />
     </div>
-  </section>;
+
+    <Panel title="Cảnh báo chưa xử lý" icon={<ShieldAlert className="w-4 h-4 text-danger" />} actions={items.length > 0 && <Badge tone="danger" dot>{items.length} mới</Badge>}>
+      <p className="text-sm text-muted mb-4">Hệ thống tự sinh khi từ chối ở cổng: người lạ, xe chưa đăng ký, không đủ quyền. Lặp lại trong 60 giây được gộp thành một dòng.</p>
+      {loi && <div className="mb-4"><Alert tone="danger" title="Không tải được cảnh báo" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}>Thử lại</button>}>{loi}</Alert></div>}
+      {!loaded ? <Skeleton lines={4} />
+        : items.length === 0 ? !loi && <EmptyState icon={<ShieldCheck className="w-5 h-5" />} title="Không có cảnh báo mới" description="Cảnh báo mới từ cổng sẽ tự hiện ở đây, không cần tải lại." />
+        : <div className="stack-sm">
+          {items.map(a => <div key={a.id} className={`alert-item ${a.mucDo === 'CAO' ? 'is-high' : ''} ${moiToi.has(a.id) ? 'is-fresh' : ''}`}>
+            <div className="row justify-between">
+              <span className="alert-item-title">{ALERT_LABEL[a.loai]}{a.soLan > 1 ? ` · ${a.soLan} lần` : ''}</span>
+              <span className="row sec-tight text-xs text-muted">
+                {moiToi.has(a.id) && <Badge tone="danger">Vừa tới</Badge>}
+                {a.cong ?? 'Không rõ cổng'} · {timeText(a.lanCuoi)}
+              </span>
+            </div>
+            <div className="text-sm">{alertSubject(a)}{a.canHo ? ` · ${a.canHo}` : ''} — {a.moTa}</div>
+            <div className="row">
+              <input className="form-input sec-grow" aria-label={`Ghi chú xử lý cảnh báo ${ALERT_LABEL[a.loai]}`} placeholder="Ghi chú (không bắt buộc)" value={ghiChu[a.id] ?? ''} onChange={e => setGhiChu(g => ({ ...g, [a.id]: e.target.value }))} />
+              <button className="btn btn-success" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'xuLy')}><CheckCircle2 className="w-4 h-4" /> Đã xử lý</button>
+              <button className="btn btn-outline-danger" disabled={busy === a.id || chiXem} onClick={() => void chot(a, 'chuyenSuCo')}><Siren className="w-4 h-4" /> Chuyển thành sự cố</button>
+            </div>
+          </div>)}
+        </div>}
+    </Panel>
+
+    {daXuLy.length > 0 && <Panel title="Vừa xử lý trong ca" icon={<CheckCircle2 className="w-4 h-4 text-success" />}>
+      <div className="stack-sm">
+        {daXuLy.map(a => <div key={a.id} className="alert-item is-done">
+          <div className="row justify-between">
+            <span className="alert-item-title">{ALERT_LABEL[a.loai]} — {alertSubject(a)}{a.canHo ? ` · ${a.canHo}` : ''}</span>
+            <Badge tone={a.cach === 'xuLy' ? 'success' : 'warning'}>{a.cach === 'xuLy' ? 'Đã xử lý' : 'Đã chuyển sự cố'}</Badge>
+          </div>
+        </div>)}
+      </div>
+    </Panel>}
+  </div>;
 }

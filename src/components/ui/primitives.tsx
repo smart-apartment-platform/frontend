@@ -7,7 +7,7 @@ export type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
 export function PageHeader({ title, subtitle, icon, actions }: { title: React.ReactNode; subtitle?: React.ReactNode; icon?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="page-header">
-      <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+      <div className="row page-title">
         {icon && <span className="page-title-icon">{icon}</span>}
         <div>
           <h1>{title}</h1>

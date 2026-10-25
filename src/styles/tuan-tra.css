@@ -1,0 +1,58 @@
+/* Nhóm TUẦN TRA (bảo vệ thực hiện; quản lý cấu hình ca/khu vực/phân công, xem báo cáo).
+   Chỉ chứa phần riêng của nhóm; phần dùng chung nằm cuối src/index.css. */
+
+/* Tab dạng nút (lớp .tab gốc viết cho div) */
+.tt-tabs { margin-bottom: 0; }
+.tt-tabs .tab { background: none; border: 0; border-bottom: 2px solid transparent; font: inherit; font-weight: 500; }
+.tt-tabs .tab.active { border-bottom-color: var(--primary-color); }
+
+/* Khu vực: danh sách bên trái + điểm kiểm tra bên phải */
+.tt-zone-layout { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.tt-zone-layout .panel-header { flex-wrap: wrap; }
+.tt-zone-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.tt-zone-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; text-align: left; font: inherit; color: var(--text-primary); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--surface-border); background: transparent; cursor: pointer; }
+.tt-zone-item:hover { background: var(--surface-hover); }
+.tt-zone-item[aria-pressed="true"] { border-color: var(--primary-color); background: var(--primary-light); color: var(--primary-color); }
+.tt-zone-item:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+.tt-clickable { cursor: pointer; }
+
+/* Dòng/thẻ đã tắt: làm mờ nhưng vẫn đọc được */
+.tt-off { opacity: .55; }
+
+/* Lưới phân công tuần */
+.tt-week-label { min-width: 11rem; text-align: center; }
+.tt-assign-table td { vertical-align: top; min-width: 140px; }
+.tt-assign-shift { margin-bottom: var(--space-2); }
+.tt-assign-person { display: flex; align-items: center; gap: .25rem; font-size: var(--text-sm); }
+.tt-assign-person .btn-icon { padding: .15rem; }
+
+/* Bộ lọc ngày (nhãn nằm cạnh ô nhập) */
+.tt-filter { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-secondary); }
+
+/* Ảnh thu nhỏ trong bảng / biên bản */
+.tt-thumb { width: 64px; height: 48px; object-fit: cover; border-radius: var(--radius-sm, 4px); display: block; }
+.tt-thumb-lg { width: 96px; height: 72px; object-fit: cover; border-radius: var(--radius-md); flex-shrink: 0; }
+
+/* Thanh tiến độ tuần tra */
+.tt-progress { height: 10px; border-radius: var(--radius-full); overflow: hidden; background: var(--surface-border); }
+.tt-progress > span { display: block; height: 100%; background: var(--success-color); transition: width .4s ease; }
+
+/* Checklist của bảo vệ (tablet: vùng bấm lớn qua .btn-lg) */
+.tt-check-item { padding: var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--surface-border); background: var(--surface-solid); }
+.tt-check-item.ok { border-left: 4px solid var(--success-color); }
+.tt-check-item.van-de { border-left: 4px solid var(--warning-color); }
+.tt-check-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.tt-check-actions .btn { min-width: 7.5rem; }
+.tt-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.tt-file-label:focus-within { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+/* Biên bản bàn giao chờ nhận */
+.tt-handover-pending { border-color: var(--warning-color); }
+.tt-pre { white-space: pre-wrap; }
+
+@media (max-width: 768px) {
+  .tt-zone-layout { grid-template-columns: minmax(0, 1fr); }
+  .tt-check-actions { width: 100%; }
+  .tt-check-actions .btn { flex: 1; }
+}

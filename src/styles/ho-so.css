@@ -1,0 +1,106 @@
+/* ==============================================================
+   Nhóm HỒ SƠ CÁ NHÂN & ĐĂNG NHẬP/ĐĂNG KÝ
+   (LoginPage, DangKyPage, XemAnhPage, ProfilePage, ProfileCccd, DangKyKhuonMat)
+   Khung trang đăng nhập (.login-page/.login-card/.login-brand) nằm ở quan-tri.css.
+   ============================================================== */
+
+/* ── Đăng nhập / đăng ký ── */
+.login-card.wide { max-width: 460px; }
+.login-card .auth-foot { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--surface-border); font-size: var(--text-sm); color: var(--text-muted); text-align: center; }
+.login-card .auth-foot a { font-weight: 600; }
+.login-card .form-grid { gap: 0 var(--space-3); }
+/* Trên điện thoại ô nhập 16px để iOS không tự phóng to khi chạm vào. */
+@media (max-width: 480px) {
+  .login-card .form-input { font-size: 16px; }
+}
+
+/* ── Xem ảnh ── */
+.xem-anh { display: flex; justify-content: center; }
+.xem-anh img { max-width: 100%; max-height: 80vh; border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+
+/* ── Hồ sơ: đầu trang ── */
+.hs-card { overflow: hidden; }
+.hs-cover { height: 112px; background: var(--sidebar-bg); border-bottom: 3px solid var(--primary-color); position: relative; }
+.hs-head { display: flex; align-items: flex-end; gap: var(--space-4); padding: 0 var(--space-6); margin-top: -44px; position: relative; flex-wrap: wrap; }
+.hs-avatar { width: 96px; height: 96px; border-radius: var(--radius-lg); border: 4px solid var(--surface-solid); background: var(--primary-color); color: #fff; display: grid; place-items: center; font-size: 2.5rem; font-weight: 700; flex-shrink: 0; }
+.hs-head .hs-name { padding-bottom: .35rem; min-width: 0; }
+.hs-head .hs-name h2 { margin: 0 0 .35rem; font-size: 1.4rem; overflow-wrap: anywhere; }
+.hs-tabs { padding: 0 var(--space-6); margin-top: var(--space-4); }
+.hs-tabs .tabs { margin-bottom: 0; }
+.hs-body { padding: var(--space-6); }
+/* .tab gốc viết cho <div>; ở đây là <button> nên bỏ nền/viền mặc định của nút. */
+.hs-tabs button.tab { background: none; border: none; border-bottom: 2px solid transparent; font: inherit; display: inline-flex; align-items: center; gap: .5rem; position: relative; }
+.hs-tabs button.tab.active { border-bottom-color: var(--primary-color); }
+.hs-tabs button.tab:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.tab-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--warning-color); }
+.tab-dot.danger { background: var(--danger-color); }
+
+/* Lưới hai khối, tự xuống một cột khi khung hẹp (kể cả khi nằm trong panel khác). */
+.hs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-5); align-items: start; }
+.hs-form-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--surface-border); }
+.hs-narrow { max-width: 460px; }
+.hs-body .panel .form-group:last-child { margin-bottom: 0; }
+
+/* ── CCCD ── */
+.hs-verify { display: inline-flex; align-items: center; gap: .6rem; padding: .6rem 1rem; border-radius: var(--radius-md); font-weight: 600; font-size: .9rem; }
+.hs-verify.success { background: var(--success-light); color: var(--success-color); }
+.hs-verify.warning { background: var(--warning-light); color: var(--warning-color); }
+.hs-verify.danger { background: var(--danger-light); color: var(--danger-color); }
+.hs-kv-line { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-2); font-size: var(--text-sm); align-items: start; }
+.hs-kv-line > :first-child { color: var(--text-muted); }
+.hs-kv-line > :last-child { font-weight: 500; overflow-wrap: anywhere; color: var(--text-primary); }
+.hs-kv-line .hs-kv-label-pad { padding-top: .65rem; }
+.hs-kv-line textarea { min-height: 42px; resize: vertical; line-height: 1.45; font-weight: 400; }
+.hs-picker-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-3); }
+.hs-picker { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-height: 190px; width: 100%; padding: var(--space-4); text-align: center; cursor: pointer; font: inherit; color: var(--text-primary); background: var(--surface-hover); border: 2px dashed var(--surface-border); border-radius: var(--radius-lg); transition: border-color var(--transition-fast); }
+.hs-picker:hover, .hs-picker.has-image { border-color: var(--primary-color); }
+.hs-picker.has-image { background: transparent; }
+.hs-picker:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.hs-picker img { max-height: 155px; max-width: 100%; border-radius: var(--radius-md); object-fit: contain; margin-bottom: .4rem; }
+.hs-file-list { display: grid; gap: .35rem; font-size: .8rem; color: var(--text-secondary); }
+.hs-file-list div { display: flex; align-items: center; gap: .35rem; overflow-wrap: anywhere; }
+
+/* ── Đăng ký khuôn mặt ── */
+.fk-camera { position: relative; border-radius: var(--radius-lg); overflow: hidden; background: #0f172a; aspect-ratio: 4 / 3; display: grid; place-items: center; }
+.fk-camera video { width: 100%; height: 100%; object-fit: cover; }
+.fk-camera-off { text-align: center; color: rgba(255, 255, 255, .65); padding: var(--space-4); display: grid; justify-items: center; gap: .6rem; font-size: var(--text-sm); }
+.fk-camera-step { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: .6rem; background: rgba(0, 0, 0, .6); color: #fff; padding: .55rem .8rem; border-radius: var(--radius-md); font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
+.fk-camera-zone { position: absolute; border: 2px dashed rgba(255, 255, 255, .45); border-radius: var(--radius-lg); pointer-events: none; }
+.fk-camera-zone.dark { border-color: var(--danger-color); }
+.fk-guide { display: flex; align-items: center; gap: var(--space-3); border: 1px solid var(--primary-color); background: var(--primary-light); border-radius: var(--radius-md); padding: .85rem; }
+.fk-guide > svg { width: 2rem; height: 2rem; color: var(--primary-color); }
+.fk-guide-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary); }
+.fk-guide-desc { margin: .2rem 0 0; font-size: .85rem; color: var(--text-secondary); line-height: 1.5; }
+.fk-meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: .4rem; font-size: .8rem; flex-wrap: wrap; }
+.fk-meter { position: relative; height: 8px; border-radius: var(--radius-full); background: var(--input-bg); overflow: hidden; }
+.fk-meter-fill { height: 100%; background: var(--success-color); transition: width .2s linear; }
+.fk-meter-fill.dark { background: var(--danger-color); }
+.fk-meter-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text-secondary); }
+.fk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.fk-raw { margin: .45rem 0 0; font-size: .75rem; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.fk-steps-head { display: flex; align-items: center; justify-content: space-between; font-size: .85rem; }
+.fk-step-wrap { position: relative; }
+.fk-step { width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: .6rem .75rem; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--surface-border); background: transparent; border-radius: var(--radius-md); transition: border-color var(--transition-fast), background var(--transition-fast); }
+.fk-step:hover { border-color: var(--primary-color); }
+.fk-step.current { border-color: var(--primary-color); background: var(--primary-light); }
+.fk-step.rejected { border-color: var(--danger-color); }
+.fk-step:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.fk-thumb { width: 52px; height: 52px; object-fit: cover; flex-shrink: 0; border-radius: var(--radius-md); border: 1px solid var(--surface-border); }
+.fk-thumb.rejected { border: 2px solid var(--danger-color); }
+.fk-thumb-empty { width: 52px; height: 52px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--radius-md); border: 1px dashed var(--surface-border); color: var(--text-muted); }
+.fk-step-title { display: block; font-size: .9rem; font-weight: 600; color: var(--text-primary); }
+.fk-step-sub { display: block; font-size: .78rem; color: var(--text-muted); margin-top: .15rem; }
+.fk-step-check { width: 20px; flex-shrink: 0; color: var(--success-color); }
+.fk-step-remove { position: absolute; top: -8px; right: -8px; background: var(--surface-solid); border: 1px solid var(--surface-border); border-radius: 50%; padding: .3rem; color: var(--danger-color); }
+.fk-consent { display: flex; align-items: center; gap: .5rem; font-size: .85rem; cursor: pointer; }
+.fk-consent input { width: 1.1rem; height: 1.1rem; }
+.fk-rejected-list { margin: .35rem 0 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+@media (max-width: 480px) {
+  .fk-actions { grid-template-columns: 1fr; }
+  .hs-head { padding: 0 var(--space-4); }
+  .hs-tabs { padding: 0 var(--space-2); }
+  .hs-body { padding: var(--space-4); }
+  .hs-kv-line { grid-template-columns: 1fr; gap: .1rem; }
+  .hs-kv-line .hs-kv-label-pad { padding-top: 0; }
+}
+.verdict .verdict-sub svg { width: 1rem; height: 1rem; }

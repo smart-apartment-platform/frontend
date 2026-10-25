@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Download, Search, UserRound } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Download, History, Search, UserRound } from 'lucide-react';
 import { accessApi, type AccessEvent } from '../../api/access';
+import { Alert, Badge, EmptyState, LoadingState, Panel } from '../../components/ui';
 import { decisionText, errorText, subjectTypeText, timeText, useSecurityOutlet } from './shared';
 
 export function LichSuTab() {
-  const { refreshKey, notify } = useSecurityOutlet();
+  const { refreshKey } = useSecurityOutlet();
   const [events, setEvents] = useState<AccessEvent[]>([]);
   const [query, setQuery] = useState('');
   const [eventTypeFilter, setEventTypeFilter] = useState('');
   const [eventDirectionFilter, setEventDirectionFilter] = useState('');
   const [eventDecisionFilter, setEventDecisionFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loi, setLoi] = useState('');
 
   const filteredEvents = events.filter(event =>
     (!eventTypeFilter || event.subjectType === eventTypeFilter)
@@ -20,10 +22,10 @@ export function LichSuTab() {
 
   const load = useCallback(async (search = '') => {
     setLoading(true);
-    try { setEvents(await accessApi.events(search)); }
-    catch (err) { notify(errorText(err), 'error'); }
+    try { setEvents(await accessApi.events(search)); setLoi(''); }
+    catch (err) { setLoi(errorText(err)); }
     finally { setLoading(false); }
-  }, [notify]);
+  }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
   useEffect(() => { void load(query); }, [refreshKey]);
@@ -50,7 +52,32 @@ export function LichSuTab() {
     URL.revokeObjectURL(url);
   }
 
-  return <div style={{ display: 'grid', gap: '1.25rem' }}>
-    <section className="glass-panel" style={{ padding: '1.25rem' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}><div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}><h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem' }}><UserRound className="w-4 h-4" style={{ color: 'var(--primary-color)' }} /> Lịch sử ra/vào</h2><span style={{ color: 'var(--text-muted)', fontSize: '.8rem' }}>{filteredEvents.length}/{events.length}</span></div><div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}><select aria-label="Lọc loại đối tượng" className="form-input" value={eventTypeFilter} onChange={e => setEventTypeFilter(e.target.value)}><option value="">Tất cả loại</option><option value="RESIDENT">Cư dân</option><option value="VEHICLE">Phương tiện</option><option value="VISITOR">Khách</option><option value="SHIPPER">Shipper</option><option value="STAFF">Nhân viên</option></select><select aria-label="Lọc chiều ra vào" className="form-input" value={eventDirectionFilter} onChange={e => setEventDirectionFilter(e.target.value)}><option value="">Tất cả chiều</option><option value="IN">Vào</option><option value="OUT">Ra</option></select><select aria-label="Lọc kết quả" className="form-input" value={eventDecisionFilter} onChange={e => setEventDecisionFilter(e.target.value)}><option value="">Tất cả kết quả</option><option value="ALLOWED">Được phép</option><option value="DENIED">Từ chối</option></select><button className="btn btn-secondary" type="button" onClick={exportEvents} disabled={!filteredEvents.length}><Download className="w-4 h-4" /> Xuất CSV</button></div><form onSubmit={e => { e.preventDefault(); void load(query); }} style={{ display: 'flex', gap: '.5rem', width: '100%' }}><input className="form-input" value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm tên, mã, căn hộ" /><button className="btn btn-secondary" type="submit"><Search className="w-4 h-4" /> Tìm</button></form></div>{filteredEvents.length ? <div className="table-container"><table><thead><tr><th>Đối tượng</th><th>Mã / căn hộ</th><th>Chiều</th><th>Kết quả</th><th>Thời gian</th></tr></thead><tbody>{filteredEvents.map(event => <tr key={event.id}><td><b>{event.subjectName}</b><small style={{ display: 'block', color: 'var(--text-muted)' }}>{subjectTypeText(event.subjectType)} · {event.accessMethod}</small></td><td>{event.identifier}<small style={{ display: 'block', color: 'var(--text-muted)' }}>{event.apartmentCode || '—'}</small></td><td style={{ color: event.direction === 'IN' ? 'var(--success-color)' : 'var(--primary-color)' }}>{event.direction === 'IN' ? <><ArrowDownToLine className="w-4 h-4" /> Vào</> : <><ArrowUpFromLine className="w-4 h-4" /> Ra</>}</td><td><span className={`badge ${event.decision === 'ALLOWED' ? 'badge-success' : 'badge-warning'}`}>{decisionText(event.decision)}</span></td><td>{timeText(event.occurredAt)}<small style={{ display: 'block', color: 'var(--text-muted)' }}>{event.note || 'Không có ghi chú'}</small></td></tr>)}</tbody></table></div> : <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>{loading ? 'Đang tải…' : events.length ? 'Không có bản ghi khớp bộ lọc.' : 'Chưa có lịch sử ra/vào.'}</div>}</section>
-  </div>;
+  return <Panel title="Lịch sử ra/vào" icon={<UserRound className="w-4 h-4 text-accent" />} actions={<span className="text-xs text-muted tabular">{filteredEvents.length}/{events.length}</span>}>
+    <form className="toolbar" onSubmit={e => { e.preventDefault(); void load(query); }}>
+      <div className="search-box">
+        <Search />
+        <input className="form-input" type="search" aria-label="Tìm tên, mã, căn hộ" value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm tên, mã, căn hộ" />
+      </div>
+      <button className="btn btn-secondary" type="submit"><Search className="w-4 h-4" /> Tìm</button>
+      <select aria-label="Lọc loại đối tượng" className="form-input compact" value={eventTypeFilter} onChange={e => setEventTypeFilter(e.target.value)}><option value="">Tất cả loại</option><option value="RESIDENT">Cư dân</option><option value="VEHICLE">Phương tiện</option><option value="VISITOR">Khách</option><option value="SHIPPER">Shipper</option><option value="STAFF">Nhân viên</option></select>
+      <select aria-label="Lọc chiều ra vào" className="form-input compact" value={eventDirectionFilter} onChange={e => setEventDirectionFilter(e.target.value)}><option value="">Tất cả chiều</option><option value="IN">Vào</option><option value="OUT">Ra</option></select>
+      <select aria-label="Lọc kết quả" className="form-input compact" value={eventDecisionFilter} onChange={e => setEventDecisionFilter(e.target.value)}><option value="">Tất cả kết quả</option><option value="ALLOWED">Được phép</option><option value="DENIED">Từ chối</option></select>
+      <button className="btn btn-secondary ml-auto" type="button" onClick={exportEvents} disabled={!filteredEvents.length}><Download className="w-4 h-4" /> Xuất CSV</button>
+    </form>
+    {loi && <div className="mb-4"><Alert tone="danger" title="Không tải được lịch sử" action={<button className="btn btn-secondary btn-sm" onClick={() => void load(query)}>Thử lại</button>}>{loi}</Alert></div>}
+    {loading && !events.length ? <LoadingState />
+      : filteredEvents.length ? <div className="table-container"><table>
+        <thead><tr><th>Đối tượng</th><th>Mã / căn hộ</th><th>Chiều</th><th>Kết quả</th><th>Thời gian</th></tr></thead>
+        <tbody>{filteredEvents.map(event => <tr key={event.id}>
+          <td><b>{event.subjectName}</b><span className="cell-sub">{subjectTypeText(event.subjectType)} · {event.accessMethod}</span></td>
+          <td>{event.identifier}<span className="cell-sub">{event.apartmentCode || '—'}</span></td>
+          <td><span className={`row sec-tight nowrap ${event.direction === 'IN' ? 'text-success' : 'text-accent'}`}>{event.direction === 'IN' ? <><ArrowDownToLine className="w-4 h-4" /> Vào</> : <><ArrowUpFromLine className="w-4 h-4" /> Ra</>}</span></td>
+          <td><Badge tone={event.decision === 'ALLOWED' ? 'success' : 'danger'}>{decisionText(event.decision)}</Badge></td>
+          <td>{timeText(event.occurredAt)}<span className="cell-sub">{event.note || 'Không có ghi chú'}</span></td>
+        </tr>)}</tbody>
+      </table></div>
+      : !loi && <EmptyState icon={<History className="w-5 h-5" />}
+        title={events.length ? 'Không có bản ghi khớp bộ lọc' : 'Chưa có lịch sử ra/vào'}
+        description={events.length ? 'Thử bỏ bớt bộ lọc hoặc đổi từ khóa tìm.' : 'Lượt quét mặt, quét mã và kiểm tra tay sẽ được ghi ở đây.'} />}
+  </Panel>;
 }

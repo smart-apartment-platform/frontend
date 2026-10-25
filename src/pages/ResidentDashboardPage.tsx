@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Home, Wallet, Bell, ClipboardList, AlertTriangle, Loader2,
-  ArrowRight, Calendar, Ruler, BedDouble, Bath, Wrench, Receipt, CheckCircle2,
+  Home, Wallet, Bell, ClipboardList, ArrowRight, Ruler, BedDouble, Bath, Wrench, Receipt,
+  CheckCircle2, RefreshCw, UserPlus, CalendarDays, LayoutDashboard, Send, AlertTriangle, Calendar,
 } from 'lucide-react';
 import {
   napSoLieuCuDan, type SoLieuCuDan, type CanHoCuaToi, type PhiCanThanhToan,
   type LoaiThongBao, type ThongBao, type TrangThaiYeuCau, type YeuCau,
 } from '../api/bangDieuKhienCuDan';
 import { ApiError } from '../api/client';
+import { useAuth } from '../auth/useAuth';
+import { Alert, Badge, EmptyState, PageHeader, Panel, Skeleton, type Tone } from '../components/ui';
 import { LichSapToi } from './resident/LichSapToi';
 import { KhachHomNay } from './resident/KhachHomNay';
 import { ResidentSosPanel } from '../components/emergency/ResidentSosPanel';
+import '../styles/cu-dan.css';
 
 /**
  * Bảng điều khiển của CƯ DÂN — tách hẳn khỏi `DashboardPage` (bảng quản trị cả tòa nhà).
@@ -26,36 +29,26 @@ const tien = (vnd: number) => `${vnd.toLocaleString('vi-VN')} đ`;
 const ngay = (iso: string) =>
   new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-function The({ tieuDe, icon, phu, children }: {
-  tieuDe: string; icon: React.ReactNode; phu?: React.ReactNode; children: React.ReactNode;
-}) {
+const xemTatCa = (to: string) => <Link to={to} className="btn btn-ghost btn-sm">Xem tất cả <ArrowRight className="w-4 h-4" /></Link>;
+
+/** Bốn việc cư dân hay làm nhất: ô lớn, dễ bấm bằng ngón tay trên điện thoại. */
+function ThaoTacNhanh() {
   return (
-    <section style={{
-      background: 'var(--surface-solid)', border: '1px solid var(--surface-border)',
-      borderRadius: 'var(--radius-lg)', padding: '1.25rem',
-      display: 'flex', flexDirection: 'column', gap: '0.875rem', minWidth: 0,
-    }}>
-      <header style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <span style={{ color: 'var(--text-muted)', display: 'flex' }}>{icon}</span>
-        <h2 style={{
-          fontSize: '0.8rem', fontWeight: 700, margin: 0, color: 'var(--text-secondary)',
-          textTransform: 'uppercase', letterSpacing: '0.04em',
-        }}>{tieuDe}</h2>
-        {phu}
-      </header>
-      {children}
-    </section>
+    <nav className="cd-quick" aria-label="Thao tác nhanh">
+      <Link to="/phi-cua-toi" className="cd-quick-pay"><span className="cd-quick-icon"><Wallet className="w-5 h-5" /></span>Thanh toán phí</Link>
+      <Link to="/resident/visitors"><span className="cd-quick-icon"><UserPlus className="w-5 h-5" /></span>Đăng ký khách</Link>
+      <Link to="/resident/requests"><span className="cd-quick-icon"><Send className="w-5 h-5" /></span>Gửi yêu cầu</Link>
+      <Link to="/resident/facilities"><span className="cd-quick-icon"><CalendarDays className="w-5 h-5" /></span>Đặt tiện ích</Link>
+    </nav>
   );
 }
 
 function DongThuocTinh({ icon, nhan, giaTri }: { icon: React.ReactNode; nhan: string; giaTri: string }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-      <span style={{ color: 'var(--text-muted)', display: 'flex', flexShrink: 0 }}>{icon}</span>
-      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{nhan}</span>
-      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginLeft: 'auto' }}>
-        {giaTri}
-      </span>
+    <div className="list-row">
+      <span className="text-muted">{icon}</span>
+      <span className="text-sm text-muted">{nhan}</span>
+      <span className="text-sm font-semibold ml-auto">{giaTri}</span>
     </div>
   );
 }
@@ -63,11 +56,10 @@ function DongThuocTinh({ icon, nhan, giaTri }: { icon: React.ReactNode; nhan: st
 function TheCanHo({ c }: { c: CanHoCuaToi | null }) {
   if (!c) {
     return (
-      <The tieuDe="Căn hộ của tôi" icon={<Home className="w-4 h-4" />}>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
-          Hồ sơ của bạn chưa gắn với căn hộ nào. Liên hệ ban quản lý để được cập nhật.
-        </p>
-      </The>
+      <Panel title="Căn hộ của tôi" icon={<Home className="w-4 h-4 text-accent" />}>
+        <EmptyState icon={<Home className="w-5 h-5" />} title="Chưa gắn căn hộ"
+          description="Hồ sơ của bạn chưa gắn với căn hộ nào. Liên hệ ban quản lý để được cập nhật." />
+      </Panel>
     );
   }
 
@@ -75,42 +67,27 @@ function TheCanHo({ c }: { c: CanHoCuaToi | null }) {
   const soHoacTrong = (v: number | null, don: string) => (v == null ? '—' : `${v} ${don}`);
 
   return (
-    <The tieuDe="Căn hộ của tôi" icon={<Home className="w-4 h-4" />}>
-      <div>
-        <div style={{ fontSize: '1.75rem', fontWeight: 800, lineHeight: 1.1, color: 'var(--text-primary)' }}>
-          {c.maCanHo}
+    <Panel title="Căn hộ của tôi" icon={<Home className="w-4 h-4 text-accent" />} actions={xemTatCa('/resident/apartment')}>
+      <div className="stack-sm">
+        <div>
+          <div className="cd-big-code">{c.maCanHo}</div>
+          <div className="text-sm text-muted">Tòa {c.toa}{c.tang != null && ` · Tầng ${c.tang}`}</div>
         </div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-          Tòa {c.toa}{c.tang != null && ` · Tầng ${c.tang}`}
+        <div>
+          <DongThuocTinh icon={<Ruler className="w-4 h-4" />} nhan="Diện tích" giaTri={soHoacTrong(c.dienTich, 'm²')} />
+          <DongThuocTinh icon={<BedDouble className="w-4 h-4" />} nhan="Phòng ngủ" giaTri={soHoacTrong(c.phongNgu, '')} />
+          <DongThuocTinh icon={<Bath className="w-4 h-4" />} nhan="Phòng tắm" giaTri={soHoacTrong(c.phongTam, '')} />
+          <DongThuocTinh icon={<Receipt className="w-4 h-4" />} nhan="Phí hàng tháng"
+            giaTri={c.phiThang == null ? '—' : tien(c.phiThang * 1000)} />
         </div>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <DongThuocTinh icon={<Ruler className="w-3.5 h-3.5" />} nhan="Diện tích" giaTri={soHoacTrong(c.dienTich, 'm²')} />
-        <DongThuocTinh icon={<BedDouble className="w-3.5 h-3.5" />} nhan="Phòng ngủ" giaTri={soHoacTrong(c.phongNgu, '')} />
-        <DongThuocTinh icon={<Bath className="w-3.5 h-3.5" />} nhan="Phòng tắm" giaTri={soHoacTrong(c.phongTam, '')} />
-        <DongThuocTinh
-          icon={<Receipt className="w-3.5 h-3.5" />} nhan="Phí hàng tháng"
-          giaTri={c.phiThang == null ? '—' : tien(c.phiThang * 1000)} />
-      </div>
-
-      {c.nguoiO.length > 0 && (
-        <div style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.75rem' }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-            Đang cư trú ({c.nguoiO.length})
+        {c.nguoiO.length > 0 && (
+          <div className="stack-sm">
+            <span className="eyebrow">Đang cư trú ({c.nguoiO.length})</span>
+            <div className="cd-chips">{c.nguoiO.map(t => <span key={t} className="cd-chip">{t}</span>)}</div>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-            {c.nguoiO.map(t => (
-              <span key={t} style={{
-                fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: 999,
-                background: 'var(--surface-color)', border: '1px solid var(--surface-border)',
-                color: 'var(--text-secondary)',
-              }}>{t}</span>
-            ))}
-          </div>
-        </div>
-      )}
-    </The>
+        )}
+      </div>
+    </Panel>
   );
 }
 
@@ -118,178 +95,133 @@ function ThePhi({ p }: { p: PhiCanThanhToan }) {
   const sach = p.tongConNo <= 0;
 
   return (
-    <The tieuDe="Phí cần thanh toán" icon={<Wallet className="w-4 h-4" />}>
-      <div>
-        <div style={{
-          fontSize: '1.75rem', fontWeight: 800, lineHeight: 1.1,
-          color: sach ? 'var(--success-color)' : 'var(--text-primary)',
-        }}>
-          {tien(p.tongConNo)}
+    <Panel title="Phí cần thanh toán" icon={<Wallet className="w-4 h-4 text-accent" />}>
+      <div className="stack">
+        <div>
+          <div className={`cd-money ${sach ? 'ok' : ''}`}>{tien(p.tongConNo)}</div>
+          <div className="text-sm text-muted">
+            {sach ? 'Bạn không còn khoản nào phải trả' : `${p.soHoaDon} hóa đơn chưa thanh toán`}
+          </div>
         </div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-          {sach ? 'Bạn không còn khoản nào phải trả' : `${p.soHoaDon} hóa đơn chưa thanh toán`}
-        </div>
+
+        {!sach && p.hanGanNhat && (
+          <div className={`cd-due ${p.coQuaHan ? 'danger' : 'warning'}`}>
+            {p.coQuaHan ? <AlertTriangle className="w-4 h-4" /> : <Calendar className="w-4 h-4" />}
+            {p.coQuaHan ? `Đã quá hạn ${ngay(p.hanGanNhat)}` : `Hạn gần nhất ${ngay(p.hanGanNhat)}`}
+          </div>
+        )}
+
+        {p.sapDenHan.length > 0 && (
+          <div>
+            {p.sapDenHan.map(h => (
+              <div key={h.id} className="list-row text-sm">
+                <span className="font-semibold">Kỳ {h.ky}</span>
+                <span className={`text-xs ${h.quaHan ? 'text-danger' : 'text-muted'}`}>{h.quaHan ? 'quá hạn' : 'hạn'} {ngay(h.hanTra)}</span>
+                <span className="ml-auto font-semibold tabular">{tien(h.soTien)}</span>
+              </div>
+            ))}
+            {p.soHoaDon > p.sapDenHan.length && (
+              <div className="text-xs text-muted mt-2">và {p.soHoaDon - p.sapDenHan.length} hóa đơn khác</div>
+            )}
+          </div>
+        )}
+
+        {sach && p.kyDaTraGanNhat && (
+          <div className="row gap-1 text-sm text-muted">
+            <CheckCircle2 className="w-4 h-4 text-success" />
+            Kỳ gần nhất đã thanh toán: <strong className="text-primary nowrap">{p.kyDaTraGanNhat}</strong>
+          </div>
+        )}
+
+        <Link to="/phi-cua-toi" className={`btn btn-block btn-lg ${sach ? 'btn-secondary' : 'btn-primary'}`}>
+          {sach ? 'Xem lịch sử giao dịch' : 'Thanh toán ngay'} <ArrowRight className="w-4 h-4" />
+        </Link>
       </div>
-
-      {!sach && p.hanGanNhat && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem',
-          padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)',
-          background: p.coQuaHan ? 'var(--danger-light)' : 'var(--warning-light)',
-          color: p.coQuaHan ? 'var(--danger-color)' : 'var(--warning-color)',
-          border: `1px solid ${p.coQuaHan ? 'var(--danger-color)' : 'var(--warning-color)'}`,
-        }}>
-          {p.coQuaHan ? <AlertTriangle className="w-4 h-4" /> : <Calendar className="w-4 h-4" />}
-          {p.coQuaHan ? `Đã quá hạn ${ngay(p.hanGanNhat)}` : `Hạn gần nhất ${ngay(p.hanGanNhat)}`}
-        </div>
-      )}
-
-      {p.sapDenHan.length > 0 && (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          {p.sapDenHan.map(h => (
-            <li key={h.id} style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem',
-              paddingBottom: '0.5rem', borderBottom: '1px solid var(--surface-border)',
-            }}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Kỳ {h.ky}</span>
-              <span style={{ color: h.quaHan ? 'var(--danger-color)' : 'var(--text-muted)', fontSize: '0.72rem' }}>
-                {h.quaHan ? 'quá hạn' : 'hạn'} {ngay(h.hanTra)}
-              </span>
-              <span style={{ marginLeft: 'auto', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {tien(h.soTien)}
-              </span>
-            </li>
-          ))}
-          {p.soHoaDon > p.sapDenHan.length && (
-            <li style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              và {p.soHoaDon - p.sapDenHan.length} hóa đơn khác
-            </li>
-          )}
-        </ul>
-      )}
-
-      {sach && p.kyDaTraGanNhat && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem',
-          color: 'var(--text-muted)',
-        }}>
-          <CheckCircle2 className="w-4 h-4" style={{ color: 'var(--success-color)', flexShrink: 0 }} />
-          Kỳ gần nhất đã thanh toán:{' '}
-          <strong style={{ color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{p.kyDaTraGanNhat}</strong>
-        </div>
-      )}
-
-      <Link to="/phi-cua-toi" className="btn btn-primary" style={{
-        marginTop: 'auto', justifyContent: 'center', textDecoration: 'none', fontSize: '0.85rem',
-      }}>
-        {sach ? 'Xem lịch sử giao dịch' : 'Thanh toán ngay'} <ArrowRight className="w-4 h-4" />
-      </Link>
-    </The>
+    </Panel>
   );
 }
 
-const MAU_THONG_BAO: Record<LoaiThongBao, { nhan: string; mau: string; nen: string }> = {
-  YEU_CAU: { nhan: 'Yêu cầu', mau: 'var(--primary-color)', nen: 'var(--primary-light)' },
-  TIEN_ICH: { nhan: 'Tiện ích', mau: 'var(--success-color)', nen: 'var(--success-light)' },
-  PHUONG_TIEN: { nhan: 'Phương tiện', mau: 'var(--warning-color)', nen: 'var(--warning-light)' },
-  CHUNG: { nhan: 'Chung', mau: 'var(--text-secondary)', nen: 'var(--surface-color)' },
+const LOAI_THONG_BAO: Record<LoaiThongBao, { nhan: string; tone: Tone }> = {
+  YEU_CAU: { nhan: 'Yêu cầu', tone: 'primary' },
+  TIEN_ICH: { nhan: 'Tiện ích', tone: 'success' },
+  PHUONG_TIEN: { nhan: 'Phương tiện', tone: 'warning' },
+  CHUNG: { nhan: 'Chung', tone: 'neutral' },
 };
 
 function TheThongBao({ ds }: { ds: ThongBao[] }) {
   const chuaDoc = ds.filter(t => !t.daDoc).length;
 
   return (
-    <The
-      tieuDe="Thông báo mới"
-      icon={<Bell className="w-4 h-4" />}
-      phu={chuaDoc > 0 && (
-        <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {chuaDoc} chưa đọc
-        </span>
-      )}
+    <Panel
+      title={<>Thông báo mới{chuaDoc > 0 && <Badge tone="danger">{chuaDoc} chưa đọc</Badge>}</>}
+      icon={<Bell className="w-4 h-4 text-accent" />}
+      actions={xemTatCa('/resident/notifications')}
     >
       {ds.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>Không có thông báo nào.</p>
+        <EmptyState icon={<Bell className="w-5 h-5" />} title="Không có thông báo nào" description="Tin từ ban quản lý sẽ hiện ở đây." />
       ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div>
           {ds.map(t => {
-            const m = MAU_THONG_BAO[t.loai];
+            const m = LOAI_THONG_BAO[t.loai];
+            // Thanh dọc đánh dấu chưa đọc — kèm chữ đậm để không phụ thuộc riêng vào màu.
             return (
-              <li key={t.id} style={{
-                display: 'flex', flexDirection: 'column', gap: '0.25rem',
-                paddingLeft: '0.75rem',
-                // Thanh dọc đánh dấu chưa đọc — kèm chữ đậm để không phụ thuộc riêng vào màu.
-                borderLeft: `3px solid ${t.daDoc ? 'var(--surface-border)' : m.mau}`,
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <span style={{
-                    fontSize: '0.65rem', fontWeight: 600, padding: '0.05rem 0.4rem', borderRadius: 999,
-                    color: m.mau, background: m.nen,
-                  }}>{m.nhan}</span>
-                  <span style={{
-                    fontSize: '0.85rem', fontWeight: t.daDoc ? 500 : 700, color: 'var(--text-primary)',
-                  }}>{t.tieuDe}</span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginLeft: 'auto' }}>
-                    {ngay(t.ngay)}
-                  </span>
+              <div key={t.id} className={`cd-notice ${t.daDoc ? 'read' : 'unread'}`}>
+                <div className="flex-1 stack-sm gap-1">
+                  <div className="row gap-1">
+                    <Badge tone={m.tone}>{m.nhan}</Badge>
+                    <span className="cd-notice-title text-sm flex-1">{t.tieuDe}</span>
+                    <span className="text-xs text-muted">{ngay(t.ngay)}</span>
+                  </div>
+                  <p className="text-sm text-muted m-0">{t.noiDung}</p>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                  {t.noiDung}
-                </p>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
-    </The>
+    </Panel>
   );
 }
 
-const MAU_YEU_CAU: Record<TrangThaiYeuCau, { nhan: string; mau: string; nen: string }> = {
-  NEW: { nhan: 'Mới gửi', mau: 'var(--warning-color)', nen: 'var(--warning-light)' },
-  PROCESSING: { nhan: 'Đang xử lý', mau: 'var(--primary-color)', nen: 'var(--primary-light)' },
+const TRANG_THAI_YEU_CAU: Record<TrangThaiYeuCau, { nhan: string; tone: Tone }> = {
+  NEW: { nhan: 'Mới gửi', tone: 'warning' },
+  PROCESSING: { nhan: 'Đang xử lý', tone: 'primary' },
 };
 
 function TheYeuCau({ ds }: { ds: YeuCau[] }) {
   return (
-    <The tieuDe="Yêu cầu đang xử lý" icon={<ClipboardList className="w-4 h-4" />}>
+    <Panel title="Yêu cầu đang xử lý" icon={<ClipboardList className="w-4 h-4 text-accent" />} actions={xemTatCa('/resident/requests')}>
       {ds.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
-          Không có yêu cầu nào đang chờ xử lý.
-        </p>
+        <EmptyState icon={<Wrench className="w-5 h-5" />} title="Không có yêu cầu nào đang chờ xử lý"
+          action={<Link to="/resident/requests" className="btn btn-secondary btn-sm"><Send className="w-4 h-4" /> Gửi yêu cầu mới</Link>} />
       ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+        <div>
           {ds.map(y => {
-            const m = MAU_YEU_CAU[y.trangThai];
+            const m = TRANG_THAI_YEU_CAU[y.trangThai];
             return (
-              <li key={y.id} style={{
-                display: 'flex', alignItems: 'center', gap: '0.625rem',
-                padding: '0.625rem 0.75rem', borderRadius: 'var(--radius-md)',
-                background: 'var(--surface-color)', border: '1px solid var(--surface-border)',
-              }}>
-                <Wrench className="w-4 h-4" style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {y.tieuDe}
-                  </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Gửi ngày {ngay(y.ngayGui)}</div>
+              <div key={y.id} className="list-row">
+                <Wrench className="w-4 h-4 text-muted" />
+                <div className="flex-1">
+                  <div className="text-sm font-semibold truncate">{y.tieuDe}</div>
+                  <div className="text-xs text-muted">Gửi ngày {ngay(y.ngayGui)}</div>
                 </div>
-                <span style={{
-                  fontSize: '0.7rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: 999,
-                  color: m.mau, background: m.nen, flexShrink: 0,
-                }}>{m.nhan}</span>
-              </li>
+                <Badge tone={m.tone}>{m.nhan}</Badge>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
-    </The>
+    </Panel>
   );
 }
 
+const choTai = (title: string, icon: React.ReactNode, lines: number) => <Panel title={title} icon={icon}><Skeleton lines={lines} /></Panel>;
+
 export default function ResidentDashboardPage() {
+  const { user } = useAuth();
   const [d, setD] = useState<SoLieuCuDan | null>(null);
   const [loi, setLoi] = useState('');
+  const [lanTai, setLanTai] = useState(0);
 
   useEffect(() => {
     let huy = false;
@@ -299,56 +231,44 @@ export default function ResidentDashboardPage() {
         if (!huy) setLoi(e instanceof ApiError ? e.detail : 'Không tải được số liệu');
       });
     return () => { huy = true; };
-  }, []);
+  }, [lanTai]);
+
+  const ten = user?.fullName || user?.username || 'Cư dân';
+  const maCan = d?.canHo.duLieu?.maCanHo;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div>
-        <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Tổng quan</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>
-          Căn hộ, khoản phí và thông tin dành cho bạn
-        </p>
-      </div>
+    <div className="fade-in stack-lg">
+      <PageHeader
+        title="Tổng quan"
+        icon={<LayoutDashboard className="w-5 h-5" />}
+        subtitle={<>Xin chào <b className="text-primary">{ten}</b>{maCan && ` · Căn hộ ${maCan}`}</>}
+      />
 
       {/* Nút SOS đứng ngoài trạng thái tải: số liệu lỗi hay đang tải vẫn gọi cứu hộ được. */}
-      {/* Panel tự có margin dưới (dùng ở trang cũ); bù lại để khoảng cách bằng các khối khác. */}
-      <div style={{ marginBottom: '-1.25rem' }}><ResidentSosPanel /></div>
+      <ResidentSosPanel />
 
-      {loi ? (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '0.625rem', background: 'var(--danger-light)',
-          color: 'var(--danger-color)', border: '1px solid var(--danger-color)',
-          borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', fontSize: '0.85rem',
-        }}>
-          <AlertTriangle className="w-4 h-4" /> {loi}
-        </div>
-      ) : !d ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', padding: '2rem 0' }}>
-          <Loader2 className="w-4 h-4 spin" /> Đang tải số liệu…
-        </div>
-      ) : (
-        <>
-          <div style={{
-            display: 'grid', gap: '1rem',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
-          }}>
-            <TheCanHo c={d.canHo.duLieu} />
-            <ThePhi p={d.phi.duLieu} />
-          </div>
+      <ThaoTacNhanh />
 
-          <div style={{
-            display: 'grid', gap: '1rem',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
-          }}>
-            <TheThongBao ds={d.thongBao.duLieu} />
-            <TheYeuCau ds={d.yeuCau.duLieu} />
-          </div>
-        </>
+      {loi && (
+        <Alert tone="danger" title="Không tải được số liệu tổng quan"
+          action={<button type="button" className="btn btn-secondary btn-sm" onClick={() => { setLoi(''); setLanTai(n => n + 1); }}><RefreshCw className="w-4 h-4" /> Thử lại</button>}>
+          {loi}
+        </Alert>
       )}
 
-      <KhachHomNay />
-
-      <LichSapToi />
+      {/* Khách hôm nay và lịch tải riêng nên vẫn hiện khi số liệu tổng quan lỗi. */}
+      <div className="grid-main-side">
+        <div className="stack-lg">
+          {d ? <ThePhi p={d.phi.duLieu} /> : !loi && choTai('Phí cần thanh toán', <Wallet className="w-4 h-4 text-accent" />, 3)}
+          {d ? <TheThongBao ds={d.thongBao.duLieu} /> : !loi && choTai('Thông báo mới', <Bell className="w-4 h-4 text-accent" />, 4)}
+          <LichSapToi />
+        </div>
+        <div className="stack-lg">
+          <KhachHomNay />
+          {d ? <TheYeuCau ds={d.yeuCau.duLieu} /> : !loi && choTai('Yêu cầu đang xử lý', <ClipboardList className="w-4 h-4 text-accent" />, 2)}
+          {d ? <TheCanHo c={d.canHo.duLieu} /> : !loi && choTai('Căn hộ của tôi', <Home className="w-4 h-4 text-accent" />, 4)}
+        </div>
+      </div>
     </div>
   );
 }

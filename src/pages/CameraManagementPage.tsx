@@ -1,50 +1,25 @@
 import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { camerasApi, type Camera, type CameraInput } from '../api/cameras';
 import { ApiError } from '../api/client';
-import { useToast } from '../hooks/useToast';
+import { Alert, EmptyState, Field, Modal, PageHeader, SearchBox, Skeleton, StatCard, useToast } from '../components/ui';
 import { useTrongCa } from '../auth/useTrongCa';
 import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import {
-  Video, Search, Plus, Trash2, X, Save, RefreshCw, AlertTriangle,
-  CheckCircle2, MapPin, Settings, Server, Activity, WifiOff, Settings2,
-  VideoOff
+  Video, Plus, Trash2, Save, RefreshCw, AlertTriangle,
+  MapPin, Settings, Server, Activity, WifiOff, Settings2,
+  VideoOff, Cctv,
 } from 'lucide-react';
+import '../styles/security.css';
 
 /* ─── Config ─── */
 const STATUS_CFG = {
-  ONLINE: { label: 'Trực tuyến', color: '#10b981', icon: Activity },
-  OFFLINE: { label: 'Mất kết nối', color: '#f43f5e', icon: WifiOff },
-  MAINTENANCE: { label: 'Đang bảo trì', color: '#f59e0b', icon: Settings2 },
+  ONLINE: { label: 'Trực tuyến', cls: 'text-success', icon: Activity },
+  OFFLINE: { label: 'Mất kết nối', cls: 'text-danger', icon: WifiOff },
+  MAINTENANCE: { label: 'Đang bảo trì', cls: 'text-warning', icon: Settings2 },
 } as const;
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
-}
-
-/* ─── Modal portal ─── */
-function Modal({ title, onClose, children, width = 520 }: { title?: string; onClose: () => void; children: React.ReactNode; width?: number }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', h);
-    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', h); };
-  }, [onClose]);
-  return createPortal(
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="fade-in" style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', boxShadow: '0 32px 64px rgba(0,0,0,0.35)', width: '100%', maxWidth: width, maxHeight: '90vh', overflowY: 'auto' }}>
-        {title && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.125rem 1.5rem', borderBottom: '1px solid var(--surface-border)' }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>{title}</h3>
-            <button className="btn-icon" onClick={onClose}><X className="w-5 h-5" /></button>
-          </div>
-        )}
-        {children}
-      </div>
-    </div>,
-    document.body
-  );
 }
 
 /* ─── Form Modal ─── */
@@ -75,9 +50,15 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
   };
 
   return (
-    <Modal title={isEdit ? 'Cài đặt Camera' : 'Thêm Camera mới'} onClose={onClose} width={560}>
-      <form onSubmit={handleSubmit}>
-        <div style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+    <Modal title={isEdit ? 'Cài đặt Camera' : 'Thêm Camera mới'} icon={<Cctv className="w-5 h-5 text-accent" />} onClose={onClose} width={560}
+      footer={<>
+        <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
+        <button type="submit" form="camera-form" className="btn btn-primary" disabled={saving}>
+          {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu...</> : <><Save className="w-4 h-4" /> Lưu cấu hình</>}
+        </button>
+      </>}>
+      <form id="camera-form" onSubmit={handleSubmit}>
+        <div className="form-grid">
           {[
             { k: 'name', l: 'Tên Camera', p: 'VD: Cam Sảnh 01', r: true, span: 2 },
             { k: 'location', l: 'Vị trí lắp đặt', p: 'Sảnh Tòa A, Hầm...', r: true },
@@ -85,41 +66,34 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
             { k: 'resolution', l: 'Độ phân giải', select: [{v:'720p',l:'720p HD'}, {v:'1080p',l:'1080p Full HD'}, {v:'2K',l:'2K QHD'}, {v:'4K',l:'4K UHD'}], r: true },
             { k: 'brand', l: 'Hãng sản xuất', p: 'Hikvision, Dahua...', r: true },
           ].map(f => (
-            <div key={f.k} className="form-group" style={{ marginBottom: 0, gridColumn: f.span ? `span ${f.span}` : undefined }}>
-              <label className="form-label">{f.l} {f.r && <span style={{ color: 'var(--danger-color)' }}>*</span>}</label>
+            <Field key={f.k} label={f.l} htmlFor={`cam-${f.k}`} required={f.r} className={f.span ? 'span-2' : ''}>
               {f.select ? (
-                <select className="form-input" value={(form as any)[f.k]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required>
+                <select id={`cam-${f.k}`} className="form-input" value={form[f.k as keyof CameraInput]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required>
                   {f.select.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
                 </select>
               ) : (
-                <input className="form-input" type="text" placeholder={f.p} value={form[f.k as keyof CameraInput]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required={!!f.r} />
+                <input id={`cam-${f.k}`} className="form-input" type="text" placeholder={f.p} value={form[f.k as keyof CameraInput]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required={!!f.r} />
               )}
-            </div>
+            </Field>
           ))}
 
-          <div className="form-group" style={{ marginBottom: 0, gridColumn: 'span 2' }}>
-            <label className="form-label">Trạng thái kết nối</label>
-            <div style={{ display: 'flex', gap: '1rem' }}>
+          <fieldset className="form-group span-2 m-0">
+            <legend className="form-label">Trạng thái kết nối</legend>
+            <div className="row">
               {[
                 { v: 'ONLINE', l: 'Trực tuyến' },
                 { v: 'OFFLINE', l: 'Mất kết nối' },
                 { v: 'MAINTENANCE', l: 'Bảo trì' }
               ].map(s => (
-                <label key={s.v} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer', fontSize: '0.875rem' }}>
+                <label key={s.v} className="row sec-tight text-sm">
                   <input type="radio" name="cam_status" value={s.v} checked={form.status === s.v} onChange={e => set('status', e.target.value)} />
                   {s.l}
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
         </div>
-        {error && <div style={{ margin: '0 1.5rem 1rem', padding: '.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.82rem' }}><AlertTriangle className="w-4 h-4" style={{ verticalAlign: '-.15em', marginRight: '.35rem' }} />{error}</div>}
-        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--surface-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang lưu...</> : <><Save className="w-4 h-4" /> Lưu cấu hình</>}
-          </button>
-        </div>
+        {error && <div className="mt-6"><Alert tone="danger">{error}</Alert></div>}
       </form>
     </Modal>
   );
@@ -131,24 +105,17 @@ function DeleteModal({ cam, onClose, onConfirm }: { cam: Camera; onClose: () => 
   const [error, setError] = useState('');
   const handle = async () => { setDeleting(true); setError(''); try { await camerasApi.remove(cam.id); onConfirm(); onClose(); } catch (err) { setError(errorText(err)); } finally { setDeleting(false); } };
   return (
-    <Modal title="Xác nhận gỡ Camera" onClose={onClose} width={420}>
-      <div style={{ padding: '1.5rem' }}>
-        <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem' }}>
-          <div style={{ width: 44, height: 44, borderRadius: 'var(--radius-md)', background: 'var(--danger-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger-color)', flexShrink: 0 }}>
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <div>
-            <p style={{ fontWeight: 500, marginBottom: '0.375rem' }}>Bạn muốn xóa cấu hình <b style={{ color: 'var(--danger-color)' }}>"{cam.name}"</b>?</p>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Hệ thống sẽ mất kết nối với camera này.</p>
-          </div>
-        </div>
-        {error && <p style={{ color: 'var(--danger-color)', fontSize: '.82rem' }}>{error}</p>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
-          <button className="btn" style={{ background: 'var(--danger-color)', color: 'white' }} onClick={handle} disabled={deleting}>
-            {deleting ? <><RefreshCw className="w-4 h-4 spin" /> Đang xóa...</> : <><Trash2 className="w-4 h-4" /> Gỡ camera</>}
-          </button>
-        </div>
+    <Modal title="Xác nhận gỡ Camera" icon={<AlertTriangle className="w-5 h-5 text-danger" />} onClose={onClose} width={420}
+      footer={<>
+        <button className="btn btn-secondary" onClick={onClose}>Hủy bỏ</button>
+        <button className="btn btn-danger" onClick={handle} disabled={deleting}>
+          {deleting ? <><RefreshCw className="w-4 h-4 spin" /> Đang xóa...</> : <><Trash2 className="w-4 h-4" /> Gỡ camera</>}
+        </button>
+      </>}>
+      <div className="stack-sm">
+        <p className="m-0 font-medium">Bạn muốn xóa cấu hình <b className="text-danger">"{cam.name}"</b>?</p>
+        <p className="m-0 text-sm text-muted">Hệ thống sẽ mất kết nối với camera này.</p>
+        {error && <Alert tone="danger">{error}</Alert>}
       </div>
     </Modal>
   );
@@ -164,7 +131,7 @@ export function CameraManagementPage() {
   const [error, setError] = useState('');
   const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
   const [selected, setSelected] = useState<Camera | null>(null);
-  const { toast, showToast } = useToast();
+  const toast = useToast();
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
@@ -189,13 +156,13 @@ export function CameraManagementPage() {
       const idx = prev.findIndex(x => x.id === c.id);
       return idx >= 0 ? prev.map(x => x.id === c.id ? c : x) : [c, ...prev];
     });
-    showToast(modal === 'edit' ? 'Đã cập nhật camera.' : 'Đã thêm camera mới.');
+    toast.success(modal === 'edit' ? 'Đã cập nhật camera.' : 'Đã thêm camera mới.');
   };
 
   const handleDelete = () => {
     setCameras(prev => prev.filter(x => x.id !== selected?.id));
     setSelected(null);
-    showToast('Đã xóa camera.');
+    toast.success('Đã xóa camera.');
   };
 
   const onlineCount = cameras.filter(c => c.status === 'ONLINE').length;
@@ -203,159 +170,113 @@ export function CameraManagementPage() {
   const maintenanceCount = cameras.filter(c => c.status === 'MAINTENANCE').length;
 
   return (
-    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minHeight: 'calc(100vh - 4rem)' }}>
-      {toast && (
-        <div className="fade-in" style={{ position: 'fixed', bottom: '2rem', right: '2rem', background: 'var(--surface-solid)', border: '1px solid var(--success-color)', color: 'var(--success-color)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
-          <CheckCircle2 className="w-4 h-4" /> {toast}
-        </div>
-      )}
-
-      {error && <div role="alert" style={{ padding: '.75rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)', background: 'var(--danger-light)', color: 'var(--danger-color)', fontSize: '.85rem', display: 'flex', alignItems: 'center', gap: '.5rem' }}><AlertTriangle className="w-4 h-4" />{error}</div>}
-
+    <div className="fade-in stack-lg">
       {modal === 'create' && <CameraFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <CameraFormModal cam={selected} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'delete' && selected && <DeleteModal cam={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
 
-      {chiXem && <NgoaiCaBanner />}
-
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.375rem', fontWeight: 700, marginBottom: '0.2rem' }}>Hệ thống Camera An Ninh</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>Theo dõi trạng thái cấu hình camera an ninh trong khu vực</p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.625rem' }}>
-          <button className="btn btn-secondary" style={{ padding: '0.5rem 0.875rem', fontSize: '0.825rem' }} onClick={handleRefresh}>
+      <PageHeader
+        icon={<Cctv className="w-5 h-5" />}
+        title="Hệ thống Camera An Ninh"
+        subtitle="Theo dõi trạng thái cấu hình camera an ninh trong khu vực"
+        actions={<>
+          <button className="btn btn-secondary" onClick={handleRefresh}>
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới danh sách
           </button>
-          <button className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.825rem' }} disabled={chiXem} onClick={() => setModal('create')}>
+          <button className="btn btn-primary" disabled={chiXem} onClick={() => setModal('create')}>
             <Plus className="w-4 h-4" /> Thêm Camera
           </button>
-        </div>
-      </div>
+        </>}
+      />
+
+      {chiXem && <NgoaiCaBanner />}
+
+      {error && <Alert tone="danger" title="Không tải được danh sách camera" action={<button className="btn btn-secondary btn-sm" onClick={handleRefresh}>Thử lại</button>}>{error}</Alert>}
 
       {/* Metrics */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
-        <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Tổng số Camera</div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800 }}>{cameras.length}</div>
-        </div>
-        <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#10b981', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Đang hoạt động</div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#10b981' }}>{onlineCount}</div>
-        </div>
-        <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#f43f5e', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Mất tín hiệu</div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#f43f5e' }}>{offlineCount}</div>
-        </div>
-        <div style={{ background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)', padding: '1.125rem 1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#f59e0b', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Đang bảo trì</div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#f59e0b' }}>{maintenanceCount}</div>
-        </div>
+      <div className="sec-stat-grid">
+        <StatCard icon={<Video className="w-5 h-5" />} label="Tổng số Camera" value={loading ? '—' : cameras.length} />
+        <StatCard icon={<Activity className="w-5 h-5" />} tone="success" label="Đang hoạt động" value={loading ? '—' : onlineCount} />
+        <StatCard icon={<WifiOff className="w-5 h-5" />} tone={offlineCount > 0 ? 'danger' : 'success'} label="Mất tín hiệu" value={loading ? '—' : offlineCount} />
+        <StatCard icon={<Settings2 className="w-5 h-5" />} tone="warning" label="Đang bảo trì" value={loading ? '—' : maintenanceCount} />
       </div>
 
       {/* Filters */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '1rem', background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)' }}>
-        <div style={{ position: 'relative', flex: '0 0 auto' }}>
-          <Search className="w-4 h-4" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-          <input type="text" className="form-input" placeholder="Tìm tên cam, vị trí, IP..." value={search} onChange={e => setSearch(e.target.value)}
-            style={{ paddingLeft: '2.25rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.825rem', width: 280 }} />
-        </div>
-
-        <select className="form-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ padding: '0.5rem', fontSize: '0.825rem', minWidth: 160 }}>
+      <div className="toolbar m-0">
+        <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên cam, vị trí, IP..." />
+        <select aria-label="Lọc trạng thái" className="form-input compact" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">Tất cả trạng thái</option>
           <option value="ONLINE">Đang hoạt động</option>
           <option value="OFFLINE">Mất kết nối</option>
           <option value="MAINTENANCE">Bảo trì</option>
         </select>
-        
-        <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Đang xem: {filtered.length} luồng</span>
+        <span className="ml-auto text-xs text-muted font-medium">Đang xem: {filtered.length} luồng</span>
       </div>
 
       {/* Grid: trạng thái và cấu hình camera */}
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 240, borderRadius: 'var(--radius-lg)' }} />
-          ))}
+        <div className="sec-grid">
+          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} height={240} />)}
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)', background: 'var(--surface-solid)', border: '1px solid var(--surface-border)', borderRadius: 'var(--radius-lg)' }}>
-          <VideoOff className="w-12 h-12" style={{ margin: '0 auto 1rem', opacity: 0.3, display: 'block' }} />
-          Không tìm thấy camera nào phù hợp.
+        !error && <div className="panel">
+          <EmptyState icon={<VideoOff className="w-5 h-5" />}
+            title={cameras.length ? 'Không tìm thấy camera nào phù hợp' : 'Chưa có camera nào'}
+            description={cameras.length ? 'Thử đổi từ khóa hoặc bộ lọc trạng thái.' : 'Thêm camera để theo dõi trạng thái kết nối.'}
+            action={!cameras.length && <button className="btn btn-primary" disabled={chiXem} onClick={() => setModal('create')}><Plus className="w-4 h-4" /> Thêm Camera</button>} />
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
+        <div className="sec-grid">
           {filtered.map(cam => {
             const isOnline = cam.status === 'ONLINE';
+            const st = STATUS_CFG[cam.status];
+            const Icon = st.icon;
             return (
-              <div key={cam.id} className="fade-in" style={{
-                background: '#0f172a', /* Dark slate background for CCTV feel */
-                borderRadius: 'var(--radius-lg)',
-                overflow: 'hidden',
-                position: 'relative',
-                display: 'flex', flexDirection: 'column',
-                boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.1), 0 4px 12px rgba(0,0,0,0.1)',
-                height: 240
-              }}>
+              <div key={cam.id} className="cctv-card fade-in">
                 {/* The "Video Feed" area */}
-                <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundImage: isOnline ? 'radial-gradient(circle at center, #1e293b 0%, #0f172a 100%)' : 'none', backgroundSize: '4px 4px' }}>
+                <div className={`cctv-feed ${isOnline ? 'online' : ''}`}>
                   {isOnline ? (
-                    <div style={{ opacity: 0.75, color: 'rgba(255,255,255,0.8)', textAlign: 'center' }}>
+                    <div>
                       <Video className="w-16 h-16" />
-                      <div style={{ fontSize: '0.72rem', marginTop: '0.35rem' }}>Đã cấu hình · Chưa có luồng trực tiếp</div>
+                      <div className="text-xs mt-2">Đã cấu hình · Chưa có luồng trực tiếp</div>
                     </div>
                   ) : (
-                    <div style={{ textAlign: 'center', color: '#f43f5e' }}>
-                      <VideoOff className="w-12 h-12" style={{ margin: '0 auto 0.5rem', opacity: 0.8 }} />
-                      <div style={{ fontSize: '0.875rem', fontWeight: 800, letterSpacing: '2px', opacity: 0.9 }}>NO SIGNAL</div>
+                    <div className="cctv-nosignal">
+                      <VideoOff className="w-12 h-12" />
+                      <div>NO SIGNAL</div>
                     </div>
                   )}
 
-                  {/* Top overlay */}
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, padding: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <div style={{ color: 'white', fontWeight: 600, fontSize: '0.875rem', textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>{cam.name}</div>
-                      <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <MapPin className="w-3 h-3" /> {cam.location}
-                      </div>
+                  {/* Tên + vị trí, nút cài đặt / gỡ */}
+                  <div className="cctv-top">
+                    <div className="flex-1">
+                      <div className="cctv-name">{cam.name}</div>
+                      <div className="cctv-loc"><MapPin className="w-3 h-3" /> {cam.location}</div>
                     </div>
-                  </div>
-
-                  {/* Overlay Settings Button (appears on hover) */}
-                  <div style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', display: 'flex', gap: '0.25rem' }}>
-                     <button className="btn-icon" style={{ background: 'rgba(0,0,0,0.5)', color: 'white', border: 'none', padding: '0.35rem' }} disabled={chiXem} onClick={() => { setSelected(cam); setModal('edit'); }}>
-                       <Settings className="w-4 h-4" />
-                     </button>
-                     <button className="btn-icon" style={{ background: 'rgba(0,0,0,0.5)', color: '#f43f5e', border: 'none', padding: '0.35rem' }} disabled={chiXem} onClick={() => { setSelected(cam); setModal('delete'); }}>
-                       <Trash2 className="w-4 h-4" />
-                     </button>
+                    <div className="cctv-actions">
+                      <button className="btn-icon" aria-label={`Cài đặt camera ${cam.name}`} disabled={chiXem} onClick={() => { setSelected(cam); setModal('edit'); }}>
+                        <Settings className="w-4 h-4" />
+                      </button>
+                      <button className="btn-icon danger" aria-label={`Gỡ camera ${cam.name}`} disabled={chiXem} onClick={() => { setSelected(cam); setModal('delete'); }}>
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
                 {/* Bottom info bar */}
-                <div style={{ background: 'rgba(0,0,0,0.4)', padding: '0.625rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                  <div style={{ display: 'flex', gap: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'rgba(255,255,255,0.6)', fontSize: '0.75rem' }}>
-                      <Server className="w-3.5 h-3.5" />
-                      <span style={{ fontFamily: 'monospace' }}>{cam.ipAddress}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'rgba(255,255,255,0.6)', fontSize: '0.75rem' }}>
-                      <span style={{ fontWeight: 700 }}>{cam.resolution}</span>
-                    </div>
+                <div className="cctv-bar">
+                  <div className="row">
+                    <span className="row sec-tight nowrap"><Server className="w-3.5 h-3.5" /><span className="mono">{cam.ipAddress}</span></span>
+                    <span className="font-bold">{cam.resolution}</span>
                   </div>
-                  
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: STATUS_CFG[cam.status].color, fontSize: '0.75rem', fontWeight: 600 }}>
-                    {(() => { const Icon = STATUS_CFG[cam.status].icon; return <Icon className="w-3.5 h-3.5" />; })()}
-                    {STATUS_CFG[cam.status].label}
-                  </div>
+                  <span className={`row sec-tight nowrap font-semibold ${st.cls}`}><Icon className="w-3.5 h-3.5" />{st.label}</span>
                 </div>
               </div>
             );
           })}
         </div>
       )}
-
     </div>
   );
 }

@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Camera, CheckCircle2, Footprints, Lock } from 'lucide-react';
+import { AlertTriangle, Camera, CheckCircle2, Footprints, Lock, RefreshCw, Send } from 'lucide-react';
 import { patrolGuardApi, type CaHienTai, type DiemChecklist } from '../../api/patrol';
 import { filesApi } from '../../api/files';
 import { ApiError } from '../../api/client';
 import { AuthenticatedImage } from '../../components/AuthenticatedImage';
+import { Alert, Badge, EmptyState, Field, LoadingState, Panel, useToast } from '../../components/ui';
 import { BaoCaoPanel } from '../patrol/BaoCaoPanel';
 import { BanGiaoKhoi } from './BanGiaoKhoi';
 import { nhanCa } from '../patrol/tuan';
+import '../../styles/tuan-tra.css';
 
 const loiCua = (e: unknown) => (e instanceof ApiError ? e.detail : 'Không gọi được máy chủ');
 const gio = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '');
 
 /** Checklist tuần tra của ca hiện tại. Ngoài ca: chỉ xem (backend cũng chặn ghi — Q2). */
 export function TuanTraTab() {
+  const toast = useToast();
   const [ca, setCa] = useState<CaHienTai | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [moVanDe, setMoVanDe] = useState<string | null>(null);
@@ -22,95 +25,126 @@ export function TuanTraTab() {
   const [lamMoi, setLamMoi] = useState(0);
 
   const tai = useCallback(async () => {
-    try { setCa(await patrolGuardApi.current()); } catch (e) { setLoi(loiCua(e)); }
+    try { setCa(await patrolGuardApi.current()); setLoi(null); } catch (e) { setLoi(loiCua(e)); }
   }, []);
   useEffect(() => { void tai(); }, [tai]);
 
   const danhDau = async (d: DiemChecklist, trangThai: 'OK' | 'VAN_DE') => {
     if (!ca?.phanCong) return;
-    setLoi(null);
     setDangGui(true);
     try {
       let anhUrl: string | null = null;
       if (trangThai === 'VAN_DE') {
-        if (!ghiChu.trim() || !anh) { setLoi('Có vấn đề thì phải ghi chú và chụp ảnh.'); return; }
+        if (!ghiChu.trim() || !anh) { toast.warning('Có vấn đề thì phải ghi chú và chụp ảnh.'); return; }
         anhUrl = await filesApi.upload(anh);
       }
       await patrolGuardApi.mark(ca.phanCong.id, d.diemId, { trangThai, ghiChu: trangThai === 'VAN_DE' ? ghiChu.trim() : null, anhUrl });
       setMoVanDe(null); setGhiChu(''); setAnh(null);
+      toast.success(trangThai === 'OK' ? `Đã ghi nhận "${d.ten}" OK.` : `Đã gửi báo cáo vấn đề tại "${d.ten}".`);
       await tai();
       setLamMoi(n => n + 1);
-    } catch (e) { setLoi(loiCua(e)); } finally { setDangGui(false); }
+    } catch (e) { toast.error(loiCua(e)); } finally { setDangGui(false); }
   };
 
-  if (!ca) return <section className="glass-panel" style={{ padding: '1.25rem' }}>{loi ?? 'Đang tải…'}</section>;
+  const nutThuLai = <button type="button" className="btn btn-secondary btn-sm" onClick={() => void tai()}><RefreshCw className="w-4 h-4" /> Thử lại</button>;
+
+  if (!ca) {
+    return loi
+      ? <Alert tone="danger" title="Không tải được ca tuần tra" action={nutThuLai}>{loi}</Alert>
+      : <div className="panel"><LoadingState label="Đang tải ca tuần tra…" /></div>;
+  }
   const pc = ca.phanCong;
   const chiXem = !ca.dangTrongCa || ca.daBanGiao;
   const phanTram = ca.tongDiem ? Math.round((ca.daKiemTra / ca.tongDiem) * 100) : 0;
+  const caSapToi = !!ca.batDau && new Date(ca.batDau) > new Date();
+  // Lý do nút ghi bị khóa — hiện ở tooltip của nút và nhãn khóa.
+  const lyDoKhoa = !ca.dangTrongCa
+    ? (caSapToi ? 'Ca sắp tới — chỉ xem' : 'Ngoài ca trực — chỉ xem')
+    : ca.daBanGiao ? 'Ca đã bàn giao — kết quả tuần tra đã khóa' : undefined;
 
   return (
-    <section className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: '.55rem', fontSize: '1.05rem' }}><Footprints className="w-4 h-4" /> Tuần tra</h2>
-      {loi && <div className="badge badge-warning" style={{ display: 'block' }}>{loi}</div>}
-      <BanGiaoKhoi ca={ca} onDoi={() => { void tai(); setLamMoi(n => n + 1); }} />
-      {!pc ? (
-        <p style={{ color: 'var(--text-muted)' }}>Bạn không có ca trực nào hôm nay hoặc trong 7 ngày tới.</p>
-      ) : (
-        <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '.5rem' }}>
-            <div>
-              <b>{pc.khuVucTen}</b> · {nhanCa(pc.caTrucTen)} · {gio(ca.batDau)} – {gio(ca.ketThuc)}
-              {!ca.dangTrongCa && <span className="badge badge-warning" style={{ marginLeft: '.5rem' }}><Lock className="w-3 h-3" /> {ca.batDau && new Date(ca.batDau) > new Date() ? 'Ca sắp tới — chỉ xem' : 'Ngoài ca trực — chỉ xem'}</span>}
-              {ca.daBanGiao && <small style={{ display: 'block', color: 'var(--text-muted)' }}>Ca đã bàn giao — kết quả tuần tra đã khóa.</small>}
-            </div>
-            <b>{ca.daKiemTra}/{ca.tongDiem} điểm</b>
-          </div>
-          <div style={{ height: 8, background: 'var(--surface-solid)', borderRadius: 4, overflow: 'hidden' }}>
-            <div style={{ width: `${phanTram}%`, height: '100%', background: 'var(--success-color)' }} />
-          </div>
-          {ca.diem.length === 0 && <p style={{ color: 'var(--text-muted)' }}>Khu vực chưa có điểm kiểm tra.</p>}
-          {ca.diem.map(d => (
-            <div key={d.diemId} className="glass-panel" style={{ padding: '.85rem', opacity: d.dangDung ? 1 : 0.55 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <div>
-                  <b>{d.thuTu + 1}. {d.ten}</b>
-                  {d.huongDan && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{d.huongDan}</small>}
+    <div className="stack-lg">
+      {loi && <Alert tone="danger" title="Không cập nhật được ca tuần tra" action={nutThuLai}>{loi}</Alert>}
+
+      <Panel title="Tuần tra" icon={<Footprints className="w-5 h-5 text-accent" />}
+        actions={pc && <span className="font-semibold tabular">{ca.daKiemTra}/{ca.tongDiem} điểm</span>}>
+        <div className="stack">
+          <BanGiaoKhoi ca={ca} onDoi={() => { void tai(); setLamMoi(n => n + 1); }} />
+          {!pc ? (
+            <EmptyState icon={<Footprints className="w-5 h-5" />} title="Không có ca trực" description="Bạn không có ca trực nào hôm nay hoặc trong 7 ngày tới." />
+          ) : (
+            <>
+              <div className="stack-sm">
+                <div className="row">
+                  <span><b>{pc.khuVucTen}</b> · {nhanCa(pc.caTrucTen)} · <span className="tabular">{gio(ca.batDau)} – {gio(ca.ketThuc)}</span></span>
+                  {!ca.dangTrongCa && <Badge tone="warning"><Lock className="w-3 h-3" /> {lyDoKhoa}</Badge>}
                 </div>
-                <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
-                  {d.trangThai === 'OK' && <span className="badge badge-success"><CheckCircle2 className="w-3 h-3" /> OK · {gio(d.kiemTraLuc)}</span>}
-                  {d.trangThai === 'VAN_DE' && <span className="badge badge-warning"><AlertTriangle className="w-3 h-3" /> Có vấn đề · {gio(d.kiemTraLuc)}</span>}
-                  {!chiXem && d.dangDung && <>
-                    <button type="button" className="btn btn-primary" disabled={dangGui} onClick={() => void danhDau(d, 'OK')}>OK</button>
-                    <button type="button" className="btn btn-secondary" disabled={dangGui}
-                      onClick={() => { setMoVanDe(moVanDe === d.diemId ? null : d.diemId); setGhiChu(''); setAnh(null); }}>Có vấn đề</button>
-                  </>}
+                <div className="tt-progress" role="progressbar" aria-label="Tiến độ tuần tra" aria-valuemin={0} aria-valuemax={100} aria-valuenow={phanTram}>
+                  <span style={{ width: `${phanTram}%` }} />
                 </div>
               </div>
-              {d.trangThai === 'VAN_DE' && (
-                <div style={{ marginTop: '.5rem', display: 'flex', gap: '.75rem', alignItems: 'flex-start' }}>
-                  {d.anhUrl && <AuthenticatedImage src={d.anhUrl} alt={`Ảnh ${d.ten}`} style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 'var(--radius-md)' }} />}
-                  <span>{d.ghiChu}</span>
+              {ca.daBanGiao && <Alert tone="info" title="Ca đã bàn giao">Kết quả tuần tra đã khóa.</Alert>}
+
+              {ca.diem.length === 0 && <EmptyState icon={<CheckCircle2 className="w-5 h-5" />} title="Khu vực chưa có điểm kiểm tra" description="Báo quản lý thêm điểm kiểm tra cho khu vực này." />}
+              {ca.diem.map(d => (
+                <div key={d.diemId} className={`tt-check-item stack-sm ${d.trangThai === 'OK' ? 'ok' : d.trangThai === 'VAN_DE' ? 'van-de' : ''} ${d.dangDung ? '' : 'tt-off'}`}>
+                  <div className="row">
+                    <div className="flex-1">
+                      <div className="font-semibold">{d.thuTu + 1}. {d.ten}</div>
+                      {d.huongDan && <div className="text-sm text-muted">{d.huongDan}</div>}
+                      <div className="row gap-2 mt-2">
+                        {d.trangThai === 'OK' && <Badge tone="success"><CheckCircle2 className="w-3 h-3" /> OK · {gio(d.kiemTraLuc)}</Badge>}
+                        {d.trangThai === 'VAN_DE' && <Badge tone="warning"><AlertTriangle className="w-3 h-3" /> Có vấn đề · {gio(d.kiemTraLuc)}</Badge>}
+                        {!d.dangDung && <Badge tone="neutral">Điểm đã tắt</Badge>}
+                      </div>
+                    </div>
+                    {d.dangDung && (
+                      <div className="tt-check-actions">
+                        <button type="button" className="btn btn-success btn-lg" disabled={chiXem || dangGui} title={lyDoKhoa}
+                          onClick={() => void danhDau(d, 'OK')}><CheckCircle2 className="w-5 h-5" /> OK</button>
+                        <button type="button" className="btn btn-secondary btn-lg" disabled={chiXem || dangGui} title={lyDoKhoa}
+                          aria-expanded={moVanDe === d.diemId}
+                          onClick={() => { setMoVanDe(moVanDe === d.diemId ? null : d.diemId); setGhiChu(''); setAnh(null); }}>
+                          <AlertTriangle className="w-5 h-5" /> Có vấn đề
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {d.trangThai === 'VAN_DE' && (d.anhUrl || d.ghiChu) && (
+                    <div className="row nowrap items-start">
+                      {d.anhUrl && <AuthenticatedImage src={d.anhUrl} alt={`Ảnh ${d.ten}`} className="tt-thumb-lg" />}
+                      <span className="text-sm">{d.ghiChu}</span>
+                    </div>
+                  )}
+                  {moVanDe === d.diemId && !chiXem && (
+                    <div className="stack-sm">
+                      <Field label="Mô tả vấn đề" htmlFor={`van-de-${d.diemId}`} required>
+                        <textarea id={`van-de-${d.diemId}`} className="form-input" rows={2} placeholder="Mô tả vấn đề (bắt buộc)" value={ghiChu} onChange={e => setGhiChu(e.target.value)} />
+                      </Field>
+                      <div className="row">
+                        <label className="btn btn-secondary btn-lg tt-file-label">
+                          <Camera className="w-5 h-5" /> <span className="truncate">{anh ? anh.name : 'Chụp / chọn ảnh (bắt buộc)'}</span>
+                          <input type="file" accept="image/*" capture="environment" className="tt-file-input" onChange={e => setAnh(e.target.files?.[0] ?? null)} />
+                        </label>
+                        <button type="button" className="btn btn-primary btn-lg"
+                          disabled={dangGui || !ghiChu.trim() || !anh} title={!ghiChu.trim() || !anh ? 'Cần mô tả và ảnh' : undefined}
+                          onClick={() => void danhDau(d, 'VAN_DE')}>
+                          <Send className="w-5 h-5" /> {dangGui ? 'Đang gửi…' : 'Gửi báo cáo vấn đề'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-              {moVanDe === d.diemId && !chiXem && (
-                <div style={{ marginTop: '.75rem', display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
-                  <textarea className="form-input" rows={2} placeholder="Mô tả vấn đề (bắt buộc)" value={ghiChu} onChange={e => setGhiChu(e.target.value)} />
-                  <label className="btn btn-secondary" style={{ alignSelf: 'flex-start' }}>
-                    <Camera className="w-4 h-4" /> {anh ? anh.name : 'Chụp / chọn ảnh (bắt buộc)'}
-                    <input type="file" accept="image/*" capture="environment" hidden onChange={e => setAnh(e.target.files?.[0] ?? null)} />
-                  </label>
-                  <button type="button" className="btn btn-primary" style={{ alignSelf: 'flex-start' }}
-                    disabled={dangGui || !ghiChu.trim() || !anh} onClick={() => void danhDau(d, 'VAN_DE')}>
-                    {dangGui ? 'Đang gửi…' : 'Gửi báo cáo vấn đề'}
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </>
-      )}
-      <h3 style={{ fontSize: '.95rem', marginTop: '.5rem' }}>Báo cáo của tôi</h3>
-      <BaoCaoPanel coLoc={false} lamMoi={lamMoi} />
-    </section>
+              ))}
+            </>
+          )}
+        </div>
+      </Panel>
+
+      <section className="stack">
+        <h2 className="text-lg font-semibold">Báo cáo của tôi</h2>
+        <BaoCaoPanel coLoc={false} lamMoi={lamMoi} />
+      </section>
+    </div>
   );
 }
