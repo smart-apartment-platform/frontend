@@ -2,7 +2,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
-import { canSee } from '../auth/permissions';
+import { canSee, vaiTroHieuLuc } from '../auth/permissions';
 import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 import { useNavBadges } from './useNavBadges';
 import { openRealtime } from '../realtime/realtime';
@@ -184,13 +184,16 @@ export function Layout() {
   // Backend chưa có họ tên/ảnh đại diện trong /auth/me (xem `Me` trong api/auth.ts),
   // nên hiển thị tên đăng nhập và vẽ chữ cái đầu thay cho ảnh.
   const tenHienThi = user?.username ?? '';
-  const vaiTro = roles.map(r => ROLE_LABEL[r] ?? r).join(', ');
+  // /auth/me trả vai trò đã mở rộng (gateway thêm MANAGER,SECURITY cho ADMIN) — nhãn chỉ ghi ADMIN.
+  const vaiTro = (roles.includes('ADMIN') ? ['ADMIN'] : roles).map(r => ROLE_LABEL[r] ?? r).join(', ');
   const chuCaiDau = tenHienThi.slice(0, 1).toUpperCase();
 
   // Khẩn cấp: bảo vệ xử lý (còi + nút), quản lý chỉ được báo (spec 2026-10-05 mục 6.1).
-  const isGuard = roles.includes('SECURITY');
-  const showEmergency = isGuard || roles.includes('MANAGER');
-  const badges = useNavBadges(roles, location.pathname);
+  // ADMIN toàn quyền nên xử lý được như bảo vệ (vaiTroHieuLuc).
+  const hieuLuc = vaiTroHieuLuc(roles);
+  const isGuard = hieuLuc.includes('SECURITY');
+  const showEmergency = isGuard || hieuLuc.includes('MANAGER');
+  const badges = useNavBadges(hieuLuc, location.pathname);
   // Realtime cảnh báo cổng (spec 2026-10-06): một kết nối cho cả app, chỉ 3 vai trò gateway mở /ws/**.
   const nhanRealtime = isGuard || roles.includes('MANAGER') || roles.includes('ADMIN');
   useEffect(() => (nhanRealtime ? openRealtime() : undefined), [nhanRealtime]);
@@ -202,7 +205,7 @@ export function Layout() {
   const showBell = isResident && canSee('/resident/notifications', roles);
 
   return (
-    <div className={`app-container ${bottomItems.length ? 'has-bottom-nav' : ''} ${isGuard ? 'role-security' : ''}`}>
+    <div className={`app-container ${bottomItems.length ? 'has-bottom-nav' : ''} ${roles.includes('SECURITY') && !roles.includes('ADMIN') ? 'role-security' : ''}`}>
       {isMobileMenuOpen && (
         <div className="mobile-overlay" onClick={() => setIsMobileMenuOpen(false)}></div>
       )}

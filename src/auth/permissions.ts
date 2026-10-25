@@ -49,8 +49,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // Đích của link ảnh trong file Excel báo cáo tuần tra.
   '/xem-anh': ['ADMIN', 'MANAGER', 'SECURITY'],
   '/facilities': ['ADMIN', 'MANAGER'],
-  // Chỉ SECURITY: gateway đặt /api/v1/access/** là hasRole("SECURITY"), cư dân và
-  // cả ADMIN/MANAGER đều bị 403. Cho họ thấy menu chỉ tổ dẫn vào màn hình chết.
+  // Chỉ SECURITY (và ADMIN qua vaiTroHieuLuc): gateway đặt /api/v1/access/** là
+  // hasRole("SECURITY"), cư dân và MANAGER đều bị 403. Cho họ thấy menu chỉ tổ dẫn vào màn hình chết.
   '/quet-mat': ['SECURITY'],
   '/profile': [], // rỗng = mọi vai trò đã đăng nhập
 };
@@ -63,13 +63,24 @@ export const ROUTE_ROLES: Record<string, string[]> = {
  * Trước đây so khớp chính xác, nên mọi route con chưa khai báo rơi vào nhánh
  * "không có khóa = ai cũng xem được".
  */
+/**
+ * ADMIN toàn quyền: coi như có thêm MANAGER và SECURITY — khớp với `VaiTro.moRong` ở gateway,
+ * nơi token ADMIN cũng được mở rộng y hệt cho luật phân quyền và header X-Roles.
+ * KHÔNG thêm RESIDENT: trang cư dân là dữ liệu "căn hộ của tôi", tài khoản ADMIN không có căn hộ.
+ * Dùng cho quyết định quyền (canSee, huy hiệu, khẩn cấp); nhãn vai trò hiển thị vẫn lấy roles gốc.
+ */
+export function vaiTroHieuLuc(roles: string[]): string[] {
+  return roles.includes('ADMIN') ? [...new Set([...roles, 'MANAGER', 'SECURITY'])] : roles;
+}
+
 export function canSee(path: string, roles: string[]): boolean {
   const key = Object.keys(ROUTE_ROLES)
     .filter(k => path === k || path.startsWith(k + '/'))
     .sort((a, b) => b.length - a.length)[0];
   const allowed = key ? ROUTE_ROLES[key] : undefined;
   if (!allowed || allowed.length === 0) return true;
-  return allowed.some(r => roles.includes(r));
+  const hieuLuc = vaiTroHieuLuc(roles);
+  return allowed.some(r => hieuLuc.includes(r));
 }
 
 /**
