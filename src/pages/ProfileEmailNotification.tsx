@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { BellRing } from 'lucide-react';
+import { BellRing, Mail } from 'lucide-react';
 import { notificationSettingsApi } from '../api/notificationSettings';
 import { ApiError } from '../api/client';
 import { Alert, Panel, Skeleton, useToast } from '../components/ui';
 
 /** Công tắc "Nhận thông báo qua email" ở hồ sơ cư dân. `email` = email hiện có của hồ sơ. */
-export function ProfileEmailNotification({ email }: { email: string | null | undefined }) {
+export function ProfileEmailNotification({ email, onDoiEmail }: { email: string | null | undefined; onDoiEmail?: () => void }) {
   const toast = useToast();
   const [bat, setBat] = useState<boolean | null>(null);
   const [loi, setLoi] = useState('');
@@ -54,7 +54,14 @@ export function ProfileEmailNotification({ email }: { email: string | null | und
             </span>
           </label>
           {bat && !coEmail && (
-            <Alert tone="warning">Hồ sơ chưa có email nên chưa gửi được thư. Bấm "Chỉnh sửa hồ sơ" để thêm email.</Alert>
+            <Alert tone="warning">Hồ sơ chưa có email nên chưa gửi được thư. Thêm email để bắt đầu nhận.</Alert>
+          )}
+          {onDoiEmail && (
+            <div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onDoiEmail}>
+                <Mail className="w-4 h-4" /> {coEmail ? 'Đổi email nhận thông báo' : 'Thêm email'}
+              </button>
+            </div>
           )}
         </div>
       )}

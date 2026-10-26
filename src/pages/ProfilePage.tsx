@@ -84,6 +84,19 @@ export function ProfilePage() {
 
   if (!user) return null;
 
+  /** Email hien thi/sua: cu dan dung email HO SO (noi nhan thong bao), con lai dung email tai khoan. */
+  const emailHoSo = isResident ? (hoSoCuDan?.email ?? user?.email ?? '') : (user?.email ?? '');
+  const emailLech = isResident && !!hoSoCuDan?.email && !!user?.email
+    && hoSoCuDan.email.trim().toLowerCase() !== user.email.trim().toLowerCase();
+
+  const batDauSua = (focusEmail = false) => {
+    if (!user) return;
+    setForm({ fullName: user.fullName, email: emailHoSo, phone: hoSoCuDan?.phone ?? '' });
+    setTab('info');
+    setDangSua(true);
+    if (focusEmail) window.setTimeout(() => document.getElementById('hs-email')?.focus(), 0);
+  };
+
   const doiLoi = (err: unknown) =>
     err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.';
 
@@ -249,7 +262,7 @@ export function ProfilePage() {
         title="Hồ sơ của tôi"
         subtitle="Thông tin tài khoản đăng nhập"
         actions={!dangSua && tab === 'info' && (
-          <button className="btn btn-primary" onClick={() => { setForm({ fullName: user.fullName, email: user.email ?? '', phone: hoSoCuDan?.phone ?? '' }); setDangSua(true); }}>
+          <button className="btn btn-primary" onClick={() => batDauSua()}>
             <Edit3 className="w-4 h-4" /> Chỉnh sửa hồ sơ
           </button>
         )}
@@ -322,10 +335,16 @@ export function ProfilePage() {
                       type="email"
                       className="form-input"
                       placeholder="chưa có"
-                      value={dangSua ? form.email : (user.email ?? '')}
+                      value={dangSua ? form.email : emailHoSo}
                       onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                       disabled={!dangSua}
                     />
+                    {isResident && (
+                      <div className="form-hint">
+                        Dùng để nhận thông báo và đặt lại mật khẩu. Lưu hồ sơ sẽ cập nhật cả email đăng nhập.
+                        {emailLech && !dangSua && <> Email đăng nhập hiện là <b>{user.email}</b> — bấm "Chỉnh sửa hồ sơ" rồi lưu để đồng bộ.</>}
+                      </div>
+                    )}
                   </Field>
                   {isResident && (
                     <Field label="Số điện thoại" htmlFor="hs-phone" required>
@@ -364,7 +383,7 @@ export function ProfilePage() {
               )}
             </form>
           )}
-          {tab === 'info' && isResident && <ProfileEmailNotification email={hoSoCuDan?.email ?? user.email} />}
+          {tab === 'info' && isResident && <ProfileEmailNotification email={emailHoSo} onDoiEmail={() => batDauSua(true)} />}
           {tab === 'info' && isResident && <ProfileChangeRequest profile={hoSoCuDan} />}
 
           {/* ---------------------------------------------------------------- */}
