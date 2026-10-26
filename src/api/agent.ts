@@ -1,4 +1,8 @@
-import { apiFetch } from './client';
+import { ApiError, apiFetch } from './client';
+
+/** Lời nhắn hiển thị khi lỗi từ trợ lý; detail rỗng (504/502 không phải problem+json) thì dùng câu mặc định. */
+export const loiAgent = (e: unknown) =>
+  e instanceof ApiError ? (e.detail || 'Trợ lý tạm thời không phản hồi, bạn thử lại sau.') : 'Không kết nối được trợ lý.';
 
 export interface ActionCard { actionId: string; tieuDe: string; dongMoTa: string[]; hetHanLuc: string }
 export interface Citation { headingPath: string; score: number }

@@ -4,7 +4,7 @@ import {
   agentAdminApi, type AgentConversation, type AgentConversationDetail, type AgentConversationPage, type AgentToolCall,
 } from '../api/agentAdmin';
 import { Alert, Badge, EmptyState, LoadingState, Modal, PageHeader, Panel, Skeleton } from '../components/ui';
-import { doiLoi } from './accountUtils';
+import { loiAgent as doiLoi } from '../api/agent';
 import '../styles/quan-tri.css';
 
 const PAGE_SIZE = 20;
@@ -13,9 +13,9 @@ const VAI_TRO = ['ADMIN', 'MANAGER', 'SECURITY', 'RESIDENT'];
 const thoiGian = (iso: string) =>
   new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/** `date` (yyyy-mm-dd, giờ máy) → ISO đầu ngày / cuối ngày; rỗng → undefined. */
-const dauNgay = (v: string) => (v ? new Date(`${v}T00:00:00`).toISOString() : undefined);
-const cuoiNgay = (v: string) => (v ? new Date(`${v}T23:59:59.999`).toISOString() : undefined);
+/** `date` (yyyy-mm-dd) → đầu ngày / cuối ngày theo giờ Việt Nam (+07:00); rỗng → undefined. */
+const dauNgay = (v: string) => (v ? `${v}T00:00:00+07:00` : undefined);
+const cuoiNgay = (v: string) => (v ? `${v}T23:59:59.999+07:00` : undefined);
 
 const TOOL_TONE = { OK: 'success', LOI: 'danger', TU_CHOI: 'warning' } as const;
 const TOOL_NHAN = { OK: 'Thành công', LOI: 'Lỗi', TU_CHOI: 'Từ chối' } as const;
@@ -102,8 +102,6 @@ export function AgentHistoryPage() {
   const [lanTai, setLanTai] = useState(0);
   const [xem, setXem] = useState<string | null>(null);
 
-  useEffect(() => { setPage(0); }, [role, refused, from, to]);
-
   useEffect(() => {
     let huy = false;
     setLoading(true);
@@ -120,7 +118,7 @@ export function AgentHistoryPage() {
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const dangLoc = !!(role || refused || from || to);
-  const xoaLoc = () => { setRole(''); setRefused(false); setFrom(''); setTo(''); };
+  const xoaLoc = () => { setRole(''); setRefused(false); setFrom(''); setTo(''); setPage(0); };
 
   const dong = (c: AgentConversation) => (
     <tr key={c.id} className="clickable" onClick={() => setXem(c.id)}>
@@ -172,19 +170,19 @@ export function AgentHistoryPage() {
         </>}>
         <div className="panel-body">
           <div className="toolbar m-0">
-            <select className="form-input compact" value={role} onChange={e => setRole(e.target.value)} aria-label="Lọc theo vai trò">
+            <select className="form-input compact" value={role} onChange={e => { setRole(e.target.value); setPage(0); }} aria-label="Lọc theo vai trò">
               <option value="">Tất cả vai trò</option>
               {VAI_TRO.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
             <label className="row gap-1 text-sm text-secondary nowrap">
-              <input type="checkbox" className="custom-checkbox" checked={refused} onChange={e => setRefused(e.target.checked)} />
+              <input type="checkbox" className="custom-checkbox" checked={refused} onChange={e => { setRefused(e.target.checked); setPage(0); }} />
               Chỉ bị từ chối
             </label>
             <label className="row gap-1 text-sm text-secondary nowrap">
-              Từ <input type="date" className="form-input compact" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} aria-label="Từ ngày" />
+              Từ <input type="date" className="form-input compact" value={from} max={to || undefined} onChange={e => { setFrom(e.target.value); setPage(0); }} aria-label="Từ ngày" />
             </label>
             <label className="row gap-1 text-sm text-secondary nowrap">
-              Đến <input type="date" className="form-input compact" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} aria-label="Đến ngày" />
+              Đến <input type="date" className="form-input compact" value={to} min={from || undefined} onChange={e => { setTo(e.target.value); setPage(0); }} aria-label="Đến ngày" />
             </label>
             {dangLoc && <button className="btn btn-secondary btn-sm" onClick={xoaLoc}>Xóa bộ lọc</button>}
           </div>

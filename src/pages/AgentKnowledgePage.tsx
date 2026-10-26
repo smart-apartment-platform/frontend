@@ -5,6 +5,7 @@ import {
 } from '../api/agentAdmin';
 import { Alert, Badge, EmptyState, LoadingState, PageHeader, Panel, useConfirm, useToast } from '../components/ui';
 import { doiLoi } from './accountUtils';
+import { loiAgent } from '../api/agent';
 import '../styles/quan-tri.css';
 
 const MAX_BYTES = 1024 * 1024;
@@ -70,7 +71,8 @@ export function AgentKnowledgePage() {
       setKetQua(null);
       await tai();
     } catch (err) {
-      toast.error(doiLoi(err));
+      chonFile(null);
+      toast.error(loiAgent(err));
     } finally {
       setDangNap(false);
     }
@@ -84,7 +86,8 @@ export function AgentKnowledgePage() {
     try {
       setKetQua(await agentAdminApi.search(tuKhoa));
     } catch (err) {
-      toast.error(doiLoi(err));
+      setKetQua(null);
+      toast.error(loiAgent(err));
     } finally {
       setDangHoi(false);
     }

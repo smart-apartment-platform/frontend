@@ -16,8 +16,7 @@ function NavBadge({ count }: { count?: number }) {
   return <span className="nav-badge" aria-label={`${count} việc mới`}>{count > 99 ? '99+' : count}</span>;
 }
 
-/** `adminOnly`: trang chưa có trong ROUTE_ROLES nên Layout tự ẩn với người không phải ADMIN. */
-type NavLeaf = { path: string; label: string; icon: LucideIcon; adminOnly?: boolean };
+type NavLeaf = { path: string; label: string; icon: LucideIcon };
 /** `to`: tiêu đề nhóm cũng là một trang (bấm vừa mở nhóm vừa chuyển trang). */
 type NavGroup = { key: string; label: string; icon: LucideIcon; to?: string; children: NavLeaf[] };
 type NavEntry = NavLeaf | NavGroup;
@@ -91,8 +90,8 @@ const NAV: NavEntry[] = [
   { key: 'he-thong', label: 'Hệ thống', icon: Settings, children: [
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/audit', icon: ScrollText, label: 'Nhật ký thao tác' },
-    { path: '/agent-knowledge', icon: BookOpen, label: 'Kho tri thức AI', adminOnly: true },
-    { path: '/agent-history', icon: MessagesSquare, label: 'Lịch sử trợ lý AI', adminOnly: true },
+    { path: '/agent-knowledge', icon: BookOpen, label: 'Kho tri thức AI' },
+    { path: '/agent-history', icon: MessagesSquare, label: 'Lịch sử trợ lý AI' },
   ] },
   // Mục cá nhân, đứng cuối; ROUTE_ROLES['/profile'] rỗng nên mọi vai trò đều thấy.
   { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
@@ -101,7 +100,7 @@ const NAV: NavEntry[] = [
 /** Lọc theo quyền; nhóm hết con thì bỏ, còn đúng một con thì hiện như mục đơn. */
 function visibleNav(roles: string[]): NavEntry[] {
   return NAV.flatMap((e): NavEntry[] => {
-    const thay = (c: NavLeaf) => canSee(c.path, roles) && (!c.adminOnly || roles.includes('ADMIN'));
+    const thay = (c: NavLeaf) => canSee(c.path, roles);
     if (!isGroup(e)) return thay(e) ? [e] : [];
     const children = e.children.filter(thay);
     if (children.length === 0) return [];
