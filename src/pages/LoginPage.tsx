@@ -3,18 +3,49 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Shield, LogIn, RefreshCw } from 'lucide-react';
 import { ApiError } from '../api/client';
+import { LoginError } from '../api/auth';
 import { useAuth } from '../auth/useAuth';
 import { canSee, landingPath } from '../auth/permissions';
 import { Alert, Field } from '../components/ui';
 import '../styles/quan-tri.css';
 import '../styles/ho-so.css';
 
+const gioPhut = (iso: string) =>
+  new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+/** Câu báo lỗi đăng nhập, gồm hai trường hợp khóa (423) và sắp khóa (401 + remainingAttempts). */
+function moTaLoi(err: unknown): React.ReactNode {
+  if (err instanceof LoginError && err.status === 423) {
+    return <>
+      Tài khoản tạm khóa do đăng nhập sai nhiều lần.
+      {err.lockedUntil ? <> Thử lại sau <b>{gioPhut(err.lockedUntil)}</b></> : ' Thử lại sau ít phút'} hoặc <Link to="/quen-mat-khau">đặt lại mật khẩu</Link>.
+    </>;
+  }
+  if (err instanceof LoginError && err.status === 401 && err.remainingAttempts !== undefined) {
+    return <>
+      {err.detail}
+      <div className="mt-1">
+        {err.remainingAttempts > 0
+          ? <>Còn <b>{err.remainingAttempts}</b> lần thử trước khi tài khoản bị tạm khóa.</>
+          : 'Tài khoản đã bị tạm khóa.'}
+        {' '}<Link to="/quen-mat-khau">Quên mật khẩu?</Link>
+      </div>
+    </>;
+  }
+  if (err instanceof ApiError) {
+    return err.status === 429 ? 'Bạn thử quá nhiều lần. Đợi một lát rồi đăng nhập lại.' : err.detail;
+  }
+  return 'Không kết nối được máy chủ. Kiểm tra api-gateway đã chạy chưa.';
+}
+
 export function LoginPage() {
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ username: '', password: '' });
-  const [error, setError] = useState('');
+  const [error, setError] = useState<React.ReactNode>('');
+  // Thông báo mang từ trang khác sang (vd đặt lại mật khẩu xong).
+  const thongBao = (location.state as { thongBao?: string } | null)?.thongBao;
   const [submitting, setSubmitting] = useState(false);
 
   // Đã đăng nhập rồi mà vào /login thì đưa thẳng vào trong.
@@ -32,13 +63,7 @@ export function LoginPage() {
       const dich = from && canSee(from.split(/[?#]/)[0], quyenCua(me)) ? from : landingPath(quyenCua(me));
       navigate(dich, { replace: true });
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.status === 429
-            ? 'Bạn thử quá nhiều lần. Đợi một lát rồi đăng nhập lại.'
-            : err.detail
-          : 'Không kết nối được máy chủ. Kiểm tra api-gateway đã chạy chưa.',
-      );
+      setError(moTaLoi(err));
     } finally {
       setSubmitting(false);
     }
@@ -91,6 +116,9 @@ export function LoginPage() {
             />
           </Field>
 
+          <div className="login-forgot"><Link to="/quen-mat-khau">Quên mật khẩu?</Link></div>
+
+          {thongBao && !error && <Alert tone="success">{thongBao}</Alert>}
           {error && <Alert tone="danger">{error}</Alert>}
 
           <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>

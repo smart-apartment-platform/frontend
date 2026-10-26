@@ -5,6 +5,8 @@ import { RefreshCw, UserPlus } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { authApi } from '../api/auth';
 import { Alert, Field } from '../components/ui';
+import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
+import { loiMatKhau } from '../components/passwordPolicy';
 import '../styles/quan-tri.css';
 import '../styles/ho-so.css';
 
@@ -18,7 +20,10 @@ export function DangKyPage() {
   const doi = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
 
   async function gui(e: FormEvent) {
-    e.preventDefault(); setError(''); setSubmitting(true);
+    e.preventDefault(); setError('');
+    const loiMk = loiMatKhau(form.password, form.username);
+    if (loiMk) { setError(loiMk); return; }
+    setSubmitting(true);
     try {
       await authApi.register({
         username: form.username, password: form.password, fullName: form.fullName, email: form.email.trim() || undefined,
@@ -61,8 +66,9 @@ export function DangKyPage() {
             <Field label="Tên đăng nhập" htmlFor="reg-username" required hint="3–50 ký tự" className="span-2">
               <input id="reg-username" className="form-input" required minLength={3} maxLength={50} autoComplete="off" autoCapitalize="none" spellCheck={false} value={form.username} onChange={doi('username')} />
             </Field>
-            <Field label="Mật khẩu" htmlFor="reg-password" required hint="Ít nhất 8 ký tự" className="span-2">
+            <Field label="Mật khẩu" htmlFor="reg-password" required className="span-2">
               <input id="reg-password" type="password" className="form-input" required minLength={8} autoComplete="new-password" value={form.password} onChange={doi('password')} />
+              <PasswordPolicyHint password={form.password} username={form.username} />
             </Field>
             <Field label="Email (nếu có)" htmlFor="reg-email" className="span-2">
               <input id="reg-email" type="email" inputMode="email" className="form-input" maxLength={150} value={form.email} onChange={doi('email')} />

@@ -12,6 +12,8 @@ interface UserResponse {
   createdAt: string; // ISO-8601
   /** Quyền bổ sung còn hiệu lực với vai trò hiện tại (backend cũ chưa có trường này). */
   permissions?: string[];
+  /** Tạm khóa do đăng nhập sai nhiều lần tới thời điểm này (ISO); null nếu không khóa. */
+  lockedUntil?: string | null;
 }
 
 export type Role = 'ADMIN' | 'MANAGER' | 'RESIDENT' | 'SECURITY';
@@ -34,6 +36,8 @@ export interface Account {
   createdAt: string; // YYYY-MM-DD
   /** Quyền bổ sung ADMIN cấp thêm (mã trong DANH_MUC_QUYEN). */
   permissions?: string[];
+  /** Tạm khóa đăng nhập đến (ISO) — chỉ có khi khóa còn hiệu lực. */
+  lockedUntil?: string | null;
 }
 
 function toAccount(u: UserResponse): Account {
@@ -46,6 +50,8 @@ function toAccount(u: UserResponse): Account {
     status: u.enabled ? 'ACTIVE' : 'LOCKED',
     createdAt: u.createdAt.slice(0, 10),
     permissions: u.permissions ?? [],
+    // Bỏ khóa đã hết hạn: backend có thể chưa dọn cột khi chưa ai đăng nhập lại.
+    lockedUntil: u.lockedUntil && new Date(u.lockedUntil) > new Date() ? u.lockedUntil : null,
   };
 }
 

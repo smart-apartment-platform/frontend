@@ -3,6 +3,8 @@ import { usersApi, type Account } from '../api/users';
 import { apartmentsApi, type Apartment } from '../api/apartments';
 import { doiLoi } from './accountUtils';
 import { Modal, Alert, Field } from '../components/ui';
+import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
+import { loiMatKhau } from '../components/passwordPolicy';
 import { Plus, Edit, RefreshCw, Save, UserCircle2, UserPlus } from 'lucide-react';
 
 /* Hộp thoại của trang Quản lý tài khoản: xem chi tiết, sửa, tạo mới. */
@@ -11,9 +13,24 @@ export function RoleBadge({ role }: { role: string }) {
   return <span className={`role-badge role-${role}`}>{role}</span>;
 }
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({ status, lockedUntil }: { status: string; lockedUntil?: string | null }) {
   const a = status === 'ACTIVE';
-  return <span className={`badge ${a ? 'badge-success' : 'badge-danger'}`}><span className="dot" />{a ? 'Active' : 'Locked'}</span>;
+  return <span className="row gap-1 nowrap">
+    <span className={`badge ${a ? 'badge-success' : 'badge-danger'}`}><span className="dot" />{a ? 'Active' : 'Locked'}</span>
+    {lockedUntil && <TamKhoaBadge lockedUntil={lockedUntil} />}
+  </span>;
+}
+
+/** Khóa tạm do đăng nhập sai nhiều lần (#7) — khác với khóa hẳn (enabled = false). */
+export function TamKhoaBadge({ lockedUntil }: { lockedUntil: string }) {
+  const d = new Date(lockedUntil);
+  const gio = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const homNay = d.toDateString() === new Date().toDateString();
+  return (
+    <span className="badge badge-warning" title={`Đăng nhập sai nhiều lần — tạm khóa đến ${d.toLocaleString('vi-VN')}`}>
+      Tạm khóa đến {homNay ? gio : `${gio} ${d.toLocaleDateString('vi-VN')}`}
+    </span>
+  );
 }
 
 const ROLE_OPTIONS = (
@@ -35,6 +52,7 @@ export function DetailModal({ account, onClose, onEdit }: { account: Account; on
     { label: 'Vai trò', value: account.role },
     { label: 'Ngày tạo', value: account.createdAt },
     { label: 'Trạng thái', value: account.status === 'ACTIVE' ? 'Đang hoạt động' : 'Bị khóa' },
+    ...(account.lockedUntil ? [{ label: 'Tạm khóa đăng nhập đến', value: new Date(account.lockedUntil).toLocaleString('vi-VN') }] : []),
     // Đã bỏ "Đăng nhập cuối": giá trị cũ là ngày giờ viết cứng. identity-service
     // chưa ghi lại lần đăng nhập nào nên không có nguồn dữ liệu.
   ];
@@ -53,7 +71,7 @@ export function DetailModal({ account, onClose, onEdit }: { account: Account; on
         </div>
         <div className="stack-sm items-end">
           <RoleBadge role={account.role} />
-          <StatusBadge status={account.status} />
+          <StatusBadge status={account.status} lockedUntil={account.lockedUntil} />
         </div>
       </div>
       <div className="modal-body">
@@ -154,8 +172,10 @@ export function CreateModal({ onClose, onCreate, defaultRole = 'RESIDENT' }: { o
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setLoi('');
+    const loiMk = loiMatKhau(form.password, form.username);
+    if (loiMk) { setLoi(loiMk); return; }
+    setSaving(true);
     try {
       const apartmentCode = form.role === 'RESIDENT' ? `${form.block}-${form.roomNumber}` : undefined;
       const payload = {
@@ -197,6 +217,7 @@ export function CreateModal({ onClose, onCreate, defaultRole = 'RESIDENT' }: { o
         <Field label="Mật khẩu" htmlFor="tm-password" required>
           <input id="tm-password" className="form-input" type="password" placeholder="Ít nhất 8 ký tự" value={form.password}
             onChange={e => setForm(f => ({ ...f, password: e.target.value }))} minLength={8} required />
+          <PasswordPolicyHint password={form.password} username={form.username} />
         </Field>
         <Field label="Họ và tên" htmlFor="tm-fullname" required>
           <input id="tm-fullname" className="form-input" placeholder="VD: Nguyễn Văn A" value={form.fullName}

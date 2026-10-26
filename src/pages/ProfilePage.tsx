@@ -15,6 +15,9 @@ import { DangKyKhuonMat } from '../components/DangKyKhuonMat';
 import { Alert, Field, LoadingState, PageHeader, Panel, useToast } from '../components/ui';
 import { CccdImagePicker, ThongTinCccdDaXacThuc, ThongTinDong, TrangThaiXacThuc, TruongVanBanOcr } from './ProfileCccd';
 import { ProfileChangeRequest } from './ProfileChangeRequest';
+import { ProfileEmailNotification } from './ProfileEmailNotification';
+import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
+import { loiMatKhau } from '../components/passwordPolicy';
 import { chuanHoaKetQuaOcr, formatDate, mapGioiTinh } from './profileCccdHelpers';
 import '../styles/ho-so.css';
 
@@ -107,6 +110,11 @@ export function ProfilePage() {
   const doiMatKhau = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoiMk('');
+    const loiChinhSach = loiMatKhau(mk.moi, user.username);
+    if (loiChinhSach) {
+      setLoiMk(loiChinhSach);
+      return;
+    }
     if (mk.moi !== mk.nhapLai) {
       setLoiMk('Hai lần nhập mật khẩu mới không khớp.');
       return;
@@ -356,6 +364,7 @@ export function ProfilePage() {
               )}
             </form>
           )}
+          {tab === 'info' && isResident && <ProfileEmailNotification email={hoSoCuDan?.email ?? user.email} />}
           {tab === 'info' && isResident && <ProfileChangeRequest profile={hoSoCuDan} />}
 
           {/* ---------------------------------------------------------------- */}
@@ -368,9 +377,10 @@ export function ProfilePage() {
                   <input id="mk-hien-tai" type="password" className="form-input" autoComplete="off" required
                     value={mk.hienTai} onChange={e => setMk(m => ({ ...m, hienTai: e.target.value }))} />
                 </Field>
-                <Field label="Mật khẩu mới" htmlFor="mk-moi" required hint="Ít nhất 8 ký tự">
+                <Field label="Mật khẩu mới" htmlFor="mk-moi" required>
                   <input id="mk-moi" type="password" className="form-input" autoComplete="new-password" minLength={8} required
                     value={mk.moi} onChange={e => setMk(m => ({ ...m, moi: e.target.value }))} />
+                  <PasswordPolicyHint password={mk.moi} username={user.username} />
                 </Field>
                 <Field label="Nhập lại mật khẩu mới" htmlFor="mk-nhap-lai" required>
                   <input id="mk-nhap-lai" type="password" className="form-input" autoComplete="new-password" minLength={8} required
