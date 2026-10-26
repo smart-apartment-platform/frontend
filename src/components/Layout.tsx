@@ -9,6 +9,7 @@ import { useNavBadges } from './useNavBadges';
 import { openRealtime } from '../realtime/realtime';
 import { AlertToasts } from './realtime/AlertToasts';
 import { AgentWidget } from './agent/AgentWidget';
+import { AgentChatProvider } from './agent/AgentChatContext';
 
 /** Số đỏ cạnh mục menu; 0 thì không vẽ gì. */
 function NavBadge({ count }: { count?: number }) {
@@ -284,6 +285,7 @@ export function Layout() {
       </aside>
 
       {/* Main Content */}
+      <AgentChatProvider>
       <main className="main-content">
         {showEmergency && <EmergencyAlertBar canAct={isGuard} />}
         {nhanRealtime && <AlertToasts />}
@@ -366,6 +368,7 @@ export function Layout() {
           <Outlet />
         </div>
       </main>
+      </AgentChatProvider>
 
       {bottomItems.length > 0 && (
         <nav className="bottom-nav" aria-label="Điều hướng nhanh">

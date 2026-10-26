@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useAgentChat, type Msg } from './AgentChatContext';
 import { History, Plus, Send, Sparkles, X } from 'lucide-react';
-import { agentApi, loiAgent, type ActionCard, type Citation, type ConversationSummary } from '../../api/agent';
+import { agentApi, loiAgent, type ConversationSummary } from '../../api/agent';
 import { useAuth } from '../../auth/useAuth';
 import { ActionCardView } from './ActionCardView';
 import { RenderText } from './renderText';
@@ -15,32 +16,18 @@ const GOI_Y: Record<string, string[]> = {
 const UU_TIEN = ['ADMIN', 'MANAGER', 'SECURITY', 'RESIDENT'];
 const MAX_CHAR = 1000;
 
-type Msg = {
-  key: string;
-  from: 'user' | 'bot' | 'system';
-  text: string;
-  cards?: ActionCard[];
-  citations?: Citation[];
-  tools?: string[];
-  docLai?: boolean;
-};
-
 let seq = 0;
 const nextKey = () => `m${++seq}`;
 
 export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onClose?: () => void }) {
   const { user } = useAuth();
   const vaiTro = UU_TIEN.find(r => user?.roles.includes(r)) ?? 'RESIDENT';
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const { messages, setMessages, conversationId, setConversationId, sending, setSending, token } = useAgentChat();
   const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
   const [showList, setShowList] = useState(false);
   const [list, setList] = useState<ConversationSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  // Mỗi lần đổi cuộc trò chuyện tăng một nấc; phản hồi mang token cũ bị bỏ.
-  const token = useRef(0);
 
   // Tin mới luôn nằm cuối khung (cuộn riêng khung tin, không kéo cả trang).
   useEffect(() => { const b = bodyRef.current; if (b) b.scrollTop = b.scrollHeight; }, [messages, sending]);
@@ -80,6 +67,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
 
   const moCuoc = async (id: string) => {
     const tok = ++token.current;
+    setListError(null);
     try {
       const { messages: ms } = await agentApi.conversation(id);
       if (tok !== token.current) return;
@@ -93,6 +81,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
       })));
       setShowList(false);
     } catch (e) {
+      if (tok !== token.current) return;
       setListError(loiAgent(e));
     }
   };
