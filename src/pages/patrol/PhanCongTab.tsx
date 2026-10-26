@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, RefreshCw, UserPlus, X } from 'lucide-react';
 import { patrolAdminApi, type CaTruc, type KhuVuc, type PhanCong } from '../../api/patrol';
-import { usersApi, type Account } from '../../api/users';
+import { usersApi } from '../../api/users';
+import { staffApi, staffName } from '../../api/staff';
+import { useAuth } from '../../auth/useAuth';
 import { ApiError } from '../../api/client';
 import { Alert, EmptyState, Field, LoadingState, Modal, useConfirm, useToast } from '../../components/ui';
 import { congNgay, dauTuan, isoNgay, nhanNgay } from './tuan';
@@ -17,7 +19,8 @@ export function PhanCongTab({ chiXem }: { chiXem: boolean }) {
   const [khuVuc, setKhuVuc] = useState<KhuVuc[]>([]);
   const [ca, setCa] = useState<CaTruc[]>([]);
   const [lich, setLich] = useState<PhanCong[]>([]);
-  const [baoVe, setBaoVe] = useState<Account[]>([]);
+  const [baoVe, setBaoVe] = useState<{ id: string; fullName: string; username: string }[]>([]);
+  const laAdmin = (useAuth().user?.roles ?? []).includes('ADMIN');
   const [dangTai, setDangTai] = useState(true);
   const [dangTaiLich, setDangTaiLich] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
@@ -47,13 +50,18 @@ export function PhanCongTab({ chiXem }: { chiXem: boolean }) {
       setKhuVuc(kv);
       setCa(c);
     } catch (e) { setLoi(loiCua(e)); }
-    // MANAGER không gọi được /identity/** — chỉ admin cần danh sách bảo vệ để phân công.
+    // Chỉ người được sửa mới cần danh sách bảo vệ. ADMIN đọc /identity/users; người được cấp
+    // PATROL_CONFIG không vào được /identity/** nên đọc /identity/staff (nhân viên đang hoạt động).
     if (!chiXem) {
-      try { setBaoVe((await usersApi.list()).filter(u => u.role === 'SECURITY' && u.status === 'ACTIVE')); }
+      try {
+        setBaoVe(laAdmin
+          ? (await usersApi.list()).filter(u => u.role === 'SECURITY' && u.status === 'ACTIVE')
+          : (await staffApi.list()).filter(m => m.roles.includes('SECURITY')).map(m => ({ id: m.id, fullName: staffName(m), username: m.username })));
+      }
       catch (e) { toast.error(`Không tải được danh sách bảo vệ: ${loiCua(e)}`); }
     }
     setDangTai(false);
-  }, [chiXem, toast]);
+  }, [chiXem, laAdmin, toast]);
 
   useEffect(() => { void taiDanhMuc(); }, [taiDanhMuc]);
   useEffect(() => { void taiLich(); }, [taiLich]);

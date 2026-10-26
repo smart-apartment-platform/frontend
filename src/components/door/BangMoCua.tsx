@@ -4,6 +4,7 @@ import { doorsApi, type Door } from '../../api/doors';
 import { ApiError } from '../../api/client';
 import { REALTIME_DOOR_STATE } from '../../realtime/realtime';
 import { useRealtime } from '../../realtime/useRealtime';
+import { useQuyen } from '../../auth/useQuyen';
 import { Alert, EmptyState, LoadingState, Panel } from '../ui';
 import '../../styles/security.css';
 
@@ -21,14 +22,19 @@ function tenCua(d: Door) { return d.ten?.trim() || d.deviceId; }
  * @param doorId không truyền = mọi cửa đã duyệt; chuỗi = chỉ cửa của cổng đang chọn;
  *               null = cổng đang chọn chưa có bộ cửa.
  */
-/** chiXem: bảo vệ ngoài ca (spec Q5) — khóa nút mở cửa, gateway cũng chặn. */
+/**
+ * chiXem: bảo vệ ngoài ca (spec Q5) — khóa nút mở cửa, gateway cũng chặn.
+ * Không có quyền DOOR_CONTROL thì không hiện bảng và không gọi /doors.
+ */
 export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; chiXem?: boolean }) {
+  const coMoCua = useQuyen().co('DOOR_CONTROL');
   const [doors, setDoors] = useState<Door[]>([]);
   const [dangGui, setDangGui] = useState<Set<string>>(new Set());
   const [loi, setLoi] = useState('');
   const [daTai, setDaTai] = useState(false);
 
   const load = useCallback(async () => {
+    if (!coMoCua) return;
     try {
       setDoors(await doorsApi.list());
     } catch (e) {
@@ -36,7 +42,7 @@ export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; 
     } finally {
       setDaTai(true);
     }
-  }, []);
+  }, [coMoCua]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -61,6 +67,8 @@ export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; 
       setLoi(e instanceof ApiError ? e.detail : `Không mở được cửa "${tenCua(d)}".`);
     }
   }
+
+  if (!coMoCua) return null;
 
   const hoatDong = doors.filter(d => d.trangThai === 'HOAT_DONG' && (doorId === undefined || d.id === doorId));
 

@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { startTicker } from '../../components/emergency/pollTicker';
 import { NAV_BADGES_REFRESH } from '../../components/useNavBadges';
 import { Alert, Badge, EmptyState, Field, Panel, Skeleton, useConfirm } from '../../components/ui';
+import { useQuyen } from '../../auth/useQuyen';
 import { errorText, timeText, useSecurityOutlet } from './shared';
 
 const POLL_MS = 5000;
@@ -23,7 +24,10 @@ function waitedText(from: string, now: number) {
  * "Cư dân đang chờ lấy" — chính đơn REQUESTED là thông báo cho bảo vệ, nên poll 5 giây.
  */
 export function GiaoHangTab() {
-  const { refreshKey, notify, chiXem } = useSecurityOutlet();
+  const { refreshKey, notify, ngoaiCa } = useSecurityOutlet();
+  // Ghi nhận/giao đơn theo quyền PARCEL_HANDLE (bảo vệ sẵn có, ban quản lý được cấp thêm).
+  const { co } = useQuyen();
+  const chiXem = ngoaiCa || !co('PARCEL_HANDLE');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ParcelRecipient[]>([]);
   const [searching, setSearching] = useState(false);

@@ -2,8 +2,12 @@ import { useOutletContext } from 'react-router-dom';
 import type { AccessEvent, SecurityIncident } from '../../api/access';
 import { ApiError } from '../../api/client';
 
-/** Layout truyền xuống mọi tab: tín hiệu làm mới + cách báo thông điệp (toast) + cờ ngoài ca chỉ xem. */
-export type SecurityOutlet = { refreshKey: number; notify: (text: string, kind?: 'ok' | 'error') => void; chiXem: boolean };
+/**
+ * Layout truyền xuống mọi tab: tín hiệu làm mới + cách báo thông điệp (toast) + cờ chỉ xem.
+ * `chiXem` = ban quản lý hoặc bảo vệ ngoài ca; `ngoaiCa` chỉ phần khóa theo ca — tab nào bật thao
+ * tác theo quyền chi tiết thì dùng `ngoaiCa || !co('<MÃ>')` thay cho `chiXem`.
+ */
+export type SecurityOutlet = { refreshKey: number; notify: (text: string, kind?: 'ok' | 'error') => void; chiXem: boolean; ngoaiCa: boolean };
 export function useSecurityOutlet() { return useOutletContext<SecurityOutlet>(); }
 
 export function errorText(error: unknown) { return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.'; }

@@ -14,11 +14,14 @@ export function laBanQuanLyChiXem(roles: string[]): boolean {
 
 /**
  * Cờ chỉ xem cho nhóm màn hình bảo vệ.
- * - Ban quản lý: luôn chỉ xem (`banQuanLy = true`).
- * - Bảo vệ ngoài ca chỉ xem (spec Q5). Chỉ người CHỈ có SECURITY mới bị khóa; lỗi khi hỏi thì
- *   không khóa giao diện — gateway vẫn chặn thật, đây chỉ để nút hiện đúng trạng thái.
+ * - Ban quản lý: `chiXem` luôn true với các màn hình chưa theo quyền chi tiết. Màn hình nào có
+ *   quyền tương ứng (INCIDENT_HANDLE, DOOR_CONTROL…) thì tự quyết bằng `useQuyen().co(...)`
+ *   kết hợp `ngoaiCa`, không dùng `chiXem`.
+ * - Bảo vệ ngoài ca chỉ xem (spec Q5) — `ngoaiCa`. Chỉ người CHỈ có SECURITY mới bị khóa (quản lý
+ *   được cấp quyền thì không theo ca); lỗi khi hỏi thì không khóa giao diện — gateway vẫn chặn
+ *   thật, đây chỉ để nút hiện đúng trạng thái.
  */
-export function useTrongCa(): { chiXem: boolean; banQuanLy: boolean } {
+export function useTrongCa(): { chiXem: boolean; banQuanLy: boolean; ngoaiCa: boolean } {
   const { user } = useAuth();
   const roles = user?.roles ?? [];
   const banQuanLy = laBanQuanLyChiXem(roles);
@@ -41,5 +44,5 @@ export function useTrongCa(): { chiXem: boolean; banQuanLy: boolean } {
     return () => { huy = true; window.clearInterval(id); };
   }, [apDung]);
 
-  return { chiXem: banQuanLy || ngoaiCa, banQuanLy };
+  return { chiXem: banQuanLy || ngoaiCa, banQuanLy, ngoaiCa };
 }

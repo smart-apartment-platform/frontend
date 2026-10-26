@@ -9,6 +9,7 @@ import { Alert, Badge, EmptyState, Field, LoadingState, Modal, PageHeader, Panel
 import { LichBaoTriQuanLy } from './manager/LichBaoTriQuanLy';
 import { RejectReasonModal } from './RejectReasonModal';
 import { RequestAssignModal } from './RequestAssignModal';
+import { useQuyen } from '../auth/useQuyen';
 import '../styles/van-hanh.css';
 
 const emptyOverview: ManagerOverview = { residentCount: 0, pendingVisitors: 0, openRequests: 0, activeFacilities: 0, generalNotifications: 0 };
@@ -170,6 +171,9 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
   const [pendingAction, setPendingAction] = useState<{ request: ManagerRequest; action: RequestAction } | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
+  // Bảo vệ được cấp REQUEST_MANAGE/NOTIFICATION_SEND chỉ vào đúng section đó; section nào chỉ tải
+  // API của mình. Tổng quan chỉ tải yêu cầu (thẻ "Quá hạn xử lý") khi có REQUEST_MANAGE.
+  const coYeuCau = useQuyen().co('REQUEST_MANAGE');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -180,7 +184,7 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
         tongQuan && managerApi.overview().then(setOverview),
         tongQuan && managerApi.revenue().then(setRevenue),
         (tongQuan || section === 'khach') && visitorsApi.listAll({}).then(setVisitors),
-        (tongQuan || section === 'yeu-cau') && managerApi.requests().then(setRequests),
+        ((tongQuan && coYeuCau) || section === 'yeu-cau') && managerApi.requests().then(setRequests),
         (tongQuan || section === 'dat-cho') && managerApi.bookings().then(setBookings),
       ]);
     } catch (err) {
@@ -188,7 +192,7 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
     } finally {
       setLoading(false);
     }
-  }, [section]);
+  }, [section, coYeuCau]);
 
   useEffect(() => { void load(); }, [load]);
   const heading = SECTION_TITLE[section];
@@ -351,7 +355,7 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
           <StatCard label="Cư dân" value={dash(overview.residentCount)} icon={<Users className="w-5 h-5" />} />
           <StatCard label="Khách chờ duyệt" value={dash(visitors.filter(isManagerPending).length)} icon={<ClipboardList className="w-5 h-5" />} tone="warning" />
           <StatCard label="Yêu cầu đang mở" value={dash(overview.openRequests)} icon={<Wrench className="w-5 h-5" />} tone="warning" />
-          <StatCard label="Quá hạn xử lý" value={dash(requests.filter(request => request.overdue).length)} icon={<AlarmClock className="w-5 h-5" />} tone="danger" to="/operations/yeu-cau" />
+          {coYeuCau && <StatCard label="Quá hạn xử lý" value={dash(requests.filter(request => request.overdue).length)} icon={<AlarmClock className="w-5 h-5" />} tone="danger" to="/operations/yeu-cau" />}
           <StatCard label="Lịch chờ duyệt" value={dash(bookings.filter(booking => booking.status === 'PENDING').length)} icon={<CalendarDays className="w-5 h-5" />} tone="warning" />
           <StatCard label="Tiện ích hoạt động" value={dash(overview.activeFacilities)} icon={<ClipboardList className="w-5 h-5" />} tone="success" />
           <StatCard label="Thông báo toàn khu" value={dash(overview.generalNotifications)} icon={<Bell className="w-5 h-5" />} />

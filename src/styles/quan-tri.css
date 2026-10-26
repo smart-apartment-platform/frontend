@@ -98,3 +98,13 @@
 
 /* Nút đầu trang trong nhóm quản trị: không bẻ chữ, tự xuống dòng trên điện thoại */
 a.header-metric { text-decoration: none; } a.header-metric:hover strong { color: var(--primary-color); }
+
+/* Phân quyền chi tiết (modal Phân quyền ở trang Quản lý tài khoản) */
+.perm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.perm-item { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--surface-border); border-radius: var(--radius-md); cursor: pointer; }
+.perm-item:hover { background: var(--surface-hover); }
+.perm-item.is-locked { cursor: default; background: var(--surface-hover); }
+.perm-item .custom-checkbox { flex-shrink: 0; margin-top: .1rem; }
+.perm-item.is-locked .custom-checkbox { cursor: default; opacity: .7; }
+.perm-name { display: block; font-weight: 600; font-size: var(--text-sm); }
+.perm-desc { display: block; font-size: var(--text-xs); color: var(--text-muted); }

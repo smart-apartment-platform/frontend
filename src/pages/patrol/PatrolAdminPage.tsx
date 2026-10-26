@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ClipboardCheck, Eye } from 'lucide-react';
-import { useAuth } from '../../auth/useAuth';
+import { useQuyen } from '../../auth/useQuyen';
 import { Badge, PageHeader } from '../../components/ui';
 import { KhuVucTab } from './KhuVucTab';
 import { CaTrucTab } from './CaTrucTab';
@@ -15,10 +15,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'phan-cong', label: 'Phân công' },
 ];
 
-/** ADMIN cấu hình; MANAGER chỉ xem (gateway chặn ghi). */
+/** Có quyền PATROL_CONFIG (ADMIN, hoặc được ADMIN cấp thêm) thì cấu hình; còn lại chỉ xem (gateway chặn ghi). */
 export function PatrolAdminPage() {
-  const { user } = useAuth();
-  const chiXem = !(user?.roles ?? []).includes('ADMIN');
+  const chiXem = !useQuyen().co('PATROL_CONFIG');
   const [tab, setTab] = useState<Tab>('khu-vuc');
 
   return (
@@ -27,7 +26,7 @@ export function PatrolAdminPage() {
         title="Ca trực & tuần tra"
         icon={<ClipboardCheck className="w-5 h-5" />}
         subtitle="Khu vực, điểm kiểm tra, ca trực và lịch phân công bảo vệ theo tuần."
-        actions={chiXem && <Badge tone="warning"><Eye className="w-3 h-3" /> Chỉ xem — chỉ quản trị viên được sửa</Badge>}
+        actions={chiXem && <Badge tone="warning"><Eye className="w-3 h-3" /> Chỉ xem — cần quyền cấu hình ca trực & tuần tra</Badge>}
       />
       <div className="tabs tt-tabs" role="tablist" aria-label="Cấu hình tuần tra">
         {TABS.map(t => (

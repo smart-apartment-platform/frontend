@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, ClipboardList, ShieldCheck } from 'lucide-react';
 import { accessApi, type CreateIncidentInput, type SecurityIncident } from '../../api/access';
 import { Alert, Badge, EmptyState, Field, Panel, Skeleton } from '../../components/ui';
-import { useAuth } from '../../auth/useAuth';
-import { laBanQuanLyChiXem } from '../../auth/useTrongCa';
+import { useQuyen } from '../../auth/useQuyen';
 import { errorText, statusText, statusTone, timeText, useSecurityOutlet } from './shared';
 
 const initialIncident: CreateIncidentInput = { title: '', incidentType: 'UNUSUAL_ACCESS', severity: 'MEDIUM', location: '', description: '' };
 
 export function SuCoTab() {
-  const { refreshKey, notify, chiXem } = useSecurityOutlet();
-  // Ban quản lý chỉ xem: bỏ biểu mẫu ghi nhận, xem toàn bộ danh sách thay vì 5 dòng gần nhất.
-  const banQuanLy = laBanQuanLyChiXem(useAuth().user?.roles ?? []);
+  const { refreshKey, notify, ngoaiCa } = useSecurityOutlet();
+  // Không có quyền INCIDENT_HANDLE (ban quản lý chưa được cấp) thì chỉ xem: bỏ biểu mẫu ghi
+  // nhận, xem toàn bộ danh sách thay vì 5 dòng gần nhất. Có quyền thì làm như bảo vệ.
+  const chiTheoDoi = !useQuyen().co('INCIDENT_HANDLE');
   const [incidents, setIncidents] = useState<SecurityIncident[]>([]);
   const [incidentForm, setIncidentForm] = useState(initialIncident);
   const [incidentSaving, setIncidentSaving] = useState(false);
@@ -46,23 +46,23 @@ export function SuCoTab() {
   }
 
   const danhSach = (
-    <Panel title={banQuanLy ? 'Sự cố an ninh' : 'Sự cố gần đây'} icon={<ClipboardList className="w-4 h-4 text-accent" />}>
+    <Panel title={chiTheoDoi ? 'Sự cố an ninh' : 'Sự cố gần đây'} icon={<ClipboardList className="w-4 h-4 text-accent" />}>
       {loi && <div className="mb-4"><Alert tone="danger" title="Không tải được danh sách sự cố" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}>Thử lại</button>}>{loi}</Alert></div>}
       {!loaded ? <Skeleton lines={4} />
-        : incidents.length ? (banQuanLy ? incidents : incidents.slice(0, 5)).map(incident => <div key={incident.id} className="list-row items-start">
+        : incidents.length ? (chiTheoDoi ? incidents : incidents.slice(0, 5)).map(incident => <div key={incident.id} className="list-row items-start">
           <div className="flex-1">
             <div className={incident.status === 'OPEN' ? 'font-bold' : 'font-medium'}>{incident.title}</div>
             <div className="text-xs text-muted">{incident.location} · {timeText(incident.createdAt)}</div>
-            {banQuanLy && incident.description && <div className="text-sm text-secondary mt-2">{incident.description}</div>}
+            {chiTheoDoi && incident.description && <div className="text-sm text-secondary mt-2">{incident.description}</div>}
             <div className="mt-2"><Badge tone={statusTone(incident.status)} dot={incident.status === 'OPEN'}>{statusText(incident.status)}</Badge></div>
           </div>
-          {!banQuanLy && <select aria-label={`Trạng thái ${incident.title}`} className="form-input compact" disabled={chiXem} value={incident.status} onChange={e => void changeIncidentStatus(incident, e.target.value as SecurityIncident['status'])}><option value="OPEN">Mới</option><option value="INVESTIGATING">Đang xử lý</option><option value="RESOLVED">Đã xử lý</option><option value="DISMISSED">Bỏ qua</option></select>}
+          {!chiTheoDoi && <select aria-label={`Trạng thái ${incident.title}`} className="form-input compact" disabled={ngoaiCa} value={incident.status} onChange={e => void changeIncidentStatus(incident, e.target.value as SecurityIncident['status'])}><option value="OPEN">Mới</option><option value="INVESTIGATING">Đang xử lý</option><option value="RESOLVED">Đã xử lý</option><option value="DISMISSED">Bỏ qua</option></select>}
         </div>)
-        : !loi && <EmptyState icon={<ShieldCheck className="w-5 h-5" />} title="Chưa có sự cố được ghi nhận" description={banQuanLy ? 'Sự cố do bảo vệ ghi nhận tại chốt sẽ hiện ở đây.' : 'Dùng biểu mẫu bên cạnh khi phát hiện bất thường tại chốt.'} />}
+        : !loi && <EmptyState icon={<ShieldCheck className="w-5 h-5" />} title="Chưa có sự cố được ghi nhận" description={chiTheoDoi ? 'Sự cố do bảo vệ ghi nhận tại chốt sẽ hiện ở đây.' : 'Dùng biểu mẫu bên cạnh khi phát hiện bất thường tại chốt.'} />}
     </Panel>
   );
 
-  if (banQuanLy) return danhSach;
+  if (chiTheoDoi) return danhSach;
 
   return <div className="grid-main-side">
     <Panel title="Ghi nhận sự cố" icon={<AlertTriangle className="w-4 h-4 text-warning" />}>
@@ -74,7 +74,7 @@ export function SuCoTab() {
           <Field label="Vị trí" htmlFor="suco-vi-tri" required><input id="suco-vi-tri" className="form-input" required value={incidentForm.location} onChange={e => setIncidentForm({ ...incidentForm, location: e.target.value })} placeholder="Ví dụ: Sảnh tòa A" /></Field>
           <Field label="Mô tả" htmlFor="suco-mo-ta" required className="span-2"><textarea id="suco-mo-ta" className="form-input" rows={3} required value={incidentForm.description} onChange={e => setIncidentForm({ ...incidentForm, description: e.target.value })} placeholder="Mô tả diễn biến và xử lý ban đầu" /></Field>
         </div>
-        <button className="btn btn-primary btn-block" type="submit" disabled={incidentSaving || chiXem}><AlertTriangle className="w-4 h-4" />{incidentSaving ? 'Đang lưu…' : 'Tạo phiếu sự cố'}</button>
+        <button className="btn btn-primary btn-block" type="submit" disabled={incidentSaving || ngoaiCa}><AlertTriangle className="w-4 h-4" />{incidentSaving ? 'Đang lưu…' : 'Tạo phiếu sự cố'}</button>
       </form>
     </Panel>
 

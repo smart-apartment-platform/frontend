@@ -3,6 +3,7 @@ import { camerasApi, type Camera, type CameraInput } from '../api/cameras';
 import { ApiError } from '../api/client';
 import { Alert, EmptyState, Field, Modal, PageHeader, SearchBox, Skeleton, StatCard, useToast } from '../components/ui';
 import { useTrongCa } from '../auth/useTrongCa';
+import { useQuyen } from '../auth/useQuyen';
 import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import {
   Video, Plus, Trash2, Save, RefreshCw, AlertTriangle,
@@ -123,7 +124,10 @@ function DeleteModal({ cam, onClose, onConfirm }: { cam: Camera; onClose: () => 
 
 /* ─── Main Page ─── */
 export function CameraManagementPage() {
-  const { chiXem } = useTrongCa();
+  const { ngoaiCa } = useTrongCa();
+  // Thêm/sửa/gỡ theo quyền CAMERA_MANAGE (bảo vệ sẵn có, ban quản lý được cấp thêm); ca trực chỉ khóa bảo vệ.
+  const { co } = useQuyen();
+  const chiXem = ngoaiCa || !co('CAMERA_MANAGE');
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -189,7 +193,7 @@ export function CameraManagementPage() {
         </>}
       />
 
-      {chiXem && <NgoaiCaBanner />}
+      {ngoaiCa && <NgoaiCaBanner />}
 
       {error && <Alert tone="danger" title="Không tải được danh sách camera" action={<button className="btn btn-secondary btn-sm" onClick={handleRefresh}>Thử lại</button>}>{error}</Alert>}
 
