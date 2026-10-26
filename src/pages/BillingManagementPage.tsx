@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { invoicesApi, type Invoice, type GenerateResult } from '../api/invoices';
-import { Receipt, Plus, Edit, Ban, RefreshCw, Wallet, CreditCard, Eye, Layers, Tags, FileSpreadsheet } from 'lucide-react';
+import { Receipt, Plus, Edit, Ban, RefreshCw, Wallet, CreditCard, Eye, Layers, Tags, FileSpreadsheet, Gauge } from 'lucide-react';
 import { Alert, Badge, EmptyState, PageHeader, SearchBox, Skeleton, StatCard, useConfirm, useToast } from '../components/ui';
 import { CON_NO, STATUS_CFG, displayStatus, doiLoi, formatPeriod, type DisplayStatus } from './billingShared';
 import { InvoiceFormModal } from './BillingInvoiceFormModal';
@@ -8,6 +8,8 @@ import { BulkGenerateModal } from './BillingBulkModal';
 import { BillingInvoiceDetail } from './BillingInvoiceDetail';
 import { BillingFeeTypesModal } from './BillingFeeTypesModal';
 import { BillingReportModal } from './BillingReportModal';
+import { BillingAutoRunPanel } from './BillingAutoRunPanel';
+import { MeterImportModal } from './MeterImportModal';
 import '../styles/van-hanh.css';
 
 const STATUS_FILTERS: { v: '' | DisplayStatus; l: string }[] = [
@@ -21,7 +23,7 @@ export function BillingManagementPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | 'bulk' | 'feeTypes' | 'report' | null>(null);
+  const [modal, setModal] = useState<'create' | 'edit' | 'bulk' | 'feeTypes' | 'report' | 'meter' | null>(null);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
@@ -227,6 +229,7 @@ export function BillingManagementPage() {
       {modal === 'bulk' && <BulkGenerateModal daCo={invoices} onClose={() => setModal(null)} onDone={handleBulkDone} />}
       {modal === 'feeTypes' && <BillingFeeTypesModal onClose={() => setModal(null)} />}
       {modal === 'report' && <BillingReportModal onClose={() => setModal(null)} />}
+      {modal === 'meter' && <MeterImportModal onClose={() => setModal(null)} onDone={() => void load()} />}
 
       <PageHeader
         title="Quản lý phí & hóa đơn"
@@ -237,6 +240,7 @@ export function BillingManagementPage() {
           </button>
           <button className="btn btn-secondary" onClick={() => setModal('feeTypes')}><Tags className="w-4 h-4" /> Đơn giá</button>
           <button className="btn btn-secondary" onClick={() => setModal('report')}><FileSpreadsheet className="w-4 h-4" /> Xuất báo cáo</button>
+          <button className="btn btn-secondary" onClick={() => setModal('meter')}><Gauge className="w-4 h-4" /> Nhập chỉ số điện nước</button>
           <button className="btn btn-secondary" onClick={() => setModal('bulk')}><Layers className="w-4 h-4" /> Tạo hàng loạt</button>
           <button className="btn btn-primary" onClick={() => setModal('create')}><Plus className="w-4 h-4" /> Tạo hóa đơn</button>
         </>}
@@ -255,6 +259,8 @@ export function BillingManagementPage() {
           <StatCard tone="warning" icon={<CreditCard className="w-5 h-5" />} label="Chưa thu" value={`${totalPending.toLocaleString()}k`} hint="Gồm chưa thanh toán, đang xử lý và quá hạn" />
           <StatCard icon={<Receipt className="w-5 h-5" />} label="Tổng hóa đơn" value={invoices.length} />
         </div>
+
+        <BillingAutoRunPanel onRan={() => void load()} />
 
         <div className="grid-main-side">
           <div>

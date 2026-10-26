@@ -5,9 +5,11 @@ import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { PageHeader, Panel, Badge, EmptyState, LoadingState, Skeleton, Alert, SearchBox, useToast, useConfirm } from '../components/ui';
 import { ResidentFormModal, TemporaryResidenceModal } from './ResidentManagementModals';
 import { doiLoi } from './residentErrors';
+import { ExcelImportModal } from '../components/ExcelImportModal';
+import { excelApi } from '../api/excel';
 import '../styles/quan-ly-cu-dan.css';
 import {
-  Plus, Users, Edit, Trash2, RefreshCw, CheckCircle2, ClipboardCheck, Send,
+  Plus, Users, Edit, Trash2, RefreshCw, CheckCircle2, ClipboardCheck, Send, Download, Upload, Loader2,
 } from 'lucide-react';
 
 const READINESS_FILTERS = [
@@ -29,7 +31,8 @@ export function ResidentManagementPage() {
   const [residenceFilter, setResidenceFilter] = useState<'ALL' | 'COMPLETE' | 'MISSING' | 'REGISTERED'>('ALL');
 
   // Modals
-  const [modal, setModal] = useState<'create' | 'edit' | null>(null);
+  const [modal, setModal] = useState<'create' | 'edit' | 'import' | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Resident | null>(null);
   const [selectedForResidence, setSelectedForResidence] = useState<TemporaryResidenceReadiness | null>(null);
   const [registeringResidence, setRegisteringResidence] = useState(false);
@@ -58,6 +61,17 @@ export function ResidentManagementPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const xuatExcel = async () => {
+    setExporting(true);
+    try {
+      await excelApi.tai('/residence/residents/export.xlsx', `cu-dan_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch (err) {
+      toast.error(doiLoi(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleSave = (r: Resident) => {
     setResidents(prev => {
@@ -158,6 +172,12 @@ export function ResidentManagementPage() {
     <div className="fade-in stack-lg ql-page">
       {modal === 'create' && <ResidentFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <ResidentFormModal resident={selected} onClose={() => setModal(null)} onSave={handleSave} />}
+      {modal === 'import' && (
+        <ExcelImportModal title="Nhập cư dân từ Excel"
+          importPath="/residence/residents/import" templatePath="/residence/residents/import-template.xlsx" templateFileName="mau-nhap-cu-dan.xlsx"
+          description="Khớp theo Số CCCD (nếu có), sau đó theo Họ tên + Mã căn hộ: đã có thì cập nhật, chưa có thì tạo mới. Ngày ghi dd/MM/yyyy."
+          onClose={() => setModal(null)} onDone={() => void load()} />
+      )}
       {selectedForResidence && (
         <TemporaryResidenceModal
           resident={selectedForResidence}
@@ -172,7 +192,13 @@ export function ResidentManagementPage() {
       <PageHeader
         title="Danh bạ cư dân"
         subtitle="Hồ sơ cư dân theo tòa, căn hộ và tình trạng đăng ký tạm trú."
-        actions={<button className="btn btn-primary" onClick={openCreate}><Plus className="w-4 h-4" /> Tạo hồ sơ mới</button>}
+        actions={<>
+          <button className="btn btn-secondary" onClick={() => void xuatExcel()} disabled={exporting}>
+            {exporting ? <Loader2 className="w-4 h-4 spin" /> : <Download className="w-4 h-4" />} Xuất Excel
+          </button>
+          <button className="btn btn-secondary" onClick={() => setModal('import')}><Upload className="w-4 h-4" /> Nhập Excel</button>
+          <button className="btn btn-primary" onClick={openCreate}><Plus className="w-4 h-4" /> Tạo hồ sơ mới</button>
+        </>}
       />
 
       {/* Toolbar: lọc chung cho cả khối tạm trú và bảng cư dân */}

@@ -13,6 +13,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/dashboard': ['ADMIN', 'MANAGER'],
   '/tong-quan': ['RESIDENT'],
   '/accounts': ['ADMIN'],
+  '/audit': ['ADMIN'],
   '/residents': ['ADMIN', 'MANAGER'],
   '/apartments': ['ADMIN', 'MANAGER'],
   '/households': ['ADMIN', 'MANAGER'],

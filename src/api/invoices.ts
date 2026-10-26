@@ -112,6 +112,17 @@ export interface GenerateResult {
   notFound: number;
 }
 
+/** Một lần chạy tạo hóa đơn tự động (bảng `billing.auto_generate_run`). */
+export interface AutoGenerateRun {
+  period: string;               // YYYY-MM
+  startedAt: string;
+  finishedAt: string | null;
+  createdCount: number | null;
+  skippedCount: number | null;
+  error: string | null;
+  trigger: 'AUTO' | 'MANUAL' | string;
+}
+
 export const invoicesApi = {
   list: async (): Promise<Invoice[]> =>
     tatCaTrang<InvoiceResponse>((page, size) =>
@@ -199,6 +210,13 @@ export const invoicesApi = {
   taiPdf: async (inv: Pick<Invoice, 'id' | 'apartment' | 'period'>) => {
     luuFile(await apiFetchBlob(`/billing/invoices/${inv.id}/pdf`), `hoa-don-${inv.apartment}-${inv.period}.pdf`);
   },
+
+  /** 12 lần chạy tạo hóa đơn tự động gần nhất. */
+  autoRuns: (): Promise<AutoGenerateRun[]> => apiFetch('/billing/invoices/auto-runs'),
+
+  /** Chạy ngay cho kỳ hiện tại (trigger MANUAL). Kỳ đã chạy ⇒ ApiError 409. */
+  runAutoNow: (): Promise<AutoGenerateRun> =>
+    apiFetch('/billing/invoices/auto-runs/run-now', { method: 'POST' }),
 
   confirm: (orderId: string): Promise<PaymentResponse> =>
     apiFetch(`/billing/payments/${orderId}/confirm`),
