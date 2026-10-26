@@ -3,6 +3,7 @@ import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, Ch
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee, vaiTroHieuLuc } from '../auth/permissions';
+import { quyenCua } from '../auth/quyen';
 import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 import { useNavBadges } from './useNavBadges';
 import { openRealtime } from '../realtime/realtime';
@@ -161,7 +162,9 @@ export function Layout() {
   };
 
   const roles = user?.roles ?? [];
-  const nav = visibleNav(roles);
+  // Vai trò + quyền bổ sung (PERM_*) cho mọi quyết định hiện/ẩn; nhãn vai trò vẫn đọc `roles`.
+  const quyen = quyenCua(user);
+  const nav = visibleNav(quyen);
   const leafPaths = nav.flatMap(e => isGroup(e) ? e.children.map(c => c.path) : [e.path]);
   // Mục active = đường dẫn menu dài nhất là tiền tố đoạn của URL: /security/khach chọn "Khách thăm"
   // chứ không chọn "Tổng quan" (/security); /resident/ho-gia-dinh/123 chọn "Thành viên hộ".
@@ -201,8 +204,8 @@ export function Layout() {
   // Tên trang hiện tại trên header (nhóm menu làm breadcrumb) — lấy từ chính mục menu đang active.
   const activeLeaf = nav.flatMap(e => isGroup(e) ? e.children : [e]).find(e => e.path === activePath);
   const isResident = roles.includes('RESIDENT');
-  const bottomItems = isResident ? RESIDENT_BOTTOM.filter(item => canSee(item.path, roles)) : [];
-  const showBell = isResident && canSee('/resident/notifications', roles);
+  const bottomItems = isResident ? RESIDENT_BOTTOM.filter(item => canSee(item.path, quyen)) : [];
+  const showBell = isResident && canSee('/resident/notifications', quyen);
 
   return (
     <div className={`app-container ${bottomItems.length ? 'has-bottom-nav' : ''} ${roles.includes('SECURITY') && !roles.includes('ADMIN') ? 'role-security' : ''}`}>

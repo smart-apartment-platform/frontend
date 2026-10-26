@@ -1,3 +1,4 @@
+import { quyenCua } from '../auth/quyen';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { napSoLieu, type ChiSo, type SoLieuBangDieuKhien } from '../api/dashboard';
@@ -47,7 +48,7 @@ export default function DashboardPage() {
   }, [lan]);
 
   // Chỉ gắn link khi vai trò hiện tại vào được trang đích (ví dụ /operations chỉ cho MANAGER).
-  const toi = (path: string) => (user && canSee(path, user.roles) ? path : undefined);
+  const toi = (path: string) => (user && canSee(path, quyenCua(user)) ? path : undefined);
 
   const header = (extra?: React.ReactNode) => (
     <PageHeader title="Bảng điều khiển" subtitle="Tổng quan tình hình chung cư"
