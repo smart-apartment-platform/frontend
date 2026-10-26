@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, FileSignature, UserCog, ScrollText, type LucideIcon } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, FileSignature, UserCog, ScrollText, BookOpen, MessagesSquare, type LucideIcon } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee, vaiTroHieuLuc } from '../auth/permissions';
@@ -8,6 +8,7 @@ import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 import { useNavBadges } from './useNavBadges';
 import { openRealtime } from '../realtime/realtime';
 import { AlertToasts } from './realtime/AlertToasts';
+import { AgentWidget } from './agent/AgentWidget';
 
 /** Số đỏ cạnh mục menu; 0 thì không vẽ gì. */
 function NavBadge({ count }: { count?: number }) {
@@ -15,7 +16,8 @@ function NavBadge({ count }: { count?: number }) {
   return <span className="nav-badge" aria-label={`${count} việc mới`}>{count > 99 ? '99+' : count}</span>;
 }
 
-type NavLeaf = { path: string; label: string; icon: LucideIcon };
+/** `adminOnly`: trang chưa có trong ROUTE_ROLES nên Layout tự ẩn với người không phải ADMIN. */
+type NavLeaf = { path: string; label: string; icon: LucideIcon; adminOnly?: boolean };
 /** `to`: tiêu đề nhóm cũng là một trang (bấm vừa mở nhóm vừa chuyển trang). */
 type NavGroup = { key: string; label: string; icon: LucideIcon; to?: string; children: NavLeaf[] };
 type NavEntry = NavLeaf | NavGroup;
@@ -89,6 +91,8 @@ const NAV: NavEntry[] = [
   { key: 'he-thong', label: 'Hệ thống', icon: Settings, children: [
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/audit', icon: ScrollText, label: 'Nhật ký thao tác' },
+    { path: '/agent-knowledge', icon: BookOpen, label: 'Kho tri thức AI', adminOnly: true },
+    { path: '/agent-history', icon: MessagesSquare, label: 'Lịch sử trợ lý AI', adminOnly: true },
   ] },
   // Mục cá nhân, đứng cuối; ROUTE_ROLES['/profile'] rỗng nên mọi vai trò đều thấy.
   { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
@@ -97,8 +101,9 @@ const NAV: NavEntry[] = [
 /** Lọc theo quyền; nhóm hết con thì bỏ, còn đúng một con thì hiện như mục đơn. */
 function visibleNav(roles: string[]): NavEntry[] {
   return NAV.flatMap((e): NavEntry[] => {
-    if (!isGroup(e)) return canSee(e.path, roles) ? [e] : [];
-    const children = e.children.filter(c => canSee(c.path, roles));
+    const thay = (c: NavLeaf) => canSee(c.path, roles) && (!c.adminOnly || roles.includes('ADMIN'));
+    if (!isGroup(e)) return thay(e) ? [e] : [];
+    const children = e.children.filter(thay);
     if (children.length === 0) return [];
     if (children.length === 1) return [children[0]];
     // Tiêu đề nhóm dẫn tới trang mà vai trò này không vào được (Ban quản lý ở "Kiểm soát ra vào")
@@ -283,6 +288,7 @@ export function Layout() {
       <main className="main-content">
         {showEmergency && <EmergencyAlertBar canAct={isGuard} />}
         {nhanRealtime && <AlertToasts />}
+        {user?.aiAgentEnabled !== false && <AgentWidget />}
         <header className="top-header">
           <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
             <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(true)} aria-label="Mở menu">
