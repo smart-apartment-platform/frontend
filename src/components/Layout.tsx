@@ -1,8 +1,9 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, FileSignature, UserCog, type LucideIcon } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee, vaiTroHieuLuc } from '../auth/permissions';
+import { quyenCua } from '../auth/quyen';
 import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 import { useNavBadges } from './useNavBadges';
 import { openRealtime } from '../realtime/realtime';
@@ -50,6 +51,7 @@ const NAV: NavEntry[] = [
     { path: '/residents', icon: Home, label: 'Quản lý cư dân' },
     { path: '/apartments', icon: Building2, label: 'Quản lý căn hộ' },
     { path: '/households', icon: Users, label: 'Hộ gia đình' },
+    { path: '/leases', icon: FileSignature, label: 'Hợp đồng thuê' },
     { path: '/vehicles', icon: Car, label: 'Phương tiện' },
   ] },
   { key: 'security', label: 'Kiểm soát ra vào', icon: ShieldAlert, to: '/security', children: [
@@ -74,6 +76,7 @@ const NAV: NavEntry[] = [
     { path: '/operations/dat-cho', icon: CalendarCheck, label: 'Duyệt đặt chỗ' },
     { path: '/operations/lich-bao-tri', icon: Hammer, label: 'Lịch bảo trì' },
     { path: '/operations/thong-bao', icon: Megaphone, label: 'Thông báo' },
+    { path: '/operations/doi-thong-tin', icon: UserCog, label: 'Duyệt đổi thông tin' },
     { path: '/parcels', icon: Package, label: 'Đơn hàng' },
     { path: '/facilities', icon: CalendarDays, label: 'Tiện ích' },
     { path: '/emergencies', icon: Siren, label: 'Khẩn cấp' },
@@ -97,7 +100,9 @@ function visibleNav(roles: string[]): NavEntry[] {
     const children = e.children.filter(c => canSee(c.path, roles));
     if (children.length === 0) return [];
     if (children.length === 1) return [children[0]];
-    return [{ ...e, children }];
+    // Tiêu đề nhóm dẫn tới trang mà vai trò này không vào được (Ban quản lý ở "Kiểm soát ra vào")
+    // thì chỉ để mở/đóng nhóm.
+    return [{ ...e, children, to: e.to && canSee(e.to, roles) ? e.to : undefined }];
   });
 }
 
@@ -157,7 +162,9 @@ export function Layout() {
   };
 
   const roles = user?.roles ?? [];
-  const nav = visibleNav(roles);
+  // Vai trò + quyền bổ sung (PERM_*) cho mọi quyết định hiện/ẩn; nhãn vai trò vẫn đọc `roles`.
+  const quyen = quyenCua(user);
+  const nav = visibleNav(quyen);
   const leafPaths = nav.flatMap(e => isGroup(e) ? e.children.map(c => c.path) : [e.path]);
   // Mục active = đường dẫn menu dài nhất là tiền tố đoạn của URL: /security/khach chọn "Khách thăm"
   // chứ không chọn "Tổng quan" (/security); /resident/ho-gia-dinh/123 chọn "Thành viên hộ".
@@ -197,8 +204,8 @@ export function Layout() {
   // Tên trang hiện tại trên header (nhóm menu làm breadcrumb) — lấy từ chính mục menu đang active.
   const activeLeaf = nav.flatMap(e => isGroup(e) ? e.children : [e]).find(e => e.path === activePath);
   const isResident = roles.includes('RESIDENT');
-  const bottomItems = isResident ? RESIDENT_BOTTOM.filter(item => canSee(item.path, roles)) : [];
-  const showBell = isResident && canSee('/resident/notifications', roles);
+  const bottomItems = isResident ? RESIDENT_BOTTOM.filter(item => canSee(item.path, quyen)) : [];
+  const showBell = isResident && canSee('/resident/notifications', quyen);
 
   return (
     <div className={`app-container ${bottomItems.length ? 'has-bottom-nav' : ''} ${roles.includes('SECURITY') && !roles.includes('ADMIN') ? 'role-security' : ''}`}>

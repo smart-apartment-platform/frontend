@@ -23,6 +23,8 @@ export interface ManagerRevenueSummary {
 }
 
 export type ManagerRequestStatus = 'NEW' | 'PROCESSING' | 'DONE' | 'CANCELLED';
+export type RequestPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+/** `AdminServiceRequest` của residence-service. */
 export interface ManagerRequest {
   id: string;
   title: string;
@@ -37,6 +39,24 @@ export interface ManagerRequest {
   rating: number | null;
   ratingComment: string | null;
   ratedAt: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  priority: RequestPriority;
+  /** ISO-8601 UTC. */
+  dueAt: string | null;
+  /** dueAt < now và chưa DONE/CANCELLED — backend tính. */
+  overdue: boolean;
+}
+export type AdminServiceRequest = ManagerRequest;
+
+export const PRIORITY_LABEL: Record<RequestPriority, string> = { URGENT: 'Khẩn', HIGH: 'Cao', NORMAL: 'Bình thường', LOW: 'Thấp' };
+
+/** assigneeId null = bỏ phân công. */
+export interface RequestAssignmentInput {
+  assigneeId: string | null;
+  assigneeName: string | null;
+  priority: RequestPriority;
+  dueAt: string | null;
 }
 
 export type ManagerBookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
@@ -69,6 +89,8 @@ export const managerApi = {
   requests: () => apiFetch<ManagerRequest[]>('/residence/resident/admin/requests'),
   updateRequestStatus: (id: string, status: ManagerRequestStatus, note?: string) =>
     apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}`, { method: 'PATCH', body: { status, note: note || undefined } }),
+  assignRequest: (id: string, input: RequestAssignmentInput) =>
+    apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}/assignment`, { method: 'PATCH', body: input }),
   bookings: () => apiFetch<ManagerBooking[]>('/residence/resident/admin/bookings'),
   updateBookingStatus: (id: string, status: ManagerBookingStatus) =>
     apiFetch<ManagerBooking>(`/residence/resident/admin/bookings/${id}`, { method: 'PATCH', body: { status } }),

@@ -10,6 +10,8 @@ interface UserResponse {
   roles: string[];
   enabled: boolean;
   createdAt: string; // ISO-8601
+  /** Quyền bổ sung còn hiệu lực với vai trò hiện tại (backend cũ chưa có trường này). */
+  permissions?: string[];
 }
 
 export type Role = 'ADMIN' | 'MANAGER' | 'RESIDENT' | 'SECURITY';
@@ -30,6 +32,8 @@ export interface Account {
   role: Role;
   status: 'ACTIVE' | 'LOCKED';
   createdAt: string; // YYYY-MM-DD
+  /** Quyền bổ sung ADMIN cấp thêm (mã trong DANH_MUC_QUYEN). */
+  permissions?: string[];
 }
 
 function toAccount(u: UserResponse): Account {
@@ -41,6 +45,7 @@ function toAccount(u: UserResponse): Account {
     role: (u.roles[0] ?? 'RESIDENT') as Role,
     status: u.enabled ? 'ACTIVE' : 'LOCKED',
     createdAt: u.createdAt.slice(0, 10),
+    permissions: u.permissions ?? [],
   };
 }
 

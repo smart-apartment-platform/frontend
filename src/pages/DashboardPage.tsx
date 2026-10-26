@@ -1,3 +1,4 @@
+import { quyenCua } from '../auth/quyen';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { napSoLieu, type ChiSo, type SoLieuBangDieuKhien } from '../api/dashboard';
@@ -11,7 +12,7 @@ import BieuDoThuPhi from '../components/BieuDoThuPhi';
 import '../styles/quan-tri.css';
 import {
   Building2, Users, ClipboardList, UserCheck,
-  ArrowLeftRight, FlaskConical, LayoutDashboard,
+  ArrowLeftRight, FlaskConical, LayoutDashboard, ShieldAlert, Siren,
 } from 'lucide-react';
 
 /**
@@ -47,7 +48,7 @@ export default function DashboardPage() {
   }, [lan]);
 
   // Chỉ gắn link khi vai trò hiện tại vào được trang đích (ví dụ /operations chỉ cho MANAGER).
-  const toi = (path: string) => (user && canSee(path, user.roles) ? path : undefined);
+  const toi = (path: string) => (user && canSee(path, quyenCua(user)) ? path : undefined);
 
   const header = (extra?: React.ReactNode) => (
     <PageHeader title="Bảng điều khiển" subtitle="Tổng quan tình hình chung cư"
@@ -72,6 +73,12 @@ export default function DashboardPage() {
 
   const o = (nhan: string, c: ChiSo, tone: 'primary' | 'success' | 'warning', icon: React.ReactNode, to?: string) =>
     <StatCard label={<Nhan nhan={nhan} that={c.that} />} value={c.giaTri.toLocaleString('vi-VN')} tone={tone} icon={icon} to={to} />;
+
+  const oAnNinh = (nhan: string, c: ChiSo | null, icon: React.ReactNode, to: string | undefined, hint: string) =>
+    <StatCard label={nhan} icon={icon} to={to}
+      value={c ? c.giaTri.toLocaleString('vi-VN') : '—'}
+      tone={!c ? 'primary' : c.giaTri > 0 ? 'danger' : 'success'}
+      hint={c ? hint : 'Chưa tải được số liệu'} />;
 
   return (
     <div className="fade-in stack-lg quan-tri-page">
@@ -105,6 +112,12 @@ export default function DashboardPage() {
           value={`${(d.luotVaoHomNay.giaTri + d.luotRaHomNay.giaTri).toLocaleString('vi-VN')} lượt`}
           hint={`${d.luotVaoHomNay.giaTri} vào · ${d.luotRaHomNay.giaTri} ra`}
           icon={<ArrowLeftRight className="w-5 h-5" />} />
+      </div>
+
+      {/* An ninh: ban quản lý theo dõi, bảo vệ xử lý. Ô không tải được hiện "—" thay vì làm hỏng cả trang. */}
+      <div className="grid-2">
+        {oAnNinh('Sự cố an ninh đang mở', d.suCoDangMo, <Siren className="w-5 h-5" />, toi('/security/su-co'), 'Mới và đang xử lý')}
+        {oAnNinh('Cảnh báo chưa xử lý', d.canhBaoChuaXuLy, <ShieldAlert className="w-5 h-5" />, toi('/security/canh-bao'), 'Cảnh báo AI tại cổng')}
       </div>
     </div>
   );

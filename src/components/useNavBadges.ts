@@ -7,6 +7,7 @@ import { emergencyApi } from '../api/emergency';
 import { accessApi } from '../api/access';
 import { alertsApi } from '../api/alerts';
 import { parcelsApi } from '../api/parcels';
+import { changeRequestsApi } from '../api/changeRequests';
 import { startTicker } from './emergency/pollTicker';
 
 const POLL_MS = 15000;
@@ -44,6 +45,7 @@ function countersFor(roles: string[]): Record<string, Counter> {
     c['/operations/khach'] = async () => (await visitorsApi.list({ status: 'CHO_DUYET', createdBy: 'CU_DAN' }, 0, 1)).total;
     c['/operations/yeu-cau'] = async () => (await managerApi.requests()).filter(r => r.status === 'NEW').length;
     c['/operations/dat-cho'] = async () => (await managerApi.bookings()).filter(b => b.status === 'PENDING').length;
+    c['/operations/doi-thong-tin'] = async () => (await changeRequestsApi.list('PENDING')).length;
   }
   if (roles.includes('SECURITY')) {
     // Cảnh báo cổng chưa xử lý; còn được làm mới ngay khi có bản tin realtime (AlertToasts).

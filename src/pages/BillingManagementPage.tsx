@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { invoicesApi, type Invoice, type GenerateResult } from '../api/invoices';
-import { Receipt, Plus, Edit, Ban, RefreshCw, Wallet, CreditCard, Eye, Layers } from 'lucide-react';
+import { Receipt, Plus, Edit, Ban, RefreshCw, Wallet, CreditCard, Eye, Layers, Tags, FileSpreadsheet } from 'lucide-react';
 import { Alert, Badge, EmptyState, PageHeader, SearchBox, Skeleton, StatCard, useConfirm, useToast } from '../components/ui';
 import { CON_NO, STATUS_CFG, displayStatus, doiLoi, formatPeriod, type DisplayStatus } from './billingShared';
 import { InvoiceFormModal } from './BillingInvoiceFormModal';
 import { BulkGenerateModal } from './BillingBulkModal';
 import { BillingInvoiceDetail } from './BillingInvoiceDetail';
+import { BillingFeeTypesModal } from './BillingFeeTypesModal';
+import { BillingReportModal } from './BillingReportModal';
 import '../styles/van-hanh.css';
 
 const STATUS_FILTERS: { v: '' | DisplayStatus; l: string }[] = [
@@ -19,7 +21,7 @@ export function BillingManagementPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | 'bulk' | null>(null);
+  const [modal, setModal] = useState<'create' | 'edit' | 'bulk' | 'feeTypes' | 'report' | null>(null);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
@@ -27,6 +29,7 @@ export function BillingManagementPage() {
   const [loiTrang, setLoiTrang] = useState('');
   const [acting, setActing] = useState<'momo' | 'manual' | 'cancel' | null>(null);
   const [actionErr, setActionErr] = useState('');
+  const [taiPdf, setTaiPdf] = useState(false);
   const detailRef = useRef<HTMLElement>(null);
 
   // Dùng dạng hàm của setSelected để `load` không phụ thuộc `selected`. Nếu để
@@ -154,6 +157,14 @@ export function BillingManagementPage() {
     }
   };
 
+  const downloadPdf = async () => {
+    if (!selected) return;
+    setTaiPdf(true);
+    try { await invoicesApi.taiPdf(selected); }
+    catch (err) { toast.error(doiLoi(err)); }
+    finally { setTaiPdf(false); }
+  };
+
   const totalRevenue = invoices.filter(i => i.status === 'PAID').reduce((sum, i) => sum + i.total, 0);
   const totalPending = invoices
     .filter(i => CON_NO.includes(displayStatus(i)))
@@ -214,6 +225,8 @@ export function BillingManagementPage() {
       {modal === 'create' && <InvoiceFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <InvoiceFormModal inv={selected} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'bulk' && <BulkGenerateModal daCo={invoices} onClose={() => setModal(null)} onDone={handleBulkDone} />}
+      {modal === 'feeTypes' && <BillingFeeTypesModal onClose={() => setModal(null)} />}
+      {modal === 'report' && <BillingReportModal onClose={() => setModal(null)} />}
 
       <PageHeader
         title="Quản lý phí & hóa đơn"
@@ -222,6 +235,8 @@ export function BillingManagementPage() {
           <button className="btn btn-secondary" onClick={handleRefresh} disabled={refreshing}>
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới
           </button>
+          <button className="btn btn-secondary" onClick={() => setModal('feeTypes')}><Tags className="w-4 h-4" /> Đơn giá</button>
+          <button className="btn btn-secondary" onClick={() => setModal('report')}><FileSpreadsheet className="w-4 h-4" /> Xuất báo cáo</button>
           <button className="btn btn-secondary" onClick={() => setModal('bulk')}><Layers className="w-4 h-4" /> Tạo hàng loạt</button>
           <button className="btn btn-primary" onClick={() => setModal('create')}><Plus className="w-4 h-4" /> Tạo hóa đơn</button>
         </>}
@@ -264,6 +279,8 @@ export function BillingManagementPage() {
             onRecordManual={() => void recordManual()}
             onPayMoMo={() => void payMoMo()}
             onCancel={() => selected && void cancelInvoice(selected)}
+            downloadingPdf={taiPdf}
+            onDownloadPdf={() => void downloadPdf()}
           />
         </div>
       </div>

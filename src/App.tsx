@@ -25,6 +25,8 @@ import { TraCuuTab } from './pages/security/TraCuuTab';
 import { SuCoTab } from './pages/security/SuCoTab';
 import { LichSuTab } from './pages/security/LichSuTab';
 import { CuaTab } from './pages/security/CuaTab';
+import { LeaseManagementPage } from './pages/LeaseManagementPage';
+import { ChangeRequestReviewPage } from './pages/ChangeRequestReviewPage';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import { PatrolAdminPage } from './pages/patrol/PatrolAdminPage';
 import { TuanTraTab } from './pages/security/TuanTraTab';
@@ -109,6 +111,7 @@ function App() {
         <Route path="operations/khach" element={<RequireRole><ManagerOperationsPage key="khach" section="khach" /></RequireRole>} />
         <Route path="operations/dat-cho" element={<RequireRole><ManagerOperationsPage key="dat-cho" section="dat-cho" /></RequireRole>} />
         <Route path="operations/lich-bao-tri" element={<RequireRole><ManagerOperationsPage key="lich-bao-tri" section="lich-bao-tri" /></RequireRole>} />
+        <Route path="operations/doi-thong-tin" element={<RequireRole><ChangeRequestReviewPage /></RequireRole>} />
         <Route path="operations/thong-bao" element={<RequireRole><ManagerOperationsPage key="thong-bao" section="thong-bao" /></RequireRole>} />
         <Route path="parcels" element={<RequireRole><ParcelsPage /></RequireRole>} />
         <Route path="emergencies" element={<RequireRole><EmergencyPage /></RequireRole>} />
@@ -118,6 +121,7 @@ function App() {
         <Route path="quet-mat" element={<RequireRole><QuetMatPage /></RequireRole>} />
         {/* Duong dan cu cua nhanh main (289866a) — giu de link da chia se van vao dung trang. */}
         <Route path="security/face" element={<Navigate to="/quet-mat" replace />} />
+        <Route path="leases" element={<RequireRole><LeaseManagementPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
         <Route path="facilities" element={<RequireRole><FacilityManagementPage /></RequireRole>} />
       </Route>

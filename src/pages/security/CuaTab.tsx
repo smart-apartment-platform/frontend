@@ -9,6 +9,8 @@ import { useRealtime } from '../../realtime/useRealtime';
 import { AnhTrucTiep } from '../../components/camera/AnhTrucTiep';
 import { CongForm } from './CongForm';
 import { Alert, Badge, EmptyState, Modal, Panel, Skeleton } from '../../components/ui';
+import { useAuth } from '../../auth/useAuth';
+import { useQuyen } from '../../auth/useQuyen';
 import { errorText, timeText, useSecurityOutlet } from './shared';
 import { Verdict } from './Verdict';
 
@@ -61,7 +63,17 @@ type Form = { gate?: Gate; doorIdSan?: string };
  * — response của lệnh mở chỉ nghĩa là lệnh đã gửi.
  */
 export function CuaTab() {
-  const { refreshKey, notify, chiXem } = useSecurityOutlet();
+  const { refreshKey, notify, ngoaiCa } = useSecurityOutlet();
+  const { co } = useQuyen();
+  const roles = useAuth().user?.roles ?? [];
+  // Chốt lượt quét mặt là việc của bảo vệ (ADMIN gồm cả SECURITY); không thuộc quyền nào cấp thêm.
+  const baoVe = roles.includes('SECURITY') || roles.includes('ADMIN');
+  // Quản lý được cấp DOOR_CONTROL/CAMERA_MANAGE: chỉ hiện nút của quyền mình có, không bị khóa theo ca.
+  const coMoCua = co('DOOR_CONTROL');
+  const coSuaCong = co('CAMERA_MANAGE');
+  const khoaMo = ngoaiCa || !coMoCua;
+  const khoaSua = ngoaiCa || !coSuaCong;
+  const khoaChot = ngoaiCa || !baoVe;
   const [gates, setGates] = useState<Gate[]>([]);
   const [doors, setDoors] = useState<Door[]>([]);
   const [pending, setPending] = useState<FacePending[]>([]);
@@ -75,7 +87,12 @@ export function CuaTab() {
   const [moHuongDan, setMoHuongDan] = useState(false);
 
   const load = useCallback(async () => {
-    const [g, d, p] = await Promise.allSettled([gatesApi.list(), doorsApi.list(), quetMatApi.pending()]);
+    // Không gọi API ngoài quyền: /doors cần DOOR_CONTROL, lượt quét chờ chỉ bảo vệ.
+    const [g, d, p] = await Promise.allSettled([
+      gatesApi.list(),
+      coMoCua ? doorsApi.list() : Promise.resolve<Door[]>([]),
+      baoVe ? quetMatApi.pending() : Promise.resolve<FacePending[]>([]),
+    ]);
     if (g.status === 'fulfilled') setGates(g.value);
     setLoiTaiCong(g.status === 'rejected');
     if (d.status === 'fulfilled') setDoors(d.value);
@@ -83,7 +100,7 @@ export function CuaTab() {
     const loi = [g, d, p].find(r => r.status === 'rejected');
     if (loi) notify(errorText(loi.reason), 'error');
     setDaTai(true);
-  }, [notify]);
+  }, [notify, coMoCua, baoVe]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
   useEffect(() => { void load(); }, [refreshKey]);
@@ -105,7 +122,7 @@ export function CuaTab() {
   }, () => void load());
   useRealtime(REALTIME_FACE_PENDING, (data) => {
     const p = data as FacePending;
-    if (!conHan(p)) return;
+    if (!baoVe || !conHan(p)) return;
     setPending(cur => cur.some(x => x.pendingId === p.pendingId) ? cur : [p, ...cur]);
   });
   useRealtime(REALTIME_FACE_DECIDED, (data) => {
@@ -195,8 +212,8 @@ export function CuaTab() {
               meta={`${p.apartmentCode ? `Căn hộ ${p.apartmentCode}` : 'Chưa rõ căn hộ'} · Thật: ${(p.liveness * 100).toFixed(0)}%`}
               score={p.similarity}
               actions={<>
-                <button className="btn btn-success btn-lg" disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, true)}><Check className="w-5 h-5" /> Cho vào</button>
-                <button className="btn btn-danger btn-lg" disabled={busy === p.pendingId || chiXem} onClick={() => void chot(p, false)}><ShieldX className="w-5 h-5" /> Chặn</button>
+                <button className="btn btn-success btn-lg" disabled={busy === p.pendingId || khoaChot} onClick={() => void chot(p, true)}><Check className="w-5 h-5" /> Cho vào</button>
+                <button className="btn btn-danger btn-lg" disabled={busy === p.pendingId || khoaChot} onClick={() => void chot(p, false)}><ShieldX className="w-5 h-5" /> Chặn</button>
               </>}>
               <span className="verdict-meta">{p.cameraName ?? 'Camera'}{p.gate ? ` · ${p.gate}` : ''}{p.direction ? ` · ${p.direction === 'OUT' ? 'Ra' : 'Vào'}` : ''} · {timeText(p.taoLuc)}</span>
             </Verdict>
@@ -205,11 +222,11 @@ export function CuaTab() {
       </div>
     </Panel>}
 
-    <Panel title="Các cổng" icon={<DoorOpen className="w-4 h-4 text-accent" />} actions={<button className="btn btn-primary" disabled={loiTaiCong || chiXem} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>}>
+    <Panel title="Các cổng" icon={<DoorOpen className="w-4 h-4 text-accent" />} actions={coSuaCong && <button className="btn btn-primary" disabled={loiTaiCong || khoaSua} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>}>
       <p className="text-sm text-muted mb-4">Mỗi cổng gồm một bộ cửa và một camera quét mặt. Camera nhận đúng cư dân thì cửa của cổng tự mở.</p>
       {!daTai ? <Skeleton height={180} />
         : loiTaiCong ? <Alert tone="danger" title="Không tải được danh sách cổng" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}>Thử lại</button>}>Kiểm tra kết nối rồi thử lại.</Alert>
-        : gates.length === 0 ? <EmptyState icon={<DoorOpen className="w-5 h-5" />} title="Chưa có cổng nào" description="Tạo cổng rồi gắn bộ cửa và camera quét mặt." action={<button className="btn btn-primary" disabled={chiXem} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>} />
+        : gates.length === 0 ? <EmptyState icon={<DoorOpen className="w-5 h-5" />} title="Chưa có cổng nào" description="Tạo cổng rồi gắn bộ cửa và camera quét mặt." action={coSuaCong && <button className="btn btn-primary" disabled={khoaSua} onClick={() => setForm({})}><Plus className="w-4 h-4" /> Thêm cổng</button>} />
         : <div className="sec-grid">
         {gates.map(g => {
           const d = g.door;
@@ -248,20 +265,22 @@ export function CuaTab() {
               </div>}
 
             <div className="row sec-tight">
-              {d && !voHieu && <button className="btn btn-primary btn-lg flex-1" disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen || chiXem}
+              {coMoCua && d && !voHieu && <button className="btn btn-primary btn-lg flex-1" disabled={busy === d.id || choMo.has(d.id) || !d.trucTuyen || khoaMo}
                 onClick={() => void moCua(d, 'Bảo vệ mở tay', `Đã gửi lệnh mở cửa "${g.ten}".`)}>
                 <LockOpen className="w-5 h-5" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở cửa'}
               </button>}
-              {d && voHieu && <button className="btn btn-secondary flex-1" disabled={busy === d.id || chiXem} onClick={() => void kichHoatLai(d)}>Kích hoạt lại cửa</button>}
-              <button className="btn btn-secondary" disabled={chiXem} onClick={() => setForm({ gate: g })}><Pencil className="w-4 h-4" /> Sửa</button>
-              <button className="btn btn-outline-danger" disabled={chiXem} onClick={() => { setXoa(g); setLoiXoa(''); }}><Trash2 className="w-4 h-4" /> Xóa</button>
+              {coMoCua && d && voHieu && <button className="btn btn-secondary flex-1" disabled={busy === d.id || khoaMo} onClick={() => void kichHoatLai(d)}>Kích hoạt lại cửa</button>}
+              {coSuaCong && <>
+                <button className="btn btn-secondary" disabled={khoaSua} onClick={() => setForm({ gate: g })}><Pencil className="w-4 h-4" /> Sửa</button>
+                <button className="btn btn-outline-danger" disabled={khoaSua} onClick={() => { setXoa(g); setLoiXoa(''); }}><Trash2 className="w-4 h-4" /> Xóa</button>
+              </>}
             </div>
           </div>;
         })}
       </div>}
     </Panel>
 
-    <Panel title="Thiết bị cửa chưa gắn cổng" icon={<DoorClosed className="w-4 h-4 text-accent" />} actions={<button className="btn btn-secondary" aria-expanded={moHuongDan} onClick={() => setMoHuongDan(v => !v)}>Cách kết nối bộ cửa</button>}>
+    {coMoCua && <Panel title="Thiết bị cửa chưa gắn cổng" icon={<DoorClosed className="w-4 h-4 text-accent" />} actions={<button className="btn btn-secondary" aria-expanded={moHuongDan} onClick={() => setMoHuongDan(v => !v)}>Cách kết nối bộ cửa</button>}>
       <p className="text-sm text-muted mb-4">Bộ cửa ESP32 tự báo về đây. Bấm Mở thử để chắc đúng cửa, rồi tạo cổng với cửa đó.</p>
       {moHuongDan && <HuongDanKetNoi soThietBi={tuDo.length} />}
       {!daTai ? <Skeleton lines={2} />
@@ -276,22 +295,22 @@ export function CuaTab() {
             {[d.trangThai === 'CHO_DUYET' ? 'Mới báo về' : d.ten?.trim() ? `Tên cũ: ${d.ten}` : 'Đã duyệt', d.ip, d.firmware && `FW ${d.firmware}`].filter(Boolean).join(' · ')}
           </small>
           <div className="row sec-tight">
-            <button className="btn btn-secondary flex-1" disabled={busy === d.id || !d.trucTuyen || chiXem}
+            <button className="btn btn-secondary flex-1" disabled={busy === d.id || !d.trucTuyen || khoaMo}
               onClick={() => void moCua(d, 'Mở thử trước khi gắn cổng', `Đã gửi lệnh mở thử tới ${d.deviceId}. Xem cửa có nhả khóa không.`)}>
               <LockOpen className="w-4 h-4" /> {choMo.has(d.id) ? 'Đã gửi lệnh...' : 'Mở thử'}
             </button>
-            <button className="btn btn-primary flex-1" disabled={chiXem} onClick={() => setForm({ doorIdSan: d.id })}><Plus className="w-4 h-4" /> Tạo cổng với cửa này</button>
+            {coSuaCong && <button className="btn btn-primary flex-1" disabled={khoaSua} onClick={() => setForm({ doorIdSan: d.id })}><Plus className="w-4 h-4" /> Tạo cổng với cửa này</button>}
           </div>
         </div>)}
       </div>}
-    </Panel>
+    </Panel>}
 
     {form && <CongForm gate={form.gate} doorIdSan={form.doorIdSan} doorsTuDo={tuDo} onClose={() => setForm(null)} onSaved={daLuu} />}
 
     {xoa && <Modal title={`Xóa cổng "${xoa.ten}"?`} icon={<Trash2 className="w-5 h-5 text-danger" />} width={420} onClose={() => setXoa(null)}
       footer={<>
         <button className="btn btn-secondary" onClick={() => setXoa(null)}>Hủy</button>
-        <button className="btn btn-danger" disabled={busy === xoa.id || chiXem} onClick={() => void xacNhanXoa()}><Trash2 className="w-4 h-4" /> Xóa cổng</button>
+        <button className="btn btn-danger" disabled={busy === xoa.id || khoaSua} onClick={() => void xacNhanXoa()}><Trash2 className="w-4 h-4" /> Xóa cổng</button>
       </>}>
       <div className="stack-sm">
         <p className="text-sm text-secondary m-0">

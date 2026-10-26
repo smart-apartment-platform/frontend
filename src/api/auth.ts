@@ -20,6 +20,8 @@ export interface Me {
   fullName: string;
   email: string | null;
   roles: string[];
+  /** Quyền bổ sung ADMIN cấp (mã trong src/auth/quyen.ts). Backend cũ chưa trả thì coi như rỗng. */
+  permissions?: string[];
 }
 
 /** Người dùng tự sửa hồ sơ của chính mình. Không có vai trò — đổi vai trò là việc của ADMIN. */

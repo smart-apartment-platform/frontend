@@ -1,5 +1,8 @@
+import { DANH_MUC_QUYEN } from './quyen';
+
 /**
- * Vai trò nào thấy màn hình nào.
+ * Vai trò nào thấy màn hình nào. `roles` truyền vào canSee/landingPath là `quyenCua(user)`:
+ * vai trò gốc + token PERM_<MÃ> của quyền bổ sung.
  *
  * Bảng này là luật hiển thị/chặn route ở frontend; gateway vẫn là lớp phân quyền bắt buộc.
  * Ẩn menu chỉ để giao diện gọn; chặn thật vẫn nằm ở gateway — người dùng gõ thẳng URL
@@ -32,6 +35,12 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // Camera là nghiệp vụ của bảo vệ; quản lý phương tiện thuộc ban quản lý.
   '/cameras': ['SECURITY'],
   '/security': ['SECURITY'],
+  // Ban quản lý XEM (không thao tác) cảnh báo AI, sự cố và lịch sử ra vào — gateway mở GET
+  // các API này cho MANAGER; nút ghi ẩn qua chế độ chiXem (useTrongCa).
+  '/security/canh-bao': ['SECURITY', 'MANAGER'],
+  '/security/su-co': ['SECURITY', 'MANAGER'],
+  '/security/lich-su': ['SECURITY', 'MANAGER'],
+  '/leases': ['ADMIN', 'MANAGER'],
   // /operations là tổng quan; các khu tách ra /operations/<muc> cùng quyền.
   '/operations': ['MANAGER'],
   '/operations/yeu-cau': ['MANAGER'],
@@ -39,6 +48,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/operations/dat-cho': ['MANAGER'],
   '/operations/lich-bao-tri': ['MANAGER'],
   '/operations/thong-bao': ['MANAGER'],
+  '/operations/doi-thong-tin': ['MANAGER'],
   // Chỉ xem; bảo vệ làm việc với đơn ở tab /security/giao-hang.
   '/parcels': ['ADMIN', 'MANAGER'],
   // Lịch sử ca khẩn cấp: bảo vệ và ban quản lý cùng xem (gateway cho GET). Tiếp nhận/đóng ca nằm ở banner.
@@ -69,6 +79,18 @@ export const ROUTE_ROLES: Record<string, string[]> = {
  * KHÔNG thêm RESIDENT: trang cư dân là dữ liệu "căn hộ của tôi", tài khoản ADMIN không có căn hộ.
  * Dùng cho quyết định quyền (canSee, huy hiệu, khẩn cấp); nhãn vai trò hiển thị vẫn lấy roles gốc.
  */
+// Quyền bổ sung mở thêm route: ghép token PERM_<MÃ> vào danh sách vai trò của route (xem quyen.ts).
+// Route chưa có khóa riêng (vd /security/cua thừa hưởng /security) thì tạo khóa, chép vai trò của route cha.
+for (const q of DANH_MUC_QUYEN) {
+  for (const r of q.routes) {
+    if (!ROUTE_ROLES[r]) {
+      const cha = Object.keys(ROUTE_ROLES).filter(k => r.startsWith(k + '/')).sort((a, b) => b.length - a.length)[0];
+      ROUTE_ROLES[r] = cha ? [...ROUTE_ROLES[cha]] : [];
+    }
+    if (!ROUTE_ROLES[r].includes(`PERM_${q.ma}`)) ROUTE_ROLES[r].push(`PERM_${q.ma}`);
+  }
+}
+
 export function vaiTroHieuLuc(roles: string[]): string[] {
   return roles.includes('ADMIN') ? [...new Set([...roles, 'MANAGER', 'SECURITY'])] : roles;
 }

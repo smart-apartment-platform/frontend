@@ -139,9 +139,9 @@ export function EditModal({ account, onClose, onSave }: { account: Account; onCl
 }
 
 /* ─────────────────────── Tạo mới ─────────────────────── */
-export function CreateModal({ onClose, onCreate }: { onClose: () => void; onCreate: (acc: Account) => void }) {
+export function CreateModal({ onClose, onCreate, defaultRole = 'RESIDENT' }: { onClose: () => void; onCreate: (acc: Account) => void; defaultRole?: Account['role'] }) {
   const [form, setForm] = useState({
-    username: '', password: '', fullName: '', email: '', role: 'RESIDENT' as Account['role'],
+    username: '', password: '', fullName: '', email: '', role: defaultRole,
     idCard: '', block: '', roomNumber: '', gender: 'MALE', apartmentCode: ''
   });
   const [saving, setSaving] = useState(false);

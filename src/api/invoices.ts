@@ -1,8 +1,8 @@
-import { apiFetch, ApiError } from './client';
+import { apiFetch, apiFetchBlob, ApiError } from './client';
 import { tatCaTrang, type Trang } from './trang';
 // Danh mục loại phí dùng CHUNG với màn cư dân: backend chỉ có một bảng `fee_type`
 // (V4__fee_type.sql), nên một bản sao thứ hai ở đây sẽ trôi khỏi bản gốc lúc nào không hay.
-import { TEN_LOAI_PHI } from './phiCuaToi';
+import { TEN_LOAI_PHI, luuFile } from './phiCuaToi';
 
 interface InvoiceItemResponse {
   id: string; name: string; amount: number; feeTypeCode: string;
@@ -71,7 +71,8 @@ function toItemRequest(i: InvoiceItemInput) {
   return { ...base, amount: i.amount * 1000 };
 }
 
-export interface FeeType { code: string; name: string; unit: string; unitPrice: number } // unitPrice: VND
+/** unitPrice: VND đầy đủ. `active` có thể thiếu ở backend cũ — coi như đang dùng. */
+export interface FeeType { code: string; name: string; unit: string; unitPrice: number; active?: boolean }
 
 function toInvoice(r: InvoiceResponse): Invoice {
   const ganNhat = r.payments
@@ -190,7 +191,14 @@ export const invoicesApi = {
   payMoMo: (invoiceId: string): Promise<{ payUrl: string }> =>
     apiFetch(`/billing/invoices/${invoiceId}/pay/momo`, { method: 'POST' }),
 
-  feeTypes: (): Promise<FeeType[]> => apiFetch('/billing/fee-types'),
+  /** Chỉ loại phí đang dùng — cho form hóa đơn. Danh mục đầy đủ để sửa đơn giá ở `api/feeTypes.ts`. */
+  feeTypes: async (): Promise<FeeType[]> =>
+    (await apiFetch<FeeType[]>('/billing/fee-types')).filter(f => f.active !== false),
+
+  /** PDF hóa đơn (đường dành cho ADMIN/MANAGER của `InvoicePdfController`). */
+  taiPdf: async (inv: Pick<Invoice, 'id' | 'apartment' | 'period'>) => {
+    luuFile(await apiFetchBlob(`/billing/invoices/${inv.id}/pdf`), `hoa-don-${inv.apartment}-${inv.period}.pdf`);
+  },
 
   confirm: (orderId: string): Promise<PaymentResponse> =>
     apiFetch(`/billing/payments/${orderId}/confirm`),
