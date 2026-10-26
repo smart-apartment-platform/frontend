@@ -51,3 +51,5 @@
   .has-bottom-nav .ag-float { bottom: 0; height: auto; }
   .ag-fab { right: 1rem; bottom: 4.5rem; }
 }
+/* Chua cho nut tro ly noi o day trang, khong de len nut thao tac cua dong cuoi bang */
+.main-content:has(.ag-fab) .page-content { padding-bottom: 6rem; }
