@@ -13,6 +13,9 @@ import '../styles/ho-so.css';
 const gioPhut = (iso: string) =>
   new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
+/** Backend trả câu không dấu ("sai tai khoan hoac mat khau") — giao diện tự ghi câu tiếng Việt. */
+const SAI_DANG_NHAP = 'Sai tên đăng nhập hoặc mật khẩu.';
+
 /** Câu báo lỗi đăng nhập, gồm hai trường hợp khóa (423) và sắp khóa (401 + remainingAttempts). */
 function moTaLoi(err: unknown): React.ReactNode {
   if (err instanceof LoginError && err.status === 423) {
@@ -23,7 +26,7 @@ function moTaLoi(err: unknown): React.ReactNode {
   }
   if (err instanceof LoginError && err.status === 401 && err.remainingAttempts !== undefined) {
     return <>
-      {err.detail}
+      {SAI_DANG_NHAP}
       <div className="mt-1">
         {err.remainingAttempts > 0
           ? <>Còn <b>{err.remainingAttempts}</b> lần thử trước khi tài khoản bị tạm khóa.</>
@@ -33,6 +36,7 @@ function moTaLoi(err: unknown): React.ReactNode {
     </>;
   }
   if (err instanceof ApiError) {
+    if (err.status === 401) return SAI_DANG_NHAP;
     return err.status === 429 ? 'Bạn thử quá nhiều lần. Đợi một lát rồi đăng nhập lại.' : err.detail;
   }
   return 'Không kết nối được máy chủ. Kiểm tra api-gateway đã chạy chưa.';
