@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { apartmentsApi, type Apartment } from '../api/apartments';
 import { ApiError } from '../api/client';
 import { Modal, PageHeader, Panel, Badge, EmptyState, Skeleton, Alert, SearchBox, Field, useToast, useConfirm, type Tone } from '../components/ui';
+import { ExcelImportModal } from '../components/ExcelImportModal';
+import { excelApi } from '../api/excel';
 import '../styles/quan-ly-cu-dan.css';
 import {
   Home, Building2, Users, Wrench, Plus, Edit, Trash2, X, Save,
-  RefreshCw, BedDouble, Bath, SquareEqual, DollarSign, StickyNote,
+  RefreshCw, BedDouble, Bath, SquareEqual, DollarSign, StickyNote, Download, Upload, Loader2,
 } from 'lucide-react';
 
 /* ─── Status config ─── */
@@ -232,7 +234,8 @@ export function ApartmentManagementPage() {
   const [search, setSearch] = useState('');
   const [blockFilter, setBlockFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | null>(null);
+  const [modal, setModal] = useState<'create' | 'edit' | 'import' | null>(null);
+  const [exporting, setExporting] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -286,6 +289,17 @@ export function ApartmentManagementPage() {
     }
   };
 
+  const xuatExcel = async () => {
+    setExporting(true);
+    try {
+      await excelApi.tai('/residence/apartments/export.xlsx', `can-ho_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch (err) {
+      toast.error(doiLoi(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const occupiedCount = apts.filter(a => a.status === 'OCCUPIED').length;
   const vacantCount = apts.filter(a => a.status === 'VACANT').length;
   const maintCount = apts.filter(a => a.status === 'MAINTENANCE').length;
@@ -297,11 +311,23 @@ export function ApartmentManagementPage() {
       {/* Modals */}
       {modal === 'create' && <ApartmentFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <ApartmentFormModal apt={selected} onClose={() => setModal(null)} onSave={handleSave} />}
+      {modal === 'import' && (
+        <ExcelImportModal title="Nhập căn hộ từ Excel"
+          importPath="/residence/apartments/import" templatePath="/residence/apartments/import-template.xlsx" templateFileName="mau-nhap-can-ho.xlsx"
+          description="Khớp theo Mã căn hộ: đã có thì cập nhật, chưa có thì tạo mới. Trạng thái ghi Đang ở / Trống / Bảo trì."
+          onClose={() => setModal(null)} onDone={() => { setSelected(null); void load(); }} />
+      )}
 
       <PageHeader
         title="Quản lý căn hộ"
         subtitle="Tổng quan tình trạng toàn bộ căn hộ trong tòa nhà."
-        actions={<button className="btn btn-primary" onClick={() => setModal('create')}><Plus className="w-4 h-4" /> Thêm căn hộ</button>}
+        actions={<>
+          <button className="btn btn-secondary" onClick={() => void xuatExcel()} disabled={exporting}>
+            {exporting ? <Loader2 className="w-4 h-4 spin" /> : <Download className="w-4 h-4" />} Xuất Excel
+          </button>
+          <button className="btn btn-secondary" onClick={() => setModal('import')}><Upload className="w-4 h-4" /> Nhập Excel</button>
+          <button className="btn btn-primary" onClick={() => setModal('create')}><Plus className="w-4 h-4" /> Thêm căn hộ</button>
+        </>}
       />
 
       {/* Occupancy Bar */}
