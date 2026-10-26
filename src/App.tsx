@@ -27,6 +27,8 @@ import { LichSuTab } from './pages/security/LichSuTab';
 import { CuaTab } from './pages/security/CuaTab';
 import { QuenMatKhauPage, DatLaiMatKhauPage } from './pages/QuenMatKhauPage';
 import { AuditLogPage } from './pages/AuditLogPage';
+import { AgentKnowledgePage } from './pages/AgentKnowledgePage';
+import { AgentHistoryPage } from './pages/AgentHistoryPage';
 import { LeaseManagementPage } from './pages/LeaseManagementPage';
 import { ChangeRequestReviewPage } from './pages/ChangeRequestReviewPage';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
@@ -126,6 +128,8 @@ function App() {
         {/* Duong dan cu cua nhanh main (289866a) — giu de link da chia se van vao dung trang. */}
         <Route path="security/face" element={<Navigate to="/quet-mat" replace />} />
         <Route path="audit" element={<RequireRole><AuditLogPage /></RequireRole>} />
+        <Route path="agent-knowledge" element={<RequireRole><AgentKnowledgePage /></RequireRole>} />
+        <Route path="agent-history" element={<RequireRole><AgentHistoryPage /></RequireRole>} />
         <Route path="leases" element={<RequireRole><LeaseManagementPage /></RequireRole>} />
         <Route path="households" element={<RequireRole><HouseholdManagementPage /></RequireRole>} />
         <Route path="facilities" element={<RequireRole><FacilityManagementPage /></RequireRole>} />
