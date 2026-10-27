@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, FileSignature, UserCog, ScrollText, type LucideIcon } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, FileSignature, UserCog, ScrollText, BookOpen, MessagesSquare, type LucideIcon } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee, vaiTroHieuLuc } from '../auth/permissions';
@@ -8,6 +8,8 @@ import { EmergencyAlertBar } from './emergency/EmergencyAlertBar';
 import { useNavBadges } from './useNavBadges';
 import { openRealtime } from '../realtime/realtime';
 import { AlertToasts } from './realtime/AlertToasts';
+import { AgentWidget } from './agent/AgentWidget';
+import { AgentChatProvider } from './agent/AgentChatContext';
 
 /** Số đỏ cạnh mục menu; 0 thì không vẽ gì. */
 function NavBadge({ count }: { count?: number }) {
@@ -89,6 +91,8 @@ const NAV: NavEntry[] = [
   { key: 'he-thong', label: 'Hệ thống', icon: Settings, children: [
     { path: '/accounts', icon: Users, label: 'Quản lý tài khoản' },
     { path: '/audit', icon: ScrollText, label: 'Nhật ký thao tác' },
+    { path: '/agent-knowledge', icon: BookOpen, label: 'Kho tri thức AI' },
+    { path: '/agent-history', icon: MessagesSquare, label: 'Lịch sử trợ lý AI' },
   ] },
   // Mục cá nhân, đứng cuối; ROUTE_ROLES['/profile'] rỗng nên mọi vai trò đều thấy.
   { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },
@@ -97,8 +101,9 @@ const NAV: NavEntry[] = [
 /** Lọc theo quyền; nhóm hết con thì bỏ, còn đúng một con thì hiện như mục đơn. */
 function visibleNav(roles: string[]): NavEntry[] {
   return NAV.flatMap((e): NavEntry[] => {
-    if (!isGroup(e)) return canSee(e.path, roles) ? [e] : [];
-    const children = e.children.filter(c => canSee(c.path, roles));
+    const thay = (c: NavLeaf) => canSee(c.path, roles);
+    if (!isGroup(e)) return thay(e) ? [e] : [];
+    const children = e.children.filter(thay);
     if (children.length === 0) return [];
     if (children.length === 1) return [children[0]];
     // Tiêu đề nhóm dẫn tới trang mà vai trò này không vào được (Ban quản lý ở "Kiểm soát ra vào")
@@ -280,9 +285,11 @@ export function Layout() {
       </aside>
 
       {/* Main Content */}
+      <AgentChatProvider>
       <main className="main-content">
         {showEmergency && <EmergencyAlertBar canAct={isGuard} />}
         {nhanRealtime && <AlertToasts />}
+        {user?.aiAgentEnabled !== false && <AgentWidget />}
         <header className="top-header">
           <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
             <button className="btn-icon mobile-only" onClick={() => setIsMobileMenuOpen(true)} aria-label="Mở menu">
@@ -361,6 +368,7 @@ export function Layout() {
           <Outlet />
         </div>
       </main>
+      </AgentChatProvider>
 
       {bottomItems.length > 0 && (
         <nav className="bottom-nav" aria-label="Điều hướng nhanh">

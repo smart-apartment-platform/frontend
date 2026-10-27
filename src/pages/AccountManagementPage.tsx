@@ -9,7 +9,7 @@ import { doiLoi } from './accountUtils';
 import '../styles/quan-tri.css';
 import {
   Plus, Lock, Unlock, Users, ShieldAlert, CheckCircle2, UserCircle2,
-  Eye, Edit, Trash2, Download, RefreshCw, SearchX, ShieldCheck,
+  Eye, Edit, Trash2, Download, RefreshCw, SearchX, ShieldCheck, Bot, BotOff,
 } from 'lucide-react';
 
 type ModalState =
@@ -91,6 +91,24 @@ export function AccountManagementPage() {
       toast.success(sau === 'LOCKED' ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.');
     } catch (err) {
       setAccounts(prev => prev.map(a => a.id === acc.id ? truoc : a));
+      toast.error(doiLoi(err));
+    }
+  };
+
+  /** Khóa/mở trợ lý AI của một tài khoản; cập nhật dòng theo phản hồi của máy chủ. */
+  const handleToggleAi = async (acc: Account) => {
+    const bat = acc.aiAgentEnabled === false;
+    if (!bat && !(await confirm({
+      title: `Khóa trợ lý AI của "${acc.username}"?`,
+      message: 'Người dùng vẫn đăng nhập bình thường nhưng không dùng được trợ lý AI.',
+      confirmText: 'Khóa trợ lý AI',
+      tone: 'danger',
+    }))) return;
+    try {
+      const sau = await usersApi.setAiAgent(acc.id, bat);
+      setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, aiAgentEnabled: sau.aiAgentEnabled } : a));
+      toast.success(bat ? 'Đã mở trợ lý AI.' : 'Đã khóa trợ lý AI.');
+    } catch (err) {
       toast.error(doiLoi(err));
     }
   };
@@ -230,7 +248,10 @@ export function AccountManagementPage() {
           <td><RoleBadge role={acc.role} /></td>
           {laNhanVien && <td>{oQuyenBoSung(acc)}</td>}
           <td className="text-sm text-secondary">{acc.createdAt}</td>
-          <td><StatusBadge status={acc.status} lockedUntil={acc.lockedUntil} /></td>
+          <td>
+            <StatusBadge status={acc.status} lockedUntil={acc.lockedUntil} />
+            {acc.aiAgentEnabled === false && <> <Badge tone="warning">AI: tắt</Badge></>}
+          </td>
           <td className="actions">
             <button className="btn-icon" title="Xem chi tiết" aria-label={`Xem chi tiết ${acc.username}`}
               onClick={() => setModal({ type: 'view', account: acc })}>
@@ -258,6 +279,12 @@ export function AccountManagementPage() {
               aria-label={`${khoa ? 'Khóa' : 'Mở khóa'} tài khoản ${acc.username}`}
               onClick={() => void handleToggleStatus(acc)}>
               {khoa ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+            </button>
+            <button className={`btn-icon ${acc.aiAgentEnabled === false ? 'text-success' : 'text-warning'}`}
+              title={acc.aiAgentEnabled === false ? 'Mở trợ lý AI' : 'Khóa trợ lý AI'}
+              aria-label={`${acc.aiAgentEnabled === false ? 'Mở' : 'Khóa'} trợ lý AI của ${acc.username}`}
+              onClick={() => void handleToggleAi(acc)}>
+              {acc.aiAgentEnabled === false ? <Bot className="w-4 h-4" /> : <BotOff className="w-4 h-4" />}
             </button>
             <button className="btn-icon danger" title="Xóa tài khoản" aria-label={`Xóa tài khoản ${acc.username}`}
               onClick={() => void handleDelete(acc)}>

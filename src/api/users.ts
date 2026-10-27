@@ -14,6 +14,8 @@ interface UserResponse {
   permissions?: string[];
   /** Tạm khóa do đăng nhập sai nhiều lần tới thời điểm này (ISO); null nếu không khóa. */
   lockedUntil?: string | null;
+  /** Trợ lý AI có mở cho tài khoản này không (backend cũ chưa có trường: coi như mở). */
+  aiAgentEnabled?: boolean;
 }
 
 export type Role = 'ADMIN' | 'MANAGER' | 'RESIDENT' | 'SECURITY';
@@ -38,6 +40,8 @@ export interface Account {
   permissions?: string[];
   /** Tạm khóa đăng nhập đến (ISO) — chỉ có khi khóa còn hiệu lực. */
   lockedUntil?: string | null;
+  /** false = ADMIN đã khóa trợ lý AI của tài khoản này. */
+  aiAgentEnabled?: boolean;
 }
 
 function toAccount(u: UserResponse): Account {
@@ -52,6 +56,7 @@ function toAccount(u: UserResponse): Account {
     permissions: u.permissions ?? [],
     // Bỏ khóa đã hết hạn: backend có thể chưa dọn cột khi chưa ai đăng nhập lại.
     lockedUntil: u.lockedUntil && new Date(u.lockedUntil) > new Date() ? u.lockedUntil : null,
+    aiAgentEnabled: u.aiAgentEnabled ?? true,
   };
 }
 
@@ -110,6 +115,11 @@ export const usersApi = {
           ...(input.status !== undefined && { enabled: input.status === 'ACTIVE' }),
         },
       }),
+    ),
+
+  setAiAgent: async (id: string, enabled: boolean): Promise<Account> =>
+    toAccount(
+      await apiFetch<UserResponse>(`/identity/users/${id}`, { method: 'PATCH', body: { aiAgentEnabled: enabled } }),
     ),
 
   remove: (id: string): Promise<void> =>

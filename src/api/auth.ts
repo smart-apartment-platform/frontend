@@ -22,6 +22,8 @@ export interface Me {
   roles: string[];
   /** Quyền bổ sung ADMIN cấp (mã trong src/auth/quyen.ts). Backend cũ chưa trả thì coi như rỗng. */
   permissions?: string[];
+  /** ADMIN có thể khóa trợ lý AI theo tài khoản; thiếu/undefined coi như bật. */
+  aiAgentEnabled?: boolean;
 }
 
 /** Người dùng tự sửa hồ sơ của chính mình. Không có vai trò — đổi vai trò là việc của ADMIN. */
