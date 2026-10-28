@@ -10,10 +10,11 @@ import { RefreshCw, Save, Gauge } from 'lucide-react';
 function docSo(v: string): number | null | undefined {
   const t = v.trim();
   if (t === '') return null;
-  return /^\d+$/.test(t) && Number(t) >= 1 && Number.isSafeInteger(Number(t)) ? Number(t) : undefined;
+  return /^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= TOI_DA && Number.isSafeInteger(Number(t)) ? Number(t) : undefined;
 }
 
-const LOI_SO = 'Nhập số nguyên từ 1 trở lên, hoặc để trống.';
+const TOI_DA = 1_000_000_000;
+const LOI_SO = 'Nhập số nguyên từ 1 đến 1.000.000.000, hoặc để trống.';
 const NGUON: Record<AiUsage['limitSource'], string> = { ROLE: 'theo vai trò', ACCOUNT: 'riêng tài khoản' };
 
 export function AiQuotaModal({ account, onClose, onSaved }: {
@@ -42,8 +43,9 @@ export function AiQuotaModal({ account, onClose, onSaved }: {
   const msgVal = docSo(msg);
   const tokVal = docSo(tok);
   const hopLe = msgVal !== undefined && tokVal !== undefined;
-  // Placeholder chỉ có nghĩa khi đang dùng mặc định của vai trò (ngược lại số hiệu lực chính là ghi đè).
-  const macDinh = usage?.limitSource === 'ROLE' ? usage : null;
+  // Placeholder = số hiệu lực khi trường đó KHÔNG bị ghi đè (lúc đó usage trả đúng mặc định của vai trò).
+  const phMsg = usage && account.aiDailyMessageLimit == null ? String(usage.messageLimit) : 'Theo vai trò';
+  const phTok = usage && account.aiDailyTokenLimit == null ? String(usage.tokenLimit) : 'Theo vai trò';
 
   const luu = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,13 +91,13 @@ export function AiQuotaModal({ account, onClose, onSaved }: {
           <Field label="Số tin mỗi ngày" htmlFor="hm-tin" error={msgVal === undefined ? LOI_SO : undefined}
             hint="Để trống = theo vai trò.">
             <input id="hm-tin" className="form-input" inputMode="numeric" value={msg}
-              placeholder={macDinh ? String(macDinh.messageLimit) : 'Theo vai trò'}
+              placeholder={phMsg}
               onChange={e => setMsg(e.target.value)} />
           </Field>
           <Field label="Số token mỗi ngày" htmlFor="hm-token" error={tokVal === undefined ? LOI_SO : undefined}
             hint="Để trống = theo vai trò.">
             <input id="hm-token" className="form-input" inputMode="numeric" value={tok}
-              placeholder={macDinh ? String(macDinh.tokenLimit) : 'Theo vai trò'}
+              placeholder={phTok}
               onChange={e => setTok(e.target.value)} />
           </Field>
         </section>
