@@ -54,3 +54,10 @@
 }
 /* Chua cho nut tro ly noi o day trang, khong de len nut thao tac cua dong cuoi bang */
 .main-content:has(.ag-fab) .page-content { padding-bottom: 6rem; }
+
+.ag-status { display: inline-flex; align-items: center; gap: .375rem; font-size: .8rem; }
+.ag-fb { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.ag-fb .btn-icon { width: 1.75rem; height: 1.75rem; }
+.ag-fb .btn-icon.is-on { color: var(--primary-color); background: var(--primary-light); }
+.ag-fb-form { display: flex; gap: .25rem; align-items: center; flex: 1 1 100%; }
+.ag-fb-form .form-input { flex: 1; min-width: 0; }
