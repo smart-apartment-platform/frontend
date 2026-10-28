@@ -57,8 +57,8 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
       sua(() => ({ key: botKey, from: 'bot', text: r.reply, cards: r.cards, citations: r.citations, tools: r.toolsUsed, messageId: r.messageId ?? undefined }));
     } catch (e) {
       if (tok !== token.current) return;
-      // Giữ phần chữ đã nhận (nếu có), bỏ trạng thái đang soạn rồi báo lỗi.
-      setMessages(cur => cur.flatMap(m => (m.key !== botKey ? [m] : m.text ? [{ ...m, streaming: false, status: undefined }] : [])).concat({ key: nextKey(), from: 'system', text: loiAgent(e) }));
+      // Bỏ phần chữ dở (khớp lịch sử đã lưu), chỉ hiện bong bóng lỗi.
+      setMessages(cur => cur.flatMap(m => (m.key !== botKey ? [m] : [])).concat({ key: nextKey(), from: 'system', text: loiAgent(e) }));
     } finally { if (tok === token.current) { setSending(false); abort.current = null; } }
   };
 
@@ -91,7 +91,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
         text: m.content,
         cards: m.cards ?? undefined,
         docLai: true,
-        messageId: m.role === 'ASSISTANT' ? m.id : undefined,
+        messageId: m.role === 'ASSISTANT' && !m.kind ? m.id : undefined,
         feedback: m.feedback,
         feedbackComment: m.feedbackComment,
       })));

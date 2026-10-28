@@ -75,16 +75,18 @@ function HanMucMacDinh() {
     return () => { huy = true; };
   }, []);
 
+  const doi = (g: QuotaGroup) => !!q && !!form && O_SO.some(o => form[g][o.key] !== String(q[g][o.key]));
+  const nhomDoi = NHOM.filter(g => doi(g.key));
   const sai = form ? NHOM.some(g => O_SO.some(o => !hopLe(form[g.key][o.key]))) : false;
 
   const luu = async () => {
-    if (!form || sai) return;
+    if (!form || sai || nhomDoi.length === 0) return;
     if (!(await confirm({ title: 'Lưu hạn mức mặc định?', message: 'Áp dụng cho mọi tài khoản chưa có hạn mức riêng (có hiệu lực trong vòng vài chục giây).', confirmText: 'Lưu' }))) return;
     setSaving(true);
     try {
-      const body = Object.fromEntries(NHOM.map(g => [g.key, {
+      const body = Object.fromEntries(nhomDoi.map(g => [g.key, {
         per5Min: Number(form[g.key].per5Min), dailyMessages: Number(form[g.key].dailyMessages), dailyTokens: Number(form[g.key].dailyTokens),
-      }])) as Record<QuotaGroup, QuotaValues>;
+      }])) as Partial<Record<QuotaGroup, QuotaValues>>;
       const r = await agentAdminApi.saveQuotaDefaults(body);
       setQ(r); setForm(toForm(r));
       toast.success('Đã lưu hạn mức mặc định');
@@ -95,7 +97,7 @@ function HanMucMacDinh() {
   return (
     <Panel title="Hạn mức mặc định" footer={form && <>
       <span className="text-xs text-muted mr-auto">Giá trị từ 1 đến {so(MAX_QUOTA)}. Hạn mức riêng của từng tài khoản (nếu có) vẫn được ưu tiên.</span>
-      <button className="btn btn-primary btn-sm" onClick={() => void luu()} disabled={sai || saving}><Save className="w-4 h-4" /> {saving ? 'Đang lưu…' : 'Lưu'}</button>
+      <button className="btn btn-primary btn-sm" onClick={() => void luu()} disabled={sai || saving || nhomDoi.length === 0}><Save className="w-4 h-4" /> {saving ? 'Đang lưu…' : 'Lưu'}</button>
     </>}>
       <div className="panel-body stack">
         {loi && <Alert tone="danger">{loi}</Alert>}
@@ -136,8 +138,11 @@ export function AgentDashboardPage() {
   const [loi, setLoi] = useState('');
   const [lanTai, setLanTai] = useState(0);
 
+  const soNgay = from && to ? Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1 : 0;
+  const khoangSai = !from || !to || from > to || soNgay > 92;
+
   useEffect(() => {
-    if (!from || !to || from > to) return;
+    if (khoangSai) return;
     let huy = false;
     setLoading(true);
     setLoi('');
@@ -146,9 +151,8 @@ export function AgentDashboardPage() {
       .catch((e: unknown) => { if (!huy) setLoi(loiAgent(e)); })
       .finally(() => { if (!huy) setLoading(false); });
     return () => { huy = true; };
-  }, [from, to, lanTai]);
+  }, [from, to, lanTai, khoangSai]);
 
-  const khoangSai = !from || !to || from > to;
   const fb = data ? data.feedback.up + data.feedback.down : 0;
 
   return (
@@ -164,7 +168,7 @@ export function AgentDashboardPage() {
           </button>
         </div>} />
 
-      {khoangSai && <Alert tone="warning">Khoảng ngày không hợp lệ (tối đa 92 ngày).</Alert>}
+      {khoangSai && <Alert tone="warning">{!from || !to || from > to ? 'Khoảng ngày không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc.' : 'Khoảng ngày quá dài: tối đa 92 ngày.'}</Alert>}
       {loi && <Alert tone="danger" title="Không tải được thống kê" action={<button className="btn btn-secondary btn-sm" onClick={() => setLanTai(n => n + 1)}>Thử lại</button>}>{loi}</Alert>}
       {loading && !data && <LoadingState />}
 

@@ -16,7 +16,7 @@ export interface ConversationSummary {
   title: string; createdAt?: string; updatedAt: string; messageCount: number; refusedCount: number;
 }
 export interface ConversationMessage {
-  id: string; conversationId?: string; at: string; role: 'USER' | 'ASSISTANT'; content: string;
+  id: string; conversationId?: string; at: string; role: 'USER' | 'ASSISTANT'; content: string; kind?: string | null;
   toolCalls?: unknown; cards?: ActionCard[] | null; refused?: boolean | string | null;
   feedback?: Rating | null; feedbackComment?: string | null;
 }

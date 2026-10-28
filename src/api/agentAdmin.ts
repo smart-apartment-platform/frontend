@@ -92,7 +92,7 @@ export type QuotaDefaults = Record<QuotaGroup, QuotaDefault>;
 export const agentAdminApi = {
   stats: (from: string, to: string) => apiFetch<AgentStats>(`/agent/admin/stats?from=${from}&to=${to}`),
   quotaDefaults: () => apiFetch<QuotaDefaults>('/agent/admin/quota-defaults'),
-  saveQuotaDefaults: (body: Record<QuotaGroup, QuotaValues>) =>
+  saveQuotaDefaults: (body: Partial<Record<QuotaGroup, QuotaValues>>) =>
     apiFetch<QuotaDefaults>('/agent/admin/quota-defaults', { method: 'PUT', body }),
 
   knowledge: () => apiFetch<KnowledgeOverview>('/agent/admin/knowledge'),
