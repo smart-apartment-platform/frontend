@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAgentChat, type Msg } from './AgentChatContext';
-import { History, Plus, Send, Sparkles, X } from 'lucide-react';
+import { History, Loader2, Plus, Send, Sparkles, X } from 'lucide-react';
 import { agentApi, loiAgent, type ConversationSummary } from '../../api/agent';
 import { useAuth } from '../../auth/useAuth';
 import { ActionCardView } from './ActionCardView';
 import { RenderText } from './renderText';
+import { FeedbackButtons } from './FeedbackButtons';
 import '../../styles/agent.css';
 
 const GOI_Y: Record<string, string[]> = {
@@ -22,7 +23,7 @@ const nextKey = () => `m${++seq}`;
 export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onClose?: () => void }) {
   const { user } = useAuth();
   const vaiTro = UU_TIEN.find(r => user?.roles.includes(r)) ?? 'RESIDENT';
-  const { messages, setMessages, conversationId, setConversationId, sending, setSending, token } = useAgentChat();
+  const { messages, setMessages, conversationId, setConversationId, sending, setSending, token, abort, usage, setUsage } = useAgentChat();
   const [input, setInput] = useState('');
   const [showList, setShowList] = useState(false);
   const [list, setList] = useState<ConversationSummary[] | null>(null);
@@ -38,24 +39,34 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
     const tok = ++token.current;
     setInput('');
     setShowList(false);
-    setMessages(cur => [...cur, { key: nextKey(), from: 'user', text }]);
+    const botKey = nextKey();
+    setMessages(cur => [...cur, { key: nextKey(), from: 'user', text }, { key: botKey, from: 'bot', text: '', streaming: true }]);
     setSending(true);
+    const ac = new AbortController();
+    abort.current = ac;
+    const sua = (f: (m: Msg) => Msg) => setMessages(cur => cur.map(m => (m.key === botKey ? f(m) : m)));
     try {
-      const r = await agentApi.chat(conversationId, text);
+      const r = await agentApi.chatStream(conversationId, text, {
+        onStart: id => { if (tok === token.current) setConversationId(id); },
+        onTool: (_n, label) => { if (tok === token.current) sua(m => ({ ...m, status: label })); },
+        onDelta: t => { if (tok === token.current) sua(m => ({ ...m, text: m.text + t, status: undefined })); },
+      }, ac.signal);
       if (tok !== token.current) return;
       setConversationId(r.conversationId);
-      setMessages(cur => [...cur, { key: nextKey(), from: 'bot', text: r.reply, cards: r.cards, citations: r.citations, tools: r.toolsUsed }]);
+      if (r.usage) setUsage(r.usage);
+      sua(() => ({ key: botKey, from: 'bot', text: r.reply, cards: r.cards, citations: r.citations, tools: r.toolsUsed, messageId: r.messageId ?? undefined }));
     } catch (e) {
       if (tok !== token.current) return;
-      setMessages(cur => [...cur, { key: nextKey(), from: 'system', text: loiAgent(e) }]);
-    } finally { if (tok === token.current) setSending(false); }
+      // Bỏ phần chữ dở (khớp lịch sử đã lưu), chỉ hiện bong bóng lỗi.
+      setMessages(cur => cur.flatMap(m => (m.key !== botKey ? [m] : [])).concat({ key: nextKey(), from: 'system', text: loiAgent(e) }));
+    } finally { if (tok === token.current) { setSending(false); abort.current = null; } }
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void gui(input); }
   };
 
-  const moiMoi = () => { token.current++; setSending(false); setConversationId(null); setMessages([]); setShowList(false); };
+  const moiMoi = () => { token.current++; abort.current?.abort(); setSending(false); setConversationId(null); setMessages([]); setShowList(false); };
 
   const moDanhSach = async () => {
     const mo = !showList;
@@ -67,6 +78,8 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
 
   const moCuoc = async (id: string) => {
     const tok = ++token.current;
+    abort.current?.abort();
+    setSending(false);
     setListError(null);
     try {
       const { messages: ms } = await agentApi.conversation(id);
@@ -78,6 +91,9 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
         text: m.content,
         cards: m.cards ?? undefined,
         docLai: true,
+        messageId: m.role === 'ASSISTANT' && !m.kind ? m.id : undefined,
+        feedback: m.feedback,
+        feedbackComment: m.feedbackComment,
       })));
       setShowList(false);
     } catch (e) {
@@ -126,15 +142,24 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
           )}
           {messages.map(m => (
             <div key={m.key} className={`ag-msg ${m.from === 'user' ? 'ag-user' : m.from === 'system' ? 'ag-system' : 'ag-bot'}`} role={m.from === 'system' ? 'alert' : undefined}>
-              <div className="ag-bubble"><RenderText text={m.text} /></div>
+              {m.streaming && !m.text ? (
+                <div className="ag-bubble text-muted ag-status" role="status">
+                  <Loader2 className="w-4 h-4 spin" aria-hidden /> {m.status ?? 'Trợ lý đang soạn…'}
+                </div>
+              ) : (
+                <>
+                  {m.streaming && m.status && <div className="ag-status text-muted" role="status"><Loader2 className="w-4 h-4 spin" aria-hidden /> {m.status}</div>}
+                  <div className="ag-bubble"><RenderText text={m.text} /></div>
+                </>
+              )}
               {m.cards?.map(c => <ActionCardView key={c.actionId} card={c} docLai={m.docLai} />)}
               {!!m.citations?.length && (
                 <div className="ag-cites">{m.citations.map((c, i) => <span key={i} className="ag-cite">Theo: {c.headingPath}</span>)}</div>
               )}
               {!!m.tools?.length && <div className="ag-tools">Đã tra: {m.tools.join(', ')}</div>}
+              {m.messageId && !m.streaming && <FeedbackButtons messageId={m.messageId} rating={m.feedback ?? null} comment={m.feedbackComment ?? null} />}
             </div>
           ))}
-          {sending && <div className="ag-msg ag-bot"><div className="ag-bubble text-muted">Trợ lý đang soạn…</div></div>}
         </div>
       )}
 
@@ -153,6 +178,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
           <span className="ag-count">{input.length}/{MAX_CHAR}</span>
           <button type="submit" className="btn btn-primary btn-sm" disabled={sending || !input.trim()} aria-label="Gửi tin nhắn"><Send className="w-4 h-4" /> Gửi</button>
         </div>
+        {usage && <div className="ag-count">Hôm nay: {usage.messagesToday}/{usage.messageLimit} lượt</div>}
       </form>
     </section>
   );

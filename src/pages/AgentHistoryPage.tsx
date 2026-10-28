@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Bot, ChevronLeft, ChevronRight, MessageSquare, RefreshCw, SearchX } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Bot, ChevronLeft, ChevronRight, MessageSquare, RefreshCw, SearchX, ThumbsDown, ThumbsUp } from 'lucide-react';
 import {
   agentAdminApi, type AgentConversation, type AgentConversationDetail, type AgentConversationPage, type AgentToolCall,
 } from '../api/agentAdmin';
@@ -75,6 +76,15 @@ function ChiTiet({ id, onClose }: { id: string; onClose: () => void }) {
                   <div className="text-muted">Hết hạn: {thoiGian(c.hetHanLuc)}</div>
                 </div>
               ))}
+              {m.role === 'ASSISTANT' && m.feedback && (
+                <div className="row gap-2 text-sm" style={{ flexWrap: 'wrap' }}>
+                  <Badge tone={m.feedback === 'UP' ? 'success' : 'danger'}>
+                    {m.feedback === 'UP' ? <ThumbsUp className="w-3 h-3" aria-hidden /> : <ThumbsDown className="w-3 h-3" aria-hidden />}
+                    {' '}{m.feedback === 'UP' ? 'Hữu ích' : 'Chưa tốt'}
+                  </Badge>
+                  {m.feedbackComment && <span className="text-secondary">“{m.feedbackComment}”</span>}
+                </div>
+              )}
               {m.role === 'ASSISTANT' && (m.model || m.tokensIn != null || m.tokensOut != null) && (
                 <div className="text-xs text-muted tabular">
                   {m.model ?? '—'} · {m.tokensIn ?? 0} token vào / {m.tokensOut ?? 0} token ra
@@ -100,7 +110,8 @@ export function AgentHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [loi, setLoi] = useState('');
   const [lanTai, setLanTai] = useState(0);
-  const [xem, setXem] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [xem, setXem] = useState<string | null>(params.get('open'));
 
   useEffect(() => {
     let huy = false;

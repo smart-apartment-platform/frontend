@@ -4,18 +4,20 @@ import { usersApi, type Account } from '../api/users';
 import { PageHeader, Panel, Alert, Badge, EmptyState, Skeleton, StatCard, SearchBox, useToast, useConfirm } from '../components/ui';
 import { DetailModal, EditModal, CreateModal, RoleBadge, StatusBadge } from './AccountModals';
 import { PermissionModal } from './AccountPermissionModal';
+import { AiQuotaModal } from './AccountAiQuotaModal';
 import { DANH_MUC_QUYEN } from '../auth/quyen';
 import { doiLoi } from './accountUtils';
 import '../styles/quan-tri.css';
 import {
   Plus, Lock, Unlock, Users, ShieldAlert, CheckCircle2, UserCircle2,
-  Eye, Edit, Trash2, Download, RefreshCw, SearchX, ShieldCheck, Bot, BotOff,
+  Eye, Edit, Trash2, Download, RefreshCw, SearchX, ShieldCheck, Bot, BotOff, Gauge,
 } from 'lucide-react';
 
 type ModalState =
   | { type: 'view'; account: Account }
   | { type: 'edit'; account: Account }
   | { type: 'perm'; account: Account }
+  | { type: 'quota'; account: Account }
   | { type: 'create' }
   | null;
 
@@ -105,8 +107,8 @@ export function AccountManagementPage() {
       tone: 'danger',
     }))) return;
     try {
-      const sau = await usersApi.setAiAgent(acc.id, bat);
-      setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, aiAgentEnabled: sau.aiAgentEnabled } : a));
+      await (bat ? usersApi.unlockAi(acc.id) : usersApi.lockAi(acc.id));
+      setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, aiAgentEnabled: bat } : a));
       toast.success(bat ? 'Đã mở trợ lý AI.' : 'Đã khóa trợ lý AI.');
     } catch (err) {
       toast.error(doiLoi(err));
@@ -251,6 +253,7 @@ export function AccountManagementPage() {
           <td>
             <StatusBadge status={acc.status} lockedUntil={acc.lockedUntil} />
             {acc.aiAgentEnabled === false && <> <Badge tone="warning">AI: tắt</Badge></>}
+            {(acc.aiDailyMessageLimit != null || acc.aiDailyTokenLimit != null) && <> <Badge tone="primary">AI: hạn mức riêng</Badge></>}
           </td>
           <td className="actions">
             <button className="btn-icon" title="Xem chi tiết" aria-label={`Xem chi tiết ${acc.username}`}
@@ -286,6 +289,10 @@ export function AccountManagementPage() {
               onClick={() => void handleToggleAi(acc)}>
               {acc.aiAgentEnabled === false ? <Bot className="w-4 h-4" /> : <BotOff className="w-4 h-4" />}
             </button>
+            <button className="btn-icon" title="Hạn mức AI" aria-label={`Hạn mức AI của ${acc.username}`}
+              onClick={() => setModal({ type: 'quota', account: acc })}>
+              <Gauge className="w-4 h-4" />
+            </button>
             <button className="btn-icon danger" title="Xóa tài khoản" aria-label={`Xóa tài khoản ${acc.username}`}
               onClick={() => void handleDelete(acc)}>
               <Trash2 className="w-4 h-4" />
@@ -312,6 +319,11 @@ export function AccountManagementPage() {
             const id = modal.account.id;
             setAccounts(prev => prev.map(a => a.id === id ? { ...a, permissions } : a));
           }} />
+      )}
+      {modal?.type === 'quota' && (
+        <AiQuotaModal account={modal.account} onClose={() => setModal(null)}
+          onSaved={sau => setAccounts(prev => prev.map(a => a.id === sau.id
+            ? { ...a, aiDailyMessageLimit: sau.aiDailyMessageLimit, aiDailyTokenLimit: sau.aiDailyTokenLimit } : a))} />
       )}
       {modal?.type === 'create' && (
         <CreateModal defaultRole={laNhanVien ? 'SECURITY' : 'RESIDENT'} onClose={() => setModal(null)}

@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, FileSignature, UserCog, ScrollText, BookOpen, MessagesSquare, type LucideIcon } from 'lucide-react';
+import { Activity, Users, Shield, Bell, LogOut, Settings, Sun, Moon, Menu, X, ChevronDown, User as UserIcon, Home, Building2, Car, Receipt, Video, Wrench, CalendarDays, Bot, ShieldAlert, ClipboardList, ScanFace, LayoutDashboard, AlertTriangle, ChevronRight, LayoutGrid, Package, ScanSearch, History, Users2, Siren, BellRing, DoorOpen, ClipboardCheck, Footprints, FileSpreadsheet, ConciergeBell, Cpu, CalendarCheck, Hammer, Megaphone, MoreHorizontal, FileSignature, UserCog, ScrollText, BookOpen, MessagesSquare, BarChart3, type LucideIcon } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { canSee, vaiTroHieuLuc } from '../auth/permissions';
@@ -93,6 +93,7 @@ const NAV: NavEntry[] = [
     { path: '/audit', icon: ScrollText, label: 'Nhật ký thao tác' },
     { path: '/agent-knowledge', icon: BookOpen, label: 'Kho tri thức AI' },
     { path: '/agent-history', icon: MessagesSquare, label: 'Lịch sử trợ lý AI' },
+    { path: '/agent-dashboard', icon: BarChart3, label: 'Thống kê trợ lý AI' },
   ] },
   // Mục cá nhân, đứng cuối; ROUTE_ROLES['/profile'] rỗng nên mọi vai trò đều thấy.
   { path: '/profile', icon: UserIcon, label: 'Hồ sơ của tôi' },

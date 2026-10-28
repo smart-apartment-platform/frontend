@@ -156,3 +156,27 @@ export async function apiFetchBlob(path: string): Promise<Blob> {
   if (!res.ok) throw await readError(res);
   return res.blob();
 }
+
+/**
+ * POST JSON và trả nguyên `Response` (để đọc luồng SSE). Cùng cách gắn token và gia hạn một
+ * lần khi 401 như `apiFetch`; HTTP lỗi trước khi mở luồng → ném `ApiError` (problem detail).
+ */
+export async function apiFetchStream(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  const send = () => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+    const token = tokens.access();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(`${BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body), signal });
+  };
+
+  let res = await send();
+  if (res.status === 401 && tokens.refresh() && await refreshOnce()) {
+    res = await send();
+  }
+  if (res.status === 401) {
+    tokens.clear();
+    onSessionLost();
+  }
+  if (!res.ok) throw await readError(res);
+  return res;
+}

@@ -16,6 +16,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   '/audit': ['ADMIN'],
   '/agent-knowledge': ['ADMIN'],
   '/agent-history': ['ADMIN'],
+  '/agent-dashboard': ['ADMIN'],
   '/residents': ['ADMIN', 'MANAGER'],
   '/apartments': ['ADMIN', 'MANAGER'],
   '/households': ['ADMIN', 'MANAGER'],
