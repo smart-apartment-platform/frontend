@@ -171,6 +171,8 @@ a { color: var(--primary-color); }
   display: inline-flex; align-items: center; justify-content: center; transition: all var(--transition-fast); cursor: pointer;
 }
 .btn-icon:hover { background: var(--surface-hover); color: var(--text-primary); border-color: var(--surface-border); }
+/* Phản hồi khi bấm: lún nhẹ (kiểu animate-ui press). transition `all` ở trên đã gồm transform. */
+.btn:active:not(:disabled), .btn-icon:active:not(:disabled) { transform: scale(.97); transition-duration: .08s; }
 
 /* Forms */
 .form-group { margin-bottom: 1.1rem; }
@@ -264,6 +266,10 @@ tbody tr:last-child td { border-bottom: none; }
 .tab { padding: 0.6rem 1.1rem; color: var(--text-secondary); font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; transition: all var(--transition-fast); white-space: nowrap; }
 .tab:hover { color: var(--text-primary); }
 .tab.active { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+/* <Tabs>: gạch chân trượt giữa các tab (components/ui/Tabs) thay cho viền dưới của tab đang chọn. */
+.tabs.tabs-animated { position: relative; }
+.tabs.tabs-animated .tab.active { border-bottom-color: transparent; }
+.tabs-indicator { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--primary-color); border-radius: 2px 2px 0 0; pointer-events: none; }
 button.tab { background: none; border: none; border-bottom: 2px solid transparent; font: inherit; display: inline-flex; align-items: center; gap: .5rem; }
 button.tab.active { border-bottom-color: var(--primary-color); }
 
@@ -549,20 +555,23 @@ a.stat-card:hover { border-color: var(--primary-color); }
 
 /* Modal */
 .modal-overlay { position: fixed; inset: 0; background: var(--overlay-color); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
-.modal { background: var(--surface-solid); border: 1px solid var(--surface-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); width: 100%; max-height: calc(100vh - 2rem); display: flex; flex-direction: column; animation: modalIn .2s cubic-bezier(.4, 0, .2, 1); }
+.modal { background: var(--surface-solid); border: 1px solid var(--surface-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); width: 100%; max-height: calc(100vh - 2rem); display: flex; flex-direction: column; }
 .modal-header { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--surface-border); }
 .modal-header h2 { margin: 0; font-size: 1.05rem; flex: 1; }
 .modal-body { padding: var(--space-5); overflow-y: auto; }
 .modal-footer { display: flex; justify-content: flex-end; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-top: 1px solid var(--surface-border); }
-@keyframes modalIn { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 640px) {
   .modal-overlay { align-items: flex-end; padding: 0; }
   .modal { max-width: 100% !important; border-radius: var(--radius-lg) var(--radius-lg) 0 0; max-height: 92vh; }
 }
 
 /* Toast */
-.toast-stack { position: fixed; right: 1rem; bottom: 1rem; z-index: 1100; display: grid; gap: .5rem; width: min(380px, calc(100vw - 2rem)); }
-.toast { display: flex; align-items: flex-start; gap: .65rem; padding: .75rem 1rem; border-radius: var(--radius-md); background: var(--surface-solid); border: 1px solid var(--surface-border); border-left: 4px solid var(--primary-color); box-shadow: var(--shadow-lg); font-size: var(--text-sm); animation: modalIn .2s ease-out; }
+.toast-stack { position: fixed; right: 1rem; bottom: 1rem; z-index: 1100; display: flex; flex-direction: column; width: min(380px, calc(100vw - 2rem)); }
+/* Khoảng cách nằm trong vỏ .toast-item để khi vỏ co về 0 thì khoảng cách cũng co theo. */
+.toast-item > .toast { margin-top: .5rem; }
+.toast { display: flex; align-items: flex-start; gap: .65rem; padding: .75rem 1rem; border-radius: var(--radius-md); background: var(--surface-solid); border: 1px solid var(--surface-border); border-left: 4px solid var(--primary-color); box-shadow: var(--shadow-lg); font-size: var(--text-sm); position: relative; overflow: hidden; }
+.toast > .toast-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: currentColor; opacity: .18; transform-origin: left; animation: toast-progress linear forwards; }
+@keyframes toast-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .toast.success { border-left-color: var(--success-color); } .toast.success > svg { color: var(--success-color); }
 .toast.error { border-left-color: var(--danger-color); } .toast.error > svg { color: var(--danger-color); }
 .toast.warning { border-left-color: var(--warning-color); } .toast.warning > svg { color: var(--warning-color); }
@@ -618,6 +627,27 @@ a.stat-card:hover { border-color: var(--primary-color); }
   .panel-body { padding: var(--space-4); }
   .page-header h1 { font-size: 1.3rem; }
 }
+/* Hiệu ứng xuất hiện nhẹ cho Panel / EmptyState / LoadingState / Alert (chỉ chạy lúc gắn vào DOM). */
+.ui-enter { animation: ui-enter .2s cubic-bezier(.215, .61, .355, 1); }
+.alert.ui-enter { animation-name: ui-enter-down; }
+/* Đang tải: chờ 150ms mới hiện để tải nhanh thì không nháy chữ "Đang tải…". */
+.loading-state.ui-enter { animation: fadeIn .2s ease-out .15s backwards; }
+@keyframes ui-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ui-enter-down { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Switch (components/ui/Switch): núm trượt do motion lo, ở đây chỉ vẽ khung. */
+.switch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; width: 36px; height: 20px; padding: 2px; border-radius: 999px; border: 1px solid var(--surface-border); background: var(--surface-hover); cursor: pointer; transition: background-color var(--transition-fast), border-color var(--transition-fast); }
+.switch[aria-checked='true'] { background: var(--primary-color); border-color: var(--primary-color); }
+.switch:disabled { opacity: .55; cursor: not-allowed; }
+.switch:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.switch-thumb { display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--surface-solid); box-shadow: var(--shadow-sm); }
+.switch[aria-checked='true'] .switch-thumb { background: #fff; }
+
+/* Tooltip dùng chung (TooltipLayer): hiện cho .btn-icon[aria-label] và [data-tooltip]. */
+.ui-tooltip { position: fixed; top: 0; left: 0; z-index: 1200; max-width: 260px; padding: .3rem .55rem; border-radius: var(--radius-sm); background: var(--text-primary); color: var(--surface-solid); font-size: var(--text-xs); font-weight: 500; line-height: 1.35; pointer-events: none; box-shadow: var(--shadow-md); white-space: normal; }
+
 @media (prefers-reduced-motion: reduce) {
-  .fade-in, .modal, .toast, .skeleton { animation: none; }
+  .fade-in, .modal, .toast, .skeleton, .ui-enter, .alert.ui-enter, .loading-state.ui-enter { animation: none; }
+  .toast > .toast-progress { display: none; }
+  .btn:active:not(:disabled), .btn-icon:active:not(:disabled) { transform: none; }
 }
