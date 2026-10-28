@@ -16,6 +16,9 @@ interface UserResponse {
   lockedUntil?: string | null;
   /** Trợ lý AI có mở cho tài khoản này không (backend cũ chưa có trường: coi như mở). */
   aiAgentEnabled?: boolean;
+  /** Ghi đè hạn mức AI theo ngày của tài khoản; null = theo vai trò. */
+  aiDailyMessageLimit?: number | null;
+  aiDailyTokenLimit?: number | null;
 }
 
 export type Role = 'ADMIN' | 'MANAGER' | 'RESIDENT' | 'SECURITY';
@@ -42,6 +45,8 @@ export interface Account {
   lockedUntil?: string | null;
   /** false = ADMIN đã khóa trợ lý AI của tài khoản này. */
   aiAgentEnabled?: boolean;
+  aiDailyMessageLimit?: number | null;
+  aiDailyTokenLimit?: number | null;
 }
 
 function toAccount(u: UserResponse): Account {
@@ -57,6 +62,8 @@ function toAccount(u: UserResponse): Account {
     // Bỏ khóa đã hết hạn: backend có thể chưa dọn cột khi chưa ai đăng nhập lại.
     lockedUntil: u.lockedUntil && new Date(u.lockedUntil) > new Date() ? u.lockedUntil : null,
     aiAgentEnabled: u.aiAgentEnabled ?? true,
+    aiDailyMessageLimit: u.aiDailyMessageLimit ?? null,
+    aiDailyTokenLimit: u.aiDailyTokenLimit ?? null,
   };
 }
 
@@ -77,6 +84,11 @@ export interface UpdateAccountInput {
   email?: string;
   role?: Role;
   status?: 'ACTIVE' | 'LOCKED';
+}
+
+export interface AiQuotaInput {
+  aiDailyMessageLimit: number | null;
+  aiDailyTokenLimit: number | null;
 }
 
 export const usersApi = {
@@ -117,10 +129,14 @@ export const usersApi = {
       }),
     ),
 
-  setAiAgent: async (id: string, enabled: boolean): Promise<Account> =>
-    toAccount(
-      await apiFetch<UserResponse>(`/identity/users/${id}`, { method: 'PATCH', body: { aiAgentEnabled: enabled } }),
-    ),
+  lockAi: (id: string): Promise<void> =>
+    apiFetch<void>(`/identity/users/${id}/ai/lock`, { method: 'POST' }),
+
+  unlockAi: (id: string): Promise<void> =>
+    apiFetch<void>(`/identity/users/${id}/ai/unlock`, { method: 'POST' }),
+
+  setAiQuota: async (id: string, q: AiQuotaInput): Promise<Account> =>
+    toAccount(await apiFetch<UserResponse>(`/identity/users/${id}/ai/quota`, { method: 'PUT', body: q })),
 
   remove: (id: string): Promise<void> =>
     apiFetch<void>(`/identity/users/${id}`, { method: 'DELETE' }),

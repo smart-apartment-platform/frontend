@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
-import type { ActionCard, Citation } from '../../api/agent';
+import type { ActionCard, ChatUsage, Citation } from '../../api/agent';
 
 export type Msg = {
   key: string;
@@ -20,6 +20,9 @@ type Ctx = {
   setSending: Dispatch<SetStateAction<boolean>>;
   /** Mỗi lần đổi cuộc trò chuyện tăng một nấc; phản hồi mang token cũ bị bỏ. */
   token: MutableRefObject<number>;
+  /** Mức dùng trong ngày từ phản hồi gần nhất; null khi chưa có. */
+  usage: ChatUsage | null;
+  setUsage: Dispatch<SetStateAction<ChatUsage | null>>;
 };
 
 const AgentChatCtx = createContext<Ctx | null>(null);
@@ -29,9 +32,10 @@ export function AgentChatProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [usage, setUsage] = useState<ChatUsage | null>(null);
   const token = useRef(0);
   return (
-    <AgentChatCtx.Provider value={{ messages, setMessages, conversationId, setConversationId, sending, setSending, token }}>
+    <AgentChatCtx.Provider value={{ messages, setMessages, conversationId, setConversationId, sending, setSending, token, usage, setUsage }}>
       {children}
     </AgentChatCtx.Provider>
   );

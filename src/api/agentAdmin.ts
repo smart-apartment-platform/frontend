@@ -59,6 +59,17 @@ export interface ConversationParams {
   size?: number;
 }
 
+export interface AiUsage {
+  userId: string;
+  date: string;
+  messagesToday: number;
+  tokensToday: number;
+  messageLimit: number;
+  tokenLimit: number;
+  limitSource: 'ROLE' | 'ACCOUNT';
+  per5MinLimit: number;
+}
+
 export const agentAdminApi = {
   knowledge: () => apiFetch<KnowledgeOverview>('/agent/admin/knowledge'),
 
@@ -79,6 +90,8 @@ export const agentAdminApi = {
     }
     return apiFetch<AgentConversationPage>(`/agent/admin/conversations?${qs}`);
   },
+
+  usage: (userId: string) => apiFetch<AiUsage>(`/agent/admin/usage?userId=${encodeURIComponent(userId)}`),
 
   conversation: (id: string) => apiFetch<AgentConversationDetail>(`/agent/admin/conversations/${id}`),
 };

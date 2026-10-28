@@ -22,7 +22,7 @@ const nextKey = () => `m${++seq}`;
 export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onClose?: () => void }) {
   const { user } = useAuth();
   const vaiTro = UU_TIEN.find(r => user?.roles.includes(r)) ?? 'RESIDENT';
-  const { messages, setMessages, conversationId, setConversationId, sending, setSending, token } = useAgentChat();
+  const { messages, setMessages, conversationId, setConversationId, sending, setSending, token, usage, setUsage } = useAgentChat();
   const [input, setInput] = useState('');
   const [showList, setShowList] = useState(false);
   const [list, setList] = useState<ConversationSummary[] | null>(null);
@@ -44,6 +44,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
       const r = await agentApi.chat(conversationId, text);
       if (tok !== token.current) return;
       setConversationId(r.conversationId);
+      if (r.usage) setUsage(r.usage);
       setMessages(cur => [...cur, { key: nextKey(), from: 'bot', text: r.reply, cards: r.cards, citations: r.citations, tools: r.toolsUsed }]);
     } catch (e) {
       if (tok !== token.current) return;
@@ -153,6 +154,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
           <span className="ag-count">{input.length}/{MAX_CHAR}</span>
           <button type="submit" className="btn btn-primary btn-sm" disabled={sending || !input.trim()} aria-label="Gửi tin nhắn"><Send className="w-4 h-4" /> Gửi</button>
         </div>
+        {usage && <div className="ag-count">Hôm nay: {usage.messagesToday}/{usage.messageLimit} lượt</div>}
       </form>
     </section>
   );

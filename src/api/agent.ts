@@ -6,8 +6,10 @@ export const loiAgent = (e: unknown) =>
 
 export interface ActionCard { actionId: string; tieuDe: string; dongMoTa: string[]; hetHanLuc: string }
 export interface Citation { headingPath: string; score: number }
+export interface ChatUsage { messagesToday: number; messageLimit: number; tokensToday: number; tokenLimit: number }
 export interface ChatReply {
   conversationId: string; reply: string; cards: ActionCard[]; citations: Citation[]; toolsUsed: string[]; refused: boolean;
+  usage?: ChatUsage | null;
 }
 export interface ConversationSummary {
   id: string; userId?: string; username?: string; roles?: string[];
