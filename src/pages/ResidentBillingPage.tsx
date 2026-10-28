@@ -8,7 +8,7 @@ import {
   type GiaoDich, type HoaDon, type TrangThaiHoaDon, type HoaDonCuaToi,
 } from '../api/phiCuaToi';
 import { ApiError } from '../api/client';
-import { Alert, Badge, EmptyState, LoadingState, PageHeader, Panel, type Tone } from '../components/ui';
+import { Alert, Badge, EmptyState, LoadingState, PageHeader, Panel, Tabs, type Tone } from '../components/ui';
 import '../styles/cu-dan.css';
 
 /**
@@ -176,14 +176,10 @@ export default function ResidentBillingPage() {
 
       {loi && <Alert tone="danger" onClose={() => setLoi(null)}>{loi}</Alert>}
 
-      <div className="tabs m-0" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'phi'} className={`tab ${tab === 'phi' ? 'active' : ''}`} onClick={() => setTab('phi')}>
-          <Receipt className="w-4 h-4" /> Khoản phí
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'giaoDich'} className={`tab ${tab === 'giaoDich' ? 'active' : ''}`} onClick={() => setTab('giaoDich')}>
-          <History className="w-4 h-4" /> Lịch sử giao dịch
-        </button>
-      </div>
+      <Tabs className="m-0" value={tab} onChange={setTab} items={[
+        { id: 'phi', label: <><Receipt className="w-4 h-4" /> Khoản phí</> },
+        { id: 'giaoDich', label: <><History className="w-4 h-4" /> Lịch sử giao dịch</> },
+      ]} />
 
       {tab === 'phi' && (
         <div className="stack">

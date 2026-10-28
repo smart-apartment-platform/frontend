@@ -4,7 +4,7 @@ import { parcelsApi, type Parcel } from '../api/parcels';
 import { ApiError } from '../api/client';
 import { startTicker } from '../components/emergency/pollTicker';
 import { NAV_BADGES_REFRESH } from '../components/useNavBadges';
-import { Alert, Badge, EmptyState, LoadingState, Panel, useToast } from '../components/ui';
+import { Alert, Badge, EmptyState, LoadingState, Panel, Tabs, useToast } from '../components/ui';
 
 function timeText(value: string) { return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }); }
 
@@ -51,10 +51,10 @@ export function ResidentParcelSection() {
 
   return <Panel title="Hàng gửi tại chốt bảo vệ" icon={<Package className="w-4 h-4 text-accent" />}
     footer={<p className="text-xs text-muted m-0 flex-1">Bấm “Xác nhận lấy hàng” khi bạn chuẩn bị xuống quầy — bảo vệ sẽ thấy và chuẩn bị sẵn hàng cho bạn.</p>}>
-    <div className="tabs" role="tablist">
-      <button role="tab" type="button" aria-selected={tab === 'pending'} className={`tab ${tab === 'pending' ? 'active' : ''}`} onClick={() => setTab('pending')}>Chưa nhận{pending.length ? ` (${pendingKien} kiện)` : ''}</button>
-      <button role="tab" type="button" aria-selected={tab === 'done'} className={`tab ${tab === 'done' ? 'active' : ''}`} onClick={() => setTab('done')}>Đã nhận</button>
-    </div>
+    <Tabs value={tab} onChange={setTab} items={[
+      { id: 'pending', label: `Chưa nhận${pending.length ? ` (${pendingKien} kiện)` : ''}` },
+      { id: 'done', label: 'Đã nhận' },
+    ]} />
     {loadError && <Alert tone="danger" action={<button className="btn btn-secondary btn-sm" onClick={() => void load()}><RefreshCw className="w-4 h-4" /> Thử lại</button>}>{loadError}</Alert>}
     {!loaded ? <LoadingState label="Đang tải đơn hàng…" />
       : list.length === 0 ? (loadError ? null : <EmptyState icon={<Package className="w-5 h-5" />} title={tab === 'pending' ? 'Không có hàng nào đang chờ bạn' : 'Chưa có đơn nào đã nhận'} description={tab === 'pending' ? 'Khi bảo vệ nhận hàng giúp bạn, đơn sẽ hiện ở đây.' : undefined} />)

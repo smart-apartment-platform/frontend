@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { usersApi, type Account } from '../api/users';
-import { PageHeader, Panel, Alert, Badge, EmptyState, Skeleton, StatCard, SearchBox, useToast, useConfirm } from '../components/ui';
+import { PageHeader, Panel, Alert, Badge, EmptyState, Skeleton, StatCard, SearchBox, Tabs, useToast, useConfirm } from '../components/ui';
 import { DetailModal, EditModal, CreateModal, RoleBadge, StatusBadge } from './AccountModals';
 import { PermissionModal } from './AccountPermissionModal';
 import { AiQuotaModal } from './AccountAiQuotaModal';
@@ -358,15 +358,11 @@ export function AccountManagementPage() {
         </Alert>
       )}
 
-      <div className="tabs m-0" role="tablist" aria-label="Loại tài khoản">
-        {TABS.map(t => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
-            className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => doiTab(t.id)}>
-            {t.label}
-            {!loading && <span className="text-xs text-muted">({accounts.filter(a => thuocTab(a, t.id)).length})</span>}
-          </button>
-        ))}
-      </div>
+      <Tabs className="m-0" aria-label="Loại tài khoản" value={tab} onChange={doiTab}
+        items={TABS.map(t => ({ id: t.id, label: <>
+          {t.label}
+          {!loading && <span className="text-xs text-muted">({accounts.filter(a => thuocTab(a, t.id)).length})</span>}
+        </> }))} />
 
       <div role="tabpanel" className="stack-lg">
         {/* Ba thẻ, đều đếm từ dữ liệu thật. Đã bỏ thẻ "Trực tuyến (24h)" và hai mức tăng
