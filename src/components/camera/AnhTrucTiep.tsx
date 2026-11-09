@@ -12,7 +12,8 @@ const CHU_KY_MS = 1000;
  * khung cũ khi đã tải xong, nên không nháy trắng; lỗi thì giữ thông báo "Không có tín hiệu"
  * và vẫn thử lại ở chu kỳ sau (camera có thể vừa khởi động lại).
  */
-export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; height?: number }) {
+/** `height` null: giữ khung 16:9 của `.camera-stage` (khung lớn ở trang Quét mặt). */
+export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; height?: number | null }) {
   const khungRef = useRef<HTMLDivElement>(null);
   const [dangHien, setDangHien] = useState(false);
   const [anh, setAnh] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; heig
   anhRef.current = anh;
   useEffect(() => () => { if (anhRef.current) URL.revokeObjectURL(anhRef.current); }, []);
 
-  return <div ref={khungRef} className="camera-stage live-frame" style={{ height }}>
+  return <div ref={khungRef} className={`camera-stage${height == null ? '' : ' live-frame'}`} style={height == null ? undefined : { height }}>
     {anh && !matTinHieu && <img src={anh} alt="Ảnh trực tiếp từ camera" />}
     {(matTinHieu || !anh) && <div className={`camera-overlay ${matTinHieu ? 'is-danger' : ''}`} role="status">
       <VideoOff className="w-6 h-6" />
