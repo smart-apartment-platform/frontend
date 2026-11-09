@@ -11,6 +11,7 @@ import { useTrongCa } from '../auth/useTrongCa';
 import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import { BangMoCua } from '../components/door/BangMoCua';
 import { gatesApi, type Gate } from '../api/gates';
+import { AnhTrucTiep } from '../components/camera/AnhTrucTiep';
 
 /** Nhịp gửi khung hình: 2 khung/giây, đúng nhịp backend thiết kế cho kiosk. */
 const NHIP_MS = 500;
@@ -201,7 +202,10 @@ export function QuetMatPage() {
   const choDaGhiRef = useRef(new Set<string>());
 
   /* ── Camera: mở khi vào trang, TẮT HẲN khi rời trang ── */
+  // Cổng dùng camera IP / chưa có camera: không xin webcam của máy này — khung giữa hiện
+  // ảnh camera của cổng (hoặc thông báo), mở webcam chỉ làm người dùng tưởng đó là camera cổng.
   useEffect(() => {
+    if (!quetDuoc) { setLoiCamera(null); return; }
     let huy = false;
     let stream: MediaStream | null = null;
 
@@ -225,7 +229,7 @@ export function QuetMatPage() {
       huy = true;
       stream?.getTracks().forEach(t => t.stop());
     };
-  }, []);
+  }, [quetDuoc]);
 
   /* ── Vẽ khung quanh mặt ── */
   const veKhung = useCallback(() => {
@@ -556,7 +560,14 @@ export function QuetMatPage() {
             </div>
 
             {/* Khung hình + lớp vẽ */}
-            <div className="camera-stage">
+            {camCong?.loai === 'RTSP' ? <AnhTrucTiep cameraId={camCong.id} height={null} /> : !quetDuoc ? (
+              <div className="camera-stage">
+                <div className="camera-overlay" role="status">
+                  <CameraOff className="w-10 h-10" />
+                  <div>Cổng này chưa có camera.</div>
+                </div>
+              </div>
+            ) : <div className="camera-stage">
               <video ref={videoRef} autoPlay playsInline muted />
               <canvas ref={overlayRef} />
               {loiCamera && (
@@ -565,7 +576,7 @@ export function QuetMatPage() {
                   <div>{loiCamera}</div>
                 </div>
               )}
-            </div>
+            </div>}
 
             {canhBao && <Alert tone="danger">{canhBao}</Alert>}
 
