@@ -24,9 +24,42 @@ function errorText(error: unknown) {
   return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
 }
 
+/** URL đã che do backend trả: `rtsp://user:***@ip[:port]/duong-dan` → tài khoản, cổng, đường dẫn. */
+const RTSP_TACH = /^rtsp:\/\/([^:/@]+):.*@[^:/@]+(?::(\d+))?\/(.+)$/;
+/** Luồng hay gặp; còn lại chọn "Khác" và gõ đường dẫn. */
+const LUONG_MAU = [
+  { v: 'stream2', l: 'stream2 — Tapo, nhẹ (nên dùng)' },
+  { v: 'stream1', l: 'stream1 — Tapo, nét' },
+  { v: 'Streaming/Channels/102', l: 'Hikvision — luồng phụ' },
+  { v: 'Streaming/Channels/101', l: 'Hikvision — luồng chính' },
+  { v: 'cam/realmonitor?channel=1&subtype=1', l: 'Dahua/Imou — luồng phụ' },
+];
+
 /* ─── Form Modal ─── */
 function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () => void; onSave: (c: Camera) => void }) {
   const isEdit = !!cam;
+  const tach = cam?.rtspUrl ? RTSP_TACH.exec(cam.rtspUrl) : null;
+  const [taiKhoan, setTaiKhoan] = useState(tach?.[1] ?? '');
+  const [matKhau, setMatKhau] = useState('');
+  const [cong, setCong] = useState(tach?.[2] ?? '554');
+  const [luong, setLuong] = useState(tach?.[3] ?? 'stream2');
+  const luongKhac = !LUONG_MAU.some(o => o.v === luong);
+  /** Camera đã có URL: để trống mật khẩu = gửi `***`, backend giữ mật khẩu cũ. */
+  const daCoMatKhau = !!tach;
+
+  /** null = không xem trực tiếp (bỏ trống tài khoản). */
+  function ghepRtsp(): { url: string | null } | { loi: string } {
+    const user = taiKhoan.trim();
+    if (!user) return matKhau ? { loi: 'Nhập tài khoản camera.' } : { url: null };
+    const ip = form.ipAddress.trim();
+    if (!/^[A-Za-z0-9.-]+$/.test(ip) || ip.endsWith('.')) return { loi: 'Nhập đủ địa chỉ IP của camera.' };
+    if (/[:/@]/.test(user)) return { loi: 'Tài khoản camera không được chứa : / @' };
+    if (!matKhau && !daCoMatKhau) return { loi: 'Nhập mật khẩu camera.' };
+    if (!/^\d{1,5}$/.test(cong.trim())) return { loi: 'Cổng RTSP phải là số (thường là 554).' };
+    const duongDan = luong.trim().replace(/^\/+/, '');
+    if (!duongDan) return { loi: 'Nhập đường dẫn luồng của camera.' };
+    return { url: `rtsp://${user}:${matKhau || '***'}@${ip}:${cong.trim()}/${duongDan}` };
+  }
   const [form, setForm] = useState<CameraInput>({
     name: cam?.name ?? '',
     location: cam?.location ?? '',
@@ -34,7 +67,7 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
     ipAddress: cam?.ipAddress ?? '192.168.1.',
     resolution: cam?.resolution ?? '1080p',
     brand: cam?.brand ?? 'Hikvision',
-    rtspUrl: cam?.rtspUrl ?? '',
+    rtspUrl: null,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -42,10 +75,12 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const rtsp = ghepRtsp();
+    if ('loi' in rtsp) { setError(rtsp.loi); return; }
     setSaving(true);
     setError('');
     try {
-      const body = { ...form, rtspUrl: form.rtspUrl?.trim() || null };
+      const body = { ...form, rtspUrl: rtsp.url };
       const result = isEdit ? await camerasApi.update(cam!.id, body) : await camerasApi.create(body);
       onSave(result);
       onClose();
@@ -81,10 +116,36 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
             </Field>
           ))}
 
-          <Field label="URL RTSP (xem trực tiếp)" htmlFor="cam-rtspUrl" className="span-2"
-            hint={isEdit && cam?.rtspUrl ? 'Giữ nguyên *** để dùng mật khẩu cũ. Để trống để tắt xem trực tiếp.' : 'VD: rtsp://admin:matkhau@192.168.1.64:554/Streaming/Channels/101. Để trống nếu chỉ theo dõi trạng thái.'}>
-            <input id="cam-rtspUrl" className="form-input mono" type="text" autoComplete="off" placeholder="rtsp://user:pass@ip:554/..." value={form.rtspUrl ?? ''} onChange={e => set('rtspUrl', e.target.value)} />
-          </Field>
+          <fieldset className="form-group span-2 m-0">
+            <legend className="form-label">Xem trực tiếp (RTSP)</legend>
+            <div className="text-xs text-muted mb-2">
+              Tài khoản camera tạo trong app của hãng (Tapo: Cài đặt nâng cao → Tài khoản camera). Bỏ trống tài khoản nếu chỉ theo dõi trạng thái.
+            </div>
+            <div className="form-grid">
+              <Field label="Tài khoản" htmlFor="cam-taiKhoan" className="m-0">
+                <input id="cam-taiKhoan" className="form-input" type="text" autoComplete="off" value={taiKhoan} onChange={e => setTaiKhoan(e.target.value)} />
+              </Field>
+              <Field label="Mật khẩu" htmlFor="cam-matKhau" className="m-0"
+                hint={daCoMatKhau ? 'Để trống = giữ mật khẩu cũ.' : undefined}>
+                <input id="cam-matKhau" className="form-input" type="password" autoComplete="new-password"
+                  placeholder={daCoMatKhau ? '••••••' : ''} value={matKhau} onChange={e => setMatKhau(e.target.value)} />
+              </Field>
+              <Field label="Luồng" htmlFor="cam-luong" className="m-0">
+                <select id="cam-luong" className="form-input" value={luongKhac ? '' : luong} onChange={e => setLuong(e.target.value)}>
+                  {LUONG_MAU.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
+                  <option value="">Khác (tự nhập đường dẫn)</option>
+                </select>
+              </Field>
+              <Field label="Cổng RTSP" htmlFor="cam-cong" className="m-0">
+                <input id="cam-cong" className="form-input" type="text" inputMode="numeric" value={cong} onChange={e => setCong(e.target.value)} />
+              </Field>
+              {luongKhac && (
+                <Field label="Đường dẫn luồng" htmlFor="cam-duongDan" className="span-2 m-0" hint="Phần sau ip:cổng/ trong URL RTSP của hãng.">
+                  <input id="cam-duongDan" className="form-input mono" type="text" autoComplete="off" placeholder="VD: live/ch0" value={luong} onChange={e => setLuong(e.target.value)} />
+                </Field>
+              )}
+            </div>
+          </fieldset>
 
           <fieldset className="form-group span-2 m-0">
             <legend className="form-label">Trạng thái kết nối</legend>

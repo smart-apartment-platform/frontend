@@ -68,11 +68,14 @@ export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; heig
       autoPlay muted playsInline aria-label="Video trực tiếp từ camera"
       // React không ghi thuộc tính `muted` ra DOM nên Chrome chặn autoPlay: tự tắt tiếng + play.
       onCanPlay={e => { e.currentTarget.muted = true; void e.currentTarget.play().catch(() => {}); }}
-      // Luồng trực tiếp: bộ đệm dồn quá 1 giây thì nhảy tới khung mới nhất, không xem lại quá khứ.
+      // Luồng trực tiếp: chậm hơn 1,5 giây thì phát nhanh 15% cho đuổi kịp, dưới 0,6 giây thì về
+      // tốc độ thường. KHÔNG tua (currentTime): mỗi lần tua Chrome giải mã lại từ khung gốc,
+      // đo được ~3000 lần tua/25 giây — hình đứng một khung mà độ trễ vẫn kẹt 3 giây.
       onTimeUpdate={e => {
         const v = e.currentTarget;
-        const cuoi = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
-        if (cuoi - v.currentTime > 1) v.currentTime = cuoi - 0.2;
+        const tre = (v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0) - v.currentTime;
+        if (tre > 1.5) v.playbackRate = 1.15;
+        else if (tre < 0.6) v.playbackRate = 1;
       }}
       onPlaying={() => setDangPhat(true)}
       onError={() => { setDangPhat(false); setMatTinHieu(true); }}
