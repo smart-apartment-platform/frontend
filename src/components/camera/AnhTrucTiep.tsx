@@ -3,6 +3,7 @@ import { VideoOff } from 'lucide-react';
 import '../../styles/security.css';
 
 const THU_LAI_MS = 3000;
+const DUNG_HINH_MS = 5000;
 
 /**
  * Video trực tiếp của một camera RTSP qua go2rtc (plan 2026-10-19 C7): phát `stream.mp4`
@@ -46,8 +47,24 @@ export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; heig
   const phat = dangHien && tabMo && !matTinHieu;
   useEffect(() => { if (!phat) setDangPhat(false); }, [phat]);
 
+  // Camera rớt giữa chừng thì luồng MP4 chỉ ngừng đổ dữ liệu: thẻ <video> đứng ở khung cuối,
+  // không báo error/ended. Hình không chạy tiếp quá 5 giây = mất luồng, gắn lại để kết nối mới.
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (!phat) return;
+    let truoc = -1;
+    let dungTu = Date.now();
+    const t = window.setInterval(() => {
+      const v = videoRef.current;
+      if (!v) return;
+      if (v.currentTime !== truoc) { truoc = v.currentTime; dungTu = Date.now(); return; }
+      if (Date.now() - dungTu > DUNG_HINH_MS) { setDangPhat(false); setMatTinHieu(true); }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phat, lan]);
+
   return <div ref={khungRef} className={`camera-stage${height == null ? '' : ' live-frame'}`} style={height == null ? undefined : { height }}>
-    {phat && <video key={`${cameraId}-${lan}`} src={`/go2rtc/api/stream.mp4?src=${encodeURIComponent(cameraId)}`}
+    {phat && <video key={`${cameraId}-${lan}`} ref={videoRef} src={`/go2rtc/api/stream.mp4?src=${encodeURIComponent(cameraId)}`}
       autoPlay muted playsInline aria-label="Video trực tiếp từ camera"
       // React không ghi thuộc tính `muted` ra DOM nên Chrome chặn autoPlay: tự tắt tiếng + play.
       onCanPlay={e => { e.currentTarget.muted = true; void e.currentTarget.play().catch(() => {}); }}
