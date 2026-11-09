@@ -5,10 +5,11 @@ import { Alert, EmptyState, Field, Modal, PageHeader, SearchBox, Skeleton, StatC
 import { useTrongCa } from '../auth/useTrongCa';
 import { useQuyen } from '../auth/useQuyen';
 import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
+import { AnhTrucTiep } from '../components/camera/AnhTrucTiep';
 import {
   Video, Plus, Trash2, Save, RefreshCw, AlertTriangle,
   MapPin, Settings, Server, Activity, WifiOff, Settings2,
-  VideoOff, Cctv,
+  VideoOff, Cctv, Maximize2,
 } from 'lucide-react';
 import '../styles/security.css';
 
@@ -33,6 +34,7 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
     ipAddress: cam?.ipAddress ?? '192.168.1.',
     resolution: cam?.resolution ?? '1080p',
     brand: cam?.brand ?? 'Hikvision',
+    rtspUrl: cam?.rtspUrl ?? '',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +45,8 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
     setSaving(true);
     setError('');
     try {
-      const result = isEdit ? await camerasApi.update(cam!.id, form) : await camerasApi.create(form);
+      const body = { ...form, rtspUrl: form.rtspUrl?.trim() || null };
+      const result = isEdit ? await camerasApi.update(cam!.id, body) : await camerasApi.create(body);
       onSave(result);
       onClose();
     } catch (err) { setError(errorText(err)); }
@@ -69,14 +72,19 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
           ].map(f => (
             <Field key={f.k} label={f.l} htmlFor={`cam-${f.k}`} required={f.r} className={f.span ? 'span-2' : ''}>
               {f.select ? (
-                <select id={`cam-${f.k}`} className="form-input" value={form[f.k as keyof CameraInput]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required>
+                <select id={`cam-${f.k}`} className="form-input" value={form[f.k as keyof CameraInput] ?? ''} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required>
                   {f.select.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
                 </select>
               ) : (
-                <input id={`cam-${f.k}`} className="form-input" type="text" placeholder={f.p} value={form[f.k as keyof CameraInput]} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required={!!f.r} />
+                <input id={`cam-${f.k}`} className="form-input" type="text" placeholder={f.p} value={form[f.k as keyof CameraInput] ?? ''} onChange={e => set(f.k as keyof CameraInput, e.target.value)} required={!!f.r} />
               )}
             </Field>
           ))}
+
+          <Field label="URL RTSP (xem trực tiếp)" htmlFor="cam-rtspUrl" className="span-2"
+            hint={isEdit && cam?.rtspUrl ? 'Giữ nguyên *** để dùng mật khẩu cũ. Để trống để tắt xem trực tiếp.' : 'VD: rtsp://admin:matkhau@192.168.1.64:554/Streaming/Channels/101. Để trống nếu chỉ theo dõi trạng thái.'}>
+            <input id="cam-rtspUrl" className="form-input mono" type="text" autoComplete="off" placeholder="rtsp://user:pass@ip:554/..." value={form.rtspUrl ?? ''} onChange={e => set('rtspUrl', e.target.value)} />
+          </Field>
 
           <fieldset className="form-group span-2 m-0">
             <legend className="form-label">Trạng thái kết nối</legend>
@@ -122,6 +130,18 @@ function DeleteModal({ cam, onClose, onConfirm }: { cam: Camera; onClose: () => 
   );
 }
 
+/* ─── Xem phóng to ─── */
+function XemCameraModal({ cam, onClose }: { cam: Camera; onClose: () => void }) {
+  return (
+    <Modal title={cam.name} icon={<Cctv className="w-5 h-5 text-accent" />} onClose={onClose} width={1100}>
+      <div className="stack-sm">
+        <AnhTrucTiep cameraId={cam.id} height={null} />
+        <div className="row text-sm text-muted"><MapPin className="w-4 h-4" /> {cam.location} · <span className="mono">{cam.ipAddress}</span> · {cam.resolution}</div>
+      </div>
+    </Modal>
+  );
+}
+
 /* ─── Main Page ─── */
 export function CameraManagementPage() {
   const { ngoaiCa } = useTrongCa();
@@ -133,7 +153,7 @@ export function CameraManagementPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [error, setError] = useState('');
-  const [modal, setModal] = useState<'create' | 'edit' | 'delete' | null>(null);
+  const [modal, setModal] = useState<'create' | 'edit' | 'delete' | 'view' | null>(null);
   const [selected, setSelected] = useState<Camera | null>(null);
   const toast = useToast();
   const [refreshing, setRefreshing] = useState(false);
@@ -178,11 +198,12 @@ export function CameraManagementPage() {
       {modal === 'create' && <CameraFormModal onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'edit' && selected && <CameraFormModal cam={selected} onClose={() => setModal(null)} onSave={handleSave} />}
       {modal === 'delete' && selected && <DeleteModal cam={selected} onClose={() => setModal(null)} onConfirm={handleDelete} />}
+      {modal === 'view' && selected && <XemCameraModal cam={selected} onClose={() => setModal(null)} />}
 
       <PageHeader
         icon={<Cctv className="w-5 h-5" />}
         title="Hệ thống Camera An Ninh"
-        subtitle="Theo dõi trạng thái cấu hình camera an ninh trong khu vực"
+        subtitle="Xem trực tiếp và theo dõi trạng thái camera an ninh trong khu vực"
         actions={<>
           <button className="btn btn-secondary" onClick={handleRefresh}>
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} /> Làm mới danh sách
@@ -239,10 +260,15 @@ export function CameraManagementPage() {
               <div key={cam.id} className="cctv-card fade-in">
                 {/* The "Video Feed" area */}
                 <div className={`cctv-feed ${isOnline ? 'online' : ''}`}>
-                  {isOnline ? (
+                  {cam.rtspUrl ? (
+                    <button type="button" className="cctv-play" aria-label={`Phóng to camera ${cam.name}`} onClick={() => { setSelected(cam); setModal('view'); }}>
+                      <AnhTrucTiep cameraId={cam.id} height={null} />
+                      <span className="cctv-zoom"><Maximize2 className="w-4 h-4" /></span>
+                    </button>
+                  ) : isOnline ? (
                     <div>
                       <Video className="w-16 h-16" />
-                      <div className="text-xs mt-2">Đã cấu hình · Chưa có luồng trực tiếp</div>
+                      <div className="text-xs mt-2">Chưa có URL RTSP · Vào cài đặt để xem trực tiếp</div>
                     </div>
                   ) : (
                     <div className="cctv-nosignal">
