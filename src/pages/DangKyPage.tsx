@@ -5,6 +5,7 @@ import { RefreshCw, UserPlus } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { authApi } from '../api/auth';
 import { Alert, Field } from '../components/ui';
+import { AuthShell } from '../components/AuthShell';
 import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
 import { loiMatKhau } from '../components/passwordPolicy';
 import '../styles/quan-tri.css';
@@ -38,8 +39,7 @@ export function DangKyPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="fade-in solid-panel login-card wide">
+    <AuthShell wide>
         <div className="login-brand">
           <span className="login-logo"><UserPlus className="w-6 h-6" /></span>
           <div>
@@ -79,7 +79,6 @@ export function DangKyPage() {
         </form>
         )}
         <p className="auth-foot">Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
-      </div>
-    </main>
+    </AuthShell>
   );
 }

@@ -7,6 +7,7 @@ import { LoginError } from '../api/auth';
 import { useAuth } from '../auth/useAuth';
 import { canSee, landingPath } from '../auth/permissions';
 import { Alert, Field } from '../components/ui';
+import { AuthShell } from '../components/AuthShell';
 import '../styles/quan-tri.css';
 import '../styles/ho-so.css';
 
@@ -74,8 +75,7 @@ export function LoginPage() {
   };
 
   return (
-    <main className="login-page">
-      <div className="fade-in solid-panel login-card">
+    <AuthShell>
 
         <div className="login-brand">
           <span className="login-logo"><Shield className="w-6 h-6" /></span>
@@ -135,7 +135,6 @@ export function LoginPage() {
         <p className="auth-foot">
           Có mã mời từ chủ hộ? <Link to="/dang-ky">Tạo tài khoản</Link>
         </p>
-      </div>
-    </main>
+    </AuthShell>
   );
 }
