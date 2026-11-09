@@ -12,7 +12,7 @@ import {
   type CccdOcrResult,
 } from '../api/residents';
 import { DangKyKhuonMat } from '../components/DangKyKhuonMat';
-import { Alert, Field, LoadingState, PageHeader, Panel, useToast } from '../components/ui';
+import { Alert, Field, LoadingState, PageHeader, Panel, Tabs, useToast } from '../components/ui';
 import { CccdImagePicker, ThongTinCccdDaXacThuc, ThongTinDong, TrangThaiXacThuc, TruongVanBanOcr } from './ProfileCccd';
 import { ProfileChangeRequest } from './ProfileChangeRequest';
 import { ProfileEmailNotification } from './ProfileEmailNotification';
@@ -282,16 +282,10 @@ export function ProfilePage() {
         </div>
 
         <div className="hs-tabs">
-          <div className="tabs" role="tablist" aria-label="Mục hồ sơ">
-            {TABS.filter(t => t.show).map(t => (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.key}
-                className={`tab ${tab === t.key ? 'active' : ''}`}
-                onClick={() => setTab(t.key)}
-              >
+          <Tabs aria-label="Mục hồ sơ" value={tab} onChange={setTab}
+            items={TABS.filter(t => t.show).map(t => ({
+              id: t.key,
+              label: <>
                 {t.icon} {t.label}
                 {/* Chấm báo nếu CCCD chưa xác thực */}
                 {t.key === 'cccd' && hoSoCuDan && hoSoCuDan.verificationStatus !== 'VERIFIED' && (
@@ -300,9 +294,8 @@ export function ProfilePage() {
                     aria-label="Chưa xác thực"
                   />
                 )}
-              </button>
-            ))}
-          </div>
+              </>,
+            }))} />
         </div>
 
         <div className="hs-body">

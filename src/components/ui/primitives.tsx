@@ -1,4 +1,7 @@
 import { Link } from 'react-router-dom';
+import { useMemo } from 'react';
+import { CountingNumber } from './CountingNumber';
+import { tachSo } from './countingFormat';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, Loader2, Search, X } from 'lucide-react';
 
 export type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
@@ -22,7 +25,7 @@ export function PageHeader({ title, subtitle, icon, actions }: { title: React.Re
 /** Khung nội dung có tiêu đề. `flush` = bỏ padding thân (cho bảng sát mép). */
 export function Panel({ title, icon, actions, footer, flush, className = '', children }: { title?: React.ReactNode; icon?: React.ReactNode; actions?: React.ReactNode; footer?: React.ReactNode; flush?: boolean; className?: string; children: React.ReactNode }) {
   return (
-    <section className={`panel ${className}`}>
+    <section className={`panel ui-enter ${className}`}>
       {(title || actions) && (
         <div className="panel-header">
           {title && <h2>{icon}{title}</h2>}
@@ -41,7 +44,7 @@ export function Badge({ tone = 'primary', dot, children }: { tone?: Tone; dot?: 
 
 export function EmptyState({ icon, title, description, action }: { icon?: React.ReactNode; title: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="empty-state">
+    <div className="empty-state ui-enter">
       {icon && <div className="empty-icon">{icon}</div>}
       <div className="empty-title">{title}</div>
       {description && <div className="empty-desc">{description}</div>}
@@ -51,7 +54,7 @@ export function EmptyState({ icon, title, description, action }: { icon?: React.
 }
 
 export function LoadingState({ label = 'Đang tải dữ liệu…' }: { label?: string }) {
-  return <div className="loading-state" role="status"><Loader2 className="w-5 h-5 spin" />{label}</div>;
+  return <div className="loading-state ui-enter" role="status"><Loader2 className="w-5 h-5 spin" />{label}</div>;
 }
 
 /** Khung xám nhấp nháy giữ chỗ khi đang tải; `lines` dòng chữ giả. */
@@ -65,7 +68,7 @@ const ALERT_ICON = { danger: AlertCircle, warning: AlertTriangle, success: Check
 export function Alert({ tone = 'info', title, children, onClose, action }: { tone?: 'danger' | 'warning' | 'success' | 'info'; title?: React.ReactNode; children?: React.ReactNode; onClose?: () => void; action?: React.ReactNode }) {
   const Icon = ALERT_ICON[tone];
   return (
-    <div className={`alert alert-${tone}`} role={tone === 'danger' ? 'alert' : 'status'}>
+    <div className={`alert alert-${tone} ui-enter`} role={tone === 'danger' ? 'alert' : 'status'}>
       <Icon />
       <div className="alert-body">
         {title && <div className="alert-title">{title}</div>}
@@ -77,14 +80,15 @@ export function Alert({ tone = 'info', title, children, onClose, action }: { ton
   );
 }
 
-/** Thẻ số liệu. Có `to` thì cả thẻ là link dẫn tới trang chi tiết. */
+/** Thẻ số liệu. Có `to` thì cả thẻ là link dẫn tới trang chi tiết. `value` là số / chuỗi số ("1.850.000 đ") thì đếm dần tới giá trị. */
 export function StatCard({ icon, label, value, hint, tone = 'primary', to }: { icon?: React.ReactNode; label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode; tone?: Exclude<Tone, 'neutral'>; to?: string }) {
+  const so = useMemo(() => tachSo(value), [value]);
   const body = <>
     <div className="stat-header">
       <span className="stat-label">{label}</span>
       {icon && <span className={`stat-icon ${tone === 'primary' ? '' : tone}`}>{icon}</span>}
     </div>
-    <div className="stat-value tabular">{value}</div>
+    <div className="stat-value tabular">{so ? <CountingNumber value={so} text={String(value)} /> : value}</div>
     {hint && <div className="stat-hint">{hint}</div>}
   </>;
   return to ? <Link to={to} className="panel stat-card">{body}</Link> : <div className="panel stat-card">{body}</div>;
