@@ -5,6 +5,7 @@ import { KeyRound, Mail, RefreshCw, Save } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { authApi } from '../api/auth';
 import { Alert, Field } from '../components/ui';
+import { AuthShell } from '../components/AuthShell';
 import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
 import { loiMatKhau } from '../components/passwordPolicy';
 import '../styles/quan-tri.css';
@@ -33,8 +34,7 @@ export function QuenMatKhauPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="fade-in solid-panel login-card">
+    <AuthShell>
         <div className="login-brand">
           <span className="login-logo"><KeyRound className="w-6 h-6" /></span>
           <div>
@@ -61,8 +61,7 @@ export function QuenMatKhauPage() {
         )}
 
         <p className="auth-foot">Nhớ ra mật khẩu? <Link to="/login">Đăng nhập</Link></p>
-      </div>
-    </main>
+    </AuthShell>
   );
 }
 
@@ -90,8 +89,7 @@ export function DatLaiMatKhauPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="fade-in solid-panel login-card">
+    <AuthShell>
         <div className="login-brand">
           <span className="login-logo"><KeyRound className="w-6 h-6" /></span>
           <div>
@@ -128,7 +126,6 @@ export function DatLaiMatKhauPage() {
         )}
 
         <p className="auth-foot"><Link to="/login">Quay lại đăng nhập</Link></p>
-      </div>
-    </main>
+    </AuthShell>
   );
 }
