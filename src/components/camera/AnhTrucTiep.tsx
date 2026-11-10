@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { VideoOff } from 'lucide-react';
 import '../../styles/security.css';
+import { phatGo2rtc } from './phatGo2rtc';
 
 const THU_LAI_MS = 3000;
 const DUNG_HINH_MS = 5000;
 
 /**
- * Video trực tiếp của một camera RTSP qua go2rtc (plan 2026-10-19 C7): phát `stream.mp4`
- * (H.264 chuyển thẳng, không mã hóa lại) bằng thẻ <video>, CHỈ khi khung đang nằm trong màn
+ * Video trực tiếp của một camera RTSP qua go2rtc (plan 2026-10-19 C7): phát fMP4 qua WebSocket
+ * + MSE (H.264 chuyển thẳng, không mã hóa lại — xem phatGo2rtc) bằng thẻ <video>, CHỈ khi khung đang nằm trong màn
  * hình và tab trình duyệt đang mở — ra khỏi màn hình là gỡ thẻ, go2rtc đóng kết nối.
  *
  * Trước đây tải `frame.jpeg` mỗi giây nên chỉ được ~1 khung/giây. Mất luồng (camera khởi
@@ -63,8 +64,15 @@ export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; heig
     return () => window.clearInterval(t);
   }, [phat, lan]);
 
+  // Nối luồng qua WebSocket (không chiếm 6 kết nối HTTP/origin của trình duyệt — xem phatGo2rtc).
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!phat || !v) return;
+    return phatGo2rtc(v, cameraId, () => { setDangPhat(false); setMatTinHieu(true); });
+  }, [phat, lan, cameraId]);
+
   return <div ref={khungRef} className={`camera-stage${height == null ? '' : ' live-frame'}`} style={height == null ? undefined : { height }}>
-    {phat && <video key={`${cameraId}-${lan}`} ref={videoRef} src={`/go2rtc/api/stream.mp4?src=${encodeURIComponent(cameraId)}`}
+    {phat && <video key={`${cameraId}-${lan}`} ref={videoRef}
       autoPlay muted playsInline aria-label="Video trực tiếp từ camera"
       // React không ghi thuộc tính `muted` ra DOM nên Chrome chặn autoPlay: tự tắt tiếng + play.
       onCanPlay={e => { e.currentTarget.muted = true; void e.currentTarget.play().catch(() => {}); }}

@@ -23,7 +23,9 @@ export default defineConfig(({ mode }) => {
         '/api': { target: dichApi, changeOrigin: true },
         '/ws': { target: dichApi.replace(/^http/, 'ws'), ws: true },
         // Bỏ tiền tố: /go2rtc/api/frame.jpeg -> go2rtc:1984/api/frame.jpeg (giống nginx).
-        '/go2rtc': { target: DICH_GO2RTC, changeOrigin: true, rewrite: path => path.replace(/^\/go2rtc/, '') },
+        // ws: video trực tiếp đi qua /go2rtc/api/ws (WebSocket + MSE, xem phatGo2rtc). GIỮ Host
+        // (changeOrigin: false): go2rtc chỉ nhận WebSocket khi host của Origin trùng Host — như nginx.
+        '/go2rtc': { target: DICH_GO2RTC, changeOrigin: false, ws: true, rewrite: path => path.replace(/^\/go2rtc/, '') },
       },
     },
   }
