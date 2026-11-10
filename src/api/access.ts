@@ -26,6 +26,7 @@ export interface AccessEvent {
   decision: 'ALLOWED' | 'DENIED';
   note: string | null;
   occurredAt: string;
+  gate: string | null;
 }
 
 export interface SecurityResident {
@@ -92,6 +93,8 @@ export const accessApi = {
   // Gateway mở riêng đường này cho ADMIN/MANAGER; phần còn lại của /access chỉ dành cho bảo vệ.
   today: () => apiFetch<TodayOverview>('/access/security/today'),
   events: (query = '') => apiFetch<AccessEvent[]>(`/access/security/access-events${query ? `?query=${encodeURIComponent(query)}` : ''}`),
+  /** 100 sự kiện mới nhất của một cổng (theo mã cổng, vd CONG_123): quét mặt + mở tay. */
+  eventsCuaCong: (gate: string) => apiFetch<AccessEvent[]>(`/access/security/access-events?gate=${encodeURIComponent(gate)}`),
   residents: (query: string) => apiFetch<SecurityResident[]>(`/access/security/residents?query=${encodeURIComponent(query)}`),
   vehicles: (query: string) => apiFetch<SecurityVehicle[]>(`/access/security/vehicles?query=${encodeURIComponent(query)}`),
   verify: (input: VerifyAccessInput) => apiFetch<AccessEvent>('/access/security/access-events/verify', { method: 'POST', body: input }),

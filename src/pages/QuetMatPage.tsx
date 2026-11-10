@@ -11,7 +11,7 @@ import { useTrongCa } from '../auth/useTrongCa';
 import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import { BangMoCua } from '../components/door/BangMoCua';
 import { gatesApi, type Gate } from '../api/gates';
-import { AnhTrucTiep } from '../components/camera/AnhTrucTiep';
+import { accessApi, type AccessEvent } from '../api/access';
 
 /** Nhịp gửi khung hình: 2 khung/giây, đúng nhịp backend thiết kế cho kiosk. */
 const NHIP_MS = 500;
@@ -25,6 +25,9 @@ const BE_RONG_TOI_DA = 1280;
 
 /** Số dòng nhật ký giữ lại trên màn hình. */
 const SO_DONG_NHAT_KY = 30;
+
+/** Cổng camera IP: nhịp tải lại nhật ký từ máy chủ. */
+const NHIP_NHAT_KY_MS = 3000;
 
 /**
  * Nới biên quanh bbox trước khi cắt. Cắt sát viền mặt thì mất tóc và cằm, bảo vệ
@@ -152,15 +155,17 @@ export function QuetMatPage() {
   const [congChon, setCongChon] = useState('');
   const camCong = gates.find(g => g.id === congChon)?.camera ?? null;
   const doorCong = gates.find(g => g.id === congChon)?.door ?? null;
-  const quetDuoc = !congChon || camCong?.loai === 'KIOSK';
+  /** Camera IP: phát luồng go2rtc vào khung quét, trình duyệt chụp khung gửi lên như webcam. */
+  const camIp = camCong?.loai === 'RTSP' ? camCong : null;
+  const quetDuoc = !congChon || !!camCong;
 
   function chonCong(id: string, gs = gates) {
     setCongChon(id);
     const g = gs.find(x => x.id === id);
     if (!g) return;
     setGate(g.ma);
-    if (g.camera?.loai === 'KIOSK') setDirection(g.camera.direction);
-    else setDangQuet(false);
+    setDangQuet(false);
+    if (g.camera) setDirection(g.camera.direction);
   }
 
   useEffect(() => {
@@ -205,7 +210,7 @@ export function QuetMatPage() {
   // Cổng dùng camera IP / chưa có camera: không xin webcam của máy này — khung giữa hiện
   // ảnh camera của cổng (hoặc thông báo), mở webcam chỉ làm người dùng tưởng đó là camera cổng.
   useEffect(() => {
-    if (!quetDuoc) { setLoiCamera(null); return; }
+    if (!quetDuoc || camIp) { setLoiCamera(null); return; }
     let huy = false;
     let stream: MediaStream | null = null;
 
@@ -229,7 +234,29 @@ export function QuetMatPage() {
       huy = true;
       stream?.getTracks().forEach(t => t.stop());
     };
-  }, [quetDuoc]);
+  }, [quetDuoc, camIp]);
+
+  /* ── Camera IP: mất luồng (go2rtc/máy chủ khởi động lại, camera rớt) thì 3 giây sau tự nối lại ── */
+  // Đổi key của thẻ <video> = mở kết nối mới tới go2rtc.
+  const [lanVideo, setLanVideo] = useState(0);
+  useEffect(() => {
+    if (!camIp || !loiCamera) return;
+    const t = window.setTimeout(() => { setLoiCamera(null); setLanVideo(n => n + 1); }, 3000);
+    return () => window.clearTimeout(t);
+  }, [camIp, loiCamera]);
+  // Luồng MP4 ngừng đổ dữ liệu thì thẻ <video> chỉ đứng hình, không báo lỗi: đứng quá 5 giây = mất luồng.
+  useEffect(() => {
+    if (!camIp || loiCamera) return;
+    let truoc = -1;
+    let dungTu = Date.now();
+    const t = window.setInterval(() => {
+      const v = videoRef.current;
+      if (!v) return;
+      if (v.currentTime !== truoc) { truoc = v.currentTime; dungTu = Date.now(); return; }
+      if (Date.now() - dungTu > 5000) setLoiCamera('Mất hình từ camera IP — đang kết nối lại...');
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [camIp, loiCamera, lanVideo]);
 
   /* ── Vẽ khung quanh mặt ── */
   const veKhung = useCallback(() => {
@@ -438,6 +465,26 @@ export function QuetMatPage() {
     };
   }, [dangQuet, motNhip]);
 
+  /* ── Cổng camera IP: máy chủ tự quét, nhật ký lấy từ máy chủ (gồm cả lượt mở tay) ── */
+  const [nhatKyMayChu, setNhatKyMayChu] = useState<AccessEvent[]>([]);
+  useEffect(() => {
+    if (!camIp || !gate) { setNhatKyMayChu([]); return; }
+    let huy = false;
+    let id: number | undefined;
+    const tai = async () => {
+      try {
+        const ds = await accessApi.eventsCuaCong(gate);
+        if (!huy) setNhatKyMayChu(ds.slice(0, SO_DONG_NHAT_KY));
+      } catch { /* lỗi mạng thoáng qua: giữ danh sách cũ, nhịp sau thử lại */ }
+      if (!huy) id = window.setTimeout(tai, NHIP_NHAT_KY_MS);
+    };
+    void tai();
+    return () => {
+      huy = true;
+      if (id !== undefined) window.clearTimeout(id);
+    };
+  }, [camIp, gate]);
+
   const doiTrangThaiQuet = () => {
     setDangQuet(d => {
       if (d) {
@@ -490,7 +537,7 @@ export function QuetMatPage() {
           <button
             className={`btn btn-lg ${dangQuet ? 'btn-secondary' : 'btn-primary'}`}
             onClick={doiTrangThaiQuet}
-            disabled={!!loiCamera || !quetDuoc || (chiXem && !dangQuet)}
+            disabled={(!!loiCamera && !dangQuet) || !quetDuoc || (chiXem && !dangQuet)}
           >
             {dangQuet ? <><Square className="w-5 h-5" /> Dừng quét</> : <><Play className="w-5 h-5" /> Bắt đầu quét</>}
           </button>
@@ -517,9 +564,9 @@ export function QuetMatPage() {
 
               {congChon && (
                 <div className={`text-sm ${quetDuoc ? 'text-secondary' : 'text-muted'}`}>
-                  {camCong?.loai === 'KIOSK'
-                    ? <>Webcam: <b>{camCong.ten}</b> · {camCong.direction === 'OUT' ? 'Ra' : 'Vào'}</>
-                    : camCong ? 'Cổng này dùng camera IP — máy chủ tự quét.' : 'Cổng này chưa có camera.'}
+                  {camCong
+                    ? <>{camIp ? 'Camera IP' : 'Webcam'}: <b>{camCong.ten}</b> · {camCong.direction === 'OUT' ? 'Ra' : 'Vào'}</>
+                    : 'Cổng này chưa có camera.'}
                 </div>
               )}
 
@@ -560,7 +607,7 @@ export function QuetMatPage() {
             </div>
 
             {/* Khung hình + lớp vẽ */}
-            {camCong?.loai === 'RTSP' ? <AnhTrucTiep cameraId={camCong.id} height={null} /> : !quetDuoc ? (
+            {!quetDuoc ? (
               <div className="camera-stage">
                 <div className="camera-overlay" role="status">
                   <CameraOff className="w-10 h-10" />
@@ -568,7 +615,21 @@ export function QuetMatPage() {
                 </div>
               </div>
             ) : <div className="camera-stage">
-              <video ref={videoRef} autoPlay playsInline muted />
+              {camIp ? (
+                <video key={`${camIp.id}-${lanVideo}`} ref={videoRef} src={`/go2rtc/api/stream.mp4?src=${encodeURIComponent(camIp.id)}`}
+                  autoPlay playsInline muted aria-label="Video trực tiếp từ camera IP"
+                  onCanPlay={e => { e.currentTarget.muted = true; void e.currentTarget.play().catch(() => {}); }}
+                  // Luồng trực tiếp: trễ quá 1,5 giây thì phát nhanh 15% cho đuổi kịp (như AnhTrucTiep).
+                  onTimeUpdate={e => {
+                    const v = e.currentTarget;
+                    const tre = (v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0) - v.currentTime;
+                    if (tre > 1.5) v.playbackRate = 1.15;
+                    else if (tre < 0.6) v.playbackRate = 1;
+                  }}
+                  onError={() => setLoiCamera('Không nhận được hình từ camera IP — đang thử lại...')}
+                  onPlaying={() => setLoiCamera(null)}
+                />
+              ) : <video ref={videoRef} autoPlay playsInline muted />}
               <canvas ref={overlayRef} />
               {loiCamera && (
                 <div className="camera-overlay is-error" role="alert">
@@ -674,7 +735,28 @@ export function QuetMatPage() {
 
           {/* Nhật ký */}
           <Panel flush title="Nhật ký lượt quét" icon={<History className="w-4 h-4 text-muted" />}>
-            {nhatKy.length === 0 ? (
+            {camIp ? (
+              nhatKyMayChu.length === 0 ? (
+                <EmptyState icon={<History className="w-5 h-5" />} title="Chưa có lượt nào ở cổng này" description="Lượt quét mặt và lượt mở tay của cổng sẽ hiện ở đây." />
+              ) : (
+                <div className="scroll-list short">
+                  {nhatKyMayChu.map(e => {
+                    const moTay = e.accessMethod === 'MANUAL_OPEN';
+                    const choQua = e.decision === 'ALLOWED';
+                    return (
+                      <div key={e.id} className="log-row">
+                        {choQua ? <CheckCircle2 className="w-4 h-4 text-success" /> : <XCircle className="w-4 h-4 text-danger" />}
+                        <span className="text-muted tabular">{new Date(e.occurredAt).toLocaleTimeString('vi-VN')}</span>
+                        <span className={`font-bold nowrap ${choQua ? 'text-success' : 'text-danger'}`}>{moTay ? 'MỞ TAY' : NHAN[e.decision]}</span>
+                        <span title={e.note ?? undefined} className="truncate text-secondary">
+                          {moTay ? (e.note || 'Bảo vệ mở tay') : e.decision === 'DENIED' && e.identifier === 'UNKNOWN' ? 'Không rõ' : e.subjectName}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : nhatKy.length === 0 ? (
               <EmptyState icon={<History className="w-5 h-5" />} title="Chưa có lượt quét nào" description="Bấm Bắt đầu quét; mỗi lượt đi qua được ghi một dòng." />
             ) : (
               <div className="scroll-list short">
