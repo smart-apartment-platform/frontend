@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Cctv, Check, DoorClosed, DoorOpen, Lock, LockOpen, Pencil, Plus, ScanFace, ShieldX, Trash2, Webcam } from 'lucide-react';
 import { doorsApi, type Door } from '../../api/doors';
 import { gatesApi, type Gate } from '../../api/gates';
-import { quetMatApi, type FaceDecided, type FacePending } from '../../api/quetMat';
+import { accessApi } from '../../api/access';
+import { CANH_BAO_ANH_GIA, laNguyCoAnhGia, quetMatApi, type FaceDecided, type FacePending } from '../../api/quetMat';
 import { ApiError } from '../../api/client';
 import { REALTIME_DOOR_STATE, REALTIME_FACE_DECIDED, REALTIME_FACE_PENDING } from '../../realtime/realtime';
 import { useRealtime } from '../../realtime/useRealtime';
@@ -114,6 +115,26 @@ export function CuaTab() {
     return () => window.clearInterval(t);
   }, []);
 
+  // Cổng vừa có ảnh giả (máy chủ tự quét camera): mã cổng -> lúc phát hiện gần nhất, 30 giây gần đây.
+  // Tab này chỉ có thẻ chờ chốt, nên lượt máy chủ tự TỪ CHỐI vì ảnh giả trước đây không hiện ở đâu.
+  const [anhGia, setAnhGia] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let huy = false;
+    const tai = async () => {
+      try {
+        const ds = await accessApi.eventsTuChoiTu(new Date(Date.now() - 30_000).toISOString());
+        const moi: Record<string, string> = {};
+        for (const e of ds) {
+          if (e.gate && laNguyCoAnhGia(e.note) && !(e.gate in moi)) moi[e.gate] = e.occurredAt;
+        }
+        if (!huy) setAnhGia(moi);
+      } catch { /* lỗi thoáng qua: giữ trạng thái cũ, nhịp sau hỏi lại */ }
+    };
+    void tai();
+    const t = window.setInterval(() => void tai(), 5_000);
+    return () => { huy = true; window.clearInterval(t); };
+  }, []);
+
   useRealtime(REALTIME_DOOR_STATE, (data) => {
     const d = data as Door;
     setDoors(cur => cur.some(x => x.id === d.id) ? cur.map(x => x.id === d.id ? d : x) : [...cur, d]);
@@ -215,6 +236,7 @@ export function CuaTab() {
                 <button className="btn btn-success btn-lg" disabled={busy === p.pendingId || khoaChot} onClick={() => void chot(p, true)}><Check className="w-5 h-5" /> Cho vào</button>
                 <button className="btn btn-danger btn-lg" disabled={busy === p.pendingId || khoaChot} onClick={() => void chot(p, false)}><ShieldX className="w-5 h-5" /> Chặn</button>
               </>}>
+              {laNguyCoAnhGia(p.lyDo) && <span className="verdict-meta text-danger font-bold">⚠ {CANH_BAO_ANH_GIA}</span>}
               <span className="verdict-meta">{p.cameraName ?? 'Camera'}{p.gate ? ` · ${p.gate}` : ''}{p.direction ? ` · ${p.direction === 'OUT' ? 'Ra' : 'Vào'}` : ''} · {timeText(p.taoLuc)}</span>
             </Verdict>
           </div>;
@@ -242,6 +264,9 @@ export function CuaTab() {
             </div>
 
             {c?.loai === 'RTSP' && <AnhTrucTiep cameraId={c.id} />}
+            {anhGia[g.ma] && <div className="text-sm text-danger font-bold" role="alert">
+              ⚠ Phát hiện ảnh giả lúc {new Date(anhGia[g.ma]).toLocaleTimeString('vi-VN')} — {CANH_BAO_ANH_GIA}
+            </div>}
 
             {d ? <div className="row text-sm">
               <span className={`row sec-tight nowrap ${dangMo ? 'text-warning font-bold' : 'text-secondary'}`}>

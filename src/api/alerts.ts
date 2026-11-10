@@ -1,6 +1,6 @@
 import { apiFetch } from './client';
 
-export type AlertType = 'NGUOI_LA' | 'XE_CHUA_DANG_KY' | 'KHONG_DU_QUYEN';
+export type AlertType = 'NGUOI_LA' | 'ANH_GIA' | 'XE_CHUA_DANG_KY' | 'KHONG_DU_QUYEN';
 export type AlertStatus = 'MOI' | 'DA_XU_LY' | 'DA_CHUYEN_SU_CO';
 
 /** Cảnh báo do máy sinh ở cổng (access-service, spec 2026-10-06). */
@@ -25,6 +25,7 @@ export interface SecurityAlert {
 
 export const ALERT_LABEL: Record<AlertType, string> = {
   NGUOI_LA: 'Người lạ',
+  ANH_GIA: 'Nghi ngờ ảnh giả',
   XE_CHUA_DANG_KY: 'Xe chưa đăng ký',
   KHONG_DU_QUYEN: 'Không đủ quyền',
 };

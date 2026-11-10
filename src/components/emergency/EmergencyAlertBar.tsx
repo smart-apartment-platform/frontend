@@ -39,7 +39,10 @@ export function EmergencyAlertBar({ canAct }: { canAct: boolean }) {
       if (seq < appliedSeq.current) return;
       appliedSeq.current = seq;
       setItems(data); setOffline(false);
-    } catch {
+    } catch (err) {
+      // 429: máy chủ VẪN trả lời, chỉ là gateway giới hạn tần suất (nhiều tab/quét mặt chung
+      // một IP) — giữ danh sách cũ, nhịp sau hỏi lại, KHÔNG báo mất kết nối.
+      if (err instanceof ApiError && err.status === 429) return;
       // Quá hạn hoặc lỗi mạng đều tính là mất kết nối.
       if (seq < appliedSeq.current) return;
       appliedSeq.current = seq;
