@@ -61,7 +61,16 @@ export interface FacePending {
   similarity: number;
   liveness: number;
   taoLuc: string;
+  /** Vì sao phải hỏi bảo vệ; bắt đầu "nguy co anh gia" = cổng vừa phát hiện ảnh giả. */
+  lyDo: string | null;
 }
+
+/** Lý do (reason/note/lyDo của backend) cho thấy có ảnh giả: "nghi ngo anh gia" hoặc "nguy co anh gia". */
+export function laNguyCoAnhGia(lyDo: string | null | undefined): boolean {
+  return !!lyDo && /anh gia/i.test(lyDo);
+}
+
+export const CANH_BAO_ANH_GIA = 'Nguy cơ ảnh giả — đối chiếu trực tiếp với người đứng trước camera trước khi cho vào.';
 
 /** WS `face.decided`: một lượt đã được chốt (ở màn này hoặc máy khác). */
 export interface FaceDecided {

@@ -4,7 +4,7 @@ import {
   Clock, History, LogIn, LogOut, Check, Ban, Loader2, UserX,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
-import { quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
+import { CANH_BAO_ANH_GIA, laNguyCoAnhGia, quetMatApi, type Direction, type FaceDecision, type FaceResult } from '../api/quetMat';
 import { Alert, Badge, EmptyState, PageHeader, Panel, useToast } from '../components/ui';
 import { Verdict, type VerdictTone } from './security/Verdict';
 import { useTrongCa } from '../auth/useTrongCa';
@@ -12,6 +12,7 @@ import { NgoaiCaBanner } from '../components/NgoaiCaBanner';
 import { BangMoCua } from '../components/door/BangMoCua';
 import { gatesApi, type Gate } from '../api/gates';
 import { accessApi, type AccessEvent } from '../api/access';
+import { phatGo2rtc } from '../components/camera/phatGo2rtc';
 
 /** Nhịp gửi khung hình: 2 khung/giây, đúng nhịp backend thiết kế cho kiosk. */
 const NHIP_MS = 500;
@@ -257,6 +258,12 @@ export function QuetMatPage() {
     }, 1000);
     return () => window.clearInterval(t);
   }, [camIp, loiCamera, lanVideo]);
+  // Nối luồng qua WebSocket (không chiếm 6 kết nối HTTP/origin của trình duyệt — xem phatGo2rtc).
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!camIp || !v) return;
+    return phatGo2rtc(v, camIp.id, () => setLoiCamera('Không nhận được hình từ camera IP — đang thử lại...'));
+  }, [camIp, lanVideo]);
 
   /* ── Vẽ khung quanh mặt ── */
   const veKhung = useCallback(() => {
@@ -616,7 +623,7 @@ export function QuetMatPage() {
               </div>
             ) : <div className="camera-stage">
               {camIp ? (
-                <video key={`${camIp.id}-${lanVideo}`} ref={videoRef} src={`/go2rtc/api/stream.mp4?src=${encodeURIComponent(camIp.id)}`}
+                <video key={`${camIp.id}-${lanVideo}`} ref={videoRef}
                   autoPlay playsInline muted aria-label="Video trực tiếp từ camera IP"
                   onCanPlay={e => { e.currentTarget.muted = true; void e.currentTarget.play().catch(() => {}); }}
                   // Luồng trực tiếp: trễ quá 1,5 giây thì phát nhanh 15% cho đuổi kịp (như AnhTrucTiep).
@@ -640,6 +647,12 @@ export function QuetMatPage() {
             </div>}
 
             {canhBao && <Alert tone="danger">{canhBao}</Alert>}
+
+            {/* Ảnh giả: khung đang xem, lượt đang chờ chốt, hoặc nhật ký máy chủ trong 30 giây gần nhất */}
+            {(khungKetQua.mats.some(m => laNguyCoAnhGia(m.reason))
+              || dangCho.some(p => laNguyCoAnhGia(p.ket.reason))
+              || nhatKyMayChu.some(e => laNguyCoAnhGia(e.note) && Date.now() - new Date(e.occurredAt).getTime() < 30_000))
+              && <Alert tone="danger"><AlertTriangle className="w-4 h-4" /> {CANH_BAO_ANH_GIA}</Alert>}
 
             {/* Kết quả lớn của người đang đứng trước camera */}
             {chinh ? (
@@ -747,7 +760,7 @@ export function QuetMatPage() {
                       <div key={e.id} className="log-row">
                         {choQua ? <CheckCircle2 className="w-4 h-4 text-success" /> : <XCircle className="w-4 h-4 text-danger" />}
                         <span className="text-muted tabular">{new Date(e.occurredAt).toLocaleTimeString('vi-VN')}</span>
-                        <span className={`font-bold nowrap ${choQua ? 'text-success' : 'text-danger'}`}>{moTay ? 'MỞ TAY' : NHAN[e.decision]}</span>
+                        <span className={`font-bold nowrap ${choQua ? 'text-success' : 'text-danger'}`}>{moTay ? 'MỞ TAY' : laNguyCoAnhGia(e.note) ? 'ẢNH GIẢ?' : NHAN[e.decision]}</span>
                         <span title={e.note ?? undefined} className="truncate text-secondary">
                           {moTay ? (e.note || 'Bảo vệ mở tay') : e.decision === 'DENIED' && e.identifier === 'UNKNOWN' ? 'Không rõ' : e.subjectName}
                         </span>

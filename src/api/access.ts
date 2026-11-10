@@ -94,6 +94,8 @@ export const accessApi = {
   today: () => apiFetch<TodayOverview>('/access/security/today'),
   events: (query = '') => apiFetch<AccessEvent[]>(`/access/security/access-events${query ? `?query=${encodeURIComponent(query)}` : ''}`),
   /** 100 sự kiện mới nhất của một cổng (theo mã cổng, vd CONG_123): quét mặt + mở tay. */
+  /** Các lượt bị TỪ CHỐI kể từ `from` (ISO) ở mọi cổng — tab Cổng ra vào lọc ra lượt ảnh giả. */
+  eventsTuChoiTu: (from: string) => apiFetch<AccessEvent[]>(`/access/security/access-events?decision=DENIED&from=${encodeURIComponent(from)}`),
   eventsCuaCong: (gate: string) => apiFetch<AccessEvent[]>(`/access/security/access-events?gate=${encodeURIComponent(gate)}`),
   residents: (query: string) => apiFetch<SecurityResident[]>(`/access/security/residents?query=${encodeURIComponent(query)}`),
   vehicles: (query: string) => apiFetch<SecurityVehicle[]>(`/access/security/vehicles?query=${encodeURIComponent(query)}`),
