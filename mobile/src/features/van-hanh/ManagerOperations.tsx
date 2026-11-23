@@ -200,6 +200,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
   const [assigning, setAssigning] = useState<ManagerRequest | null>(null);
   const [bookingFilter, setBookingFilter] = useState<BookingFilter>('PENDING');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [savingId, setSavingId] = useState('');
   const [sending, setSending] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -230,6 +231,12 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
 
   useEffect(() => { void load(); }, [load]);
   const hasData = section !== 'lich-bao-tri' && section !== 'thong-bao';
+
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(); }
+    finally { setRefreshing(false); }
+  }
 
   const visibleVisitors = useMemo(() => {
     const query = visitorQuery.trim().toLowerCase();
@@ -353,7 +360,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
   const blocked = !!loadError;
   const dem = (n: number, don: string) => <Text style={[text.muted, { textAlign: 'right' }]}>{n} {don}</Text>;
 
-  return <Screen onRefresh={hasData ? () => void load() : undefined} refreshing={false}>
+  return <Screen onRefresh={hasData ? () => void refresh() : undefined} refreshing={refreshing}>
     {rejecting && (
       <RejectReasonModal
         title="Từ chối khách thăm?"
