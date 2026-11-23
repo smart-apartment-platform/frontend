@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { residentPortalApi, type LicensePlateColor, type ResidentVehicle } from '../../api/residentPortal';
 import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, confirm, space, text, toast } from '../../ui';
@@ -22,12 +22,22 @@ export default function ResidentVehiclePage() {
   const [resubmittingId, setResubmittingId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [removingId, setRemovingId] = useState('');
 
-  const tai = () => {
+  const tai = useCallback(async (keo = false) => {
+    if (keo) setRefreshing(true);
     setLoadError('');
-    residentPortalApi.apartment().then(v => setVehicles(v.vehicles)).catch(err => setLoadError(err instanceof Error ? err.message : 'Không tải được phương tiện.'));
-  };
-  useEffect(tai, []);
+    try {
+      const v = await residentPortalApi.apartment();
+      setVehicles(v.vehicles);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Không tải được phương tiện.');
+    } finally {
+      if (keo) setRefreshing(false);
+    }
+  }, []);
+  useEffect(() => { void tai(); }, [tai]);
 
   async function addVehicle() {
     if (!vehicleForm.color) { setMessage('Vui lòng chọn màu xe.'); return; }
@@ -49,8 +59,12 @@ export default function ResidentVehiclePage() {
   async function removeVehicle(vehicle: ResidentVehicle) {
     if (!(await confirm({ title: 'Hủy đăng ký phương tiện?', message: `${vehicle.brand || statusLabel(vehicle.vehicleType)} · ${vehicle.licensePlate ?? 'không biển số'}`, confirmText: 'Hủy đăng ký', danger: true }))) return;
     const id = vehicle.id;
-    try { await residentPortalApi.deleteVehicle(id); setVehicles(current => current && current.filter(v => v.id !== id)); }
-    catch (err) { toast(err instanceof Error ? err.message : 'Không thể xóa phương tiện.', 'Lỗi'); }
+    setRemovingId(id);
+    try {
+      await residentPortalApi.deleteVehicle(id);
+      setVehicles(current => current && current.filter(v => v.id !== id));
+    } catch (err) { toast(err instanceof Error ? err.message : 'Không thể xóa phương tiện.', 'Lỗi'); }
+    finally { setRemovingId(''); }
   }
 
   function startResubmit(vehicle: ResidentVehicle) {
@@ -66,7 +80,7 @@ export default function ResidentVehiclePage() {
   }
 
   return (
-    <Screen onRefresh={tai}>
+    <Screen onRefresh={() => void tai(true)} refreshing={refreshing}>
       <Text style={text.muted}>Xe của căn hộ đăng ký với ban quản lý để ra vào bãi.</Text>
       {message ? <Alert tone={message.startsWith('Bạn có thể') ? 'info' : 'danger'} action={<Button title="Đóng" variant="ghost" onPress={() => setMessage('')} />}>{message}</Alert> : null}
       <Panel title={resubmittingId ? 'Gửi duyệt lại phương tiện' : 'Đăng ký phương tiện'} icon="add">
@@ -87,7 +101,7 @@ export default function ResidentVehiclePage() {
         </View>
       </Panel>
       <Panel title="Phương tiện đã đăng ký" icon="car-outline">
-        {loadError ? <Alert tone="danger" action={<Button title="Thử lại" icon="refresh" variant="secondary" onPress={tai} />}>{loadError}</Alert>
+        {loadError ? <Alert tone="danger" action={<Button title="Thử lại" icon="refresh" variant="secondary" onPress={() => void tai(true)} />}>{loadError}</Alert>
           : vehicles === null ? <LoadingState label="Đang tải phương tiện…" />
           : vehicles.length ? vehicles.map(v => <View key={v.id} style={s.item}>
             <Text style={text.strong}>{v.brand || statusLabel(v.vehicleType)}</Text>
@@ -95,7 +109,7 @@ export default function ResidentVehiclePage() {
             <View style={s.row}>
               <Badge tone={v.status === 'APPROVED' ? 'success' : v.status === 'REJECTED' ? 'danger' : 'warning'}>{statusLabel(v.status)}</Badge>
               <View style={{ flex: 1 }} />
-              {v.status === 'PENDING' && <Button title="Hủy" variant="ghost" onPress={() => void removeVehicle(v)} />}
+              {v.status === 'PENDING' && <Button title={removingId === v.id ? 'Đang hủy…' : 'Hủy'} variant="ghost" disabled={removingId === v.id} onPress={() => void removeVehicle(v)} />}
               {v.status === 'REJECTED' && <Button title="Đăng ký lại" variant="secondary" onPress={() => startResubmit(v)} />}
             </View>
           </View>)

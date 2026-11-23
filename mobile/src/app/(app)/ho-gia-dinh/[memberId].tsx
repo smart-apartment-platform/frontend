@@ -20,13 +20,24 @@ export default function ResidentMemberDetailPage() {
   const [dangKy, setDangKy] = useState(false);
   const [maMoi, setMaMoi] = useState<MaMoi | null>(null);
   const [dangXoa, setDangXoa] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const tai = useCallback(() => hoGiaDinhApi.xem().then(v => { setHo(v); setLoiTai(''); }).catch(err => setLoiTai(loi(err, 'Không tải được hộ gia đình.'))), []);
+  const tai = useCallback(async (keo = false) => {
+    if (keo) setRefreshing(true);
+    try {
+      setHo(await hoGiaDinhApi.xem());
+      setLoiTai('');
+    } catch (err) {
+      setLoiTai(loi(err, 'Không tải được hộ gia đình.'));
+    } finally {
+      if (keo) setRefreshing(false);
+    }
+  }, []);
   useEffect(() => { void tai(); }, [tai]);
 
   const m = ho?.members.find(x => x.memberId === memberId);
 
-  if (loiTai) return <Screen><Alert tone="danger" action={<Button title="Thử lại" icon="refresh" variant="secondary" onPress={() => void tai()} />}>{loiTai}</Alert></Screen>;
+  if (loiTai) return <Screen onRefresh={() => void tai(true)} refreshing={refreshing}><Alert tone="danger" action={<Button title="Thử lại" icon="refresh" variant="secondary" onPress={() => void tai(true)} />}>{loiTai}</Alert></Screen>;
   if (!ho) return <Screen><LoadingState /></Screen>;
   if (!m) return <Screen><Panel><EmptyState icon="person-outline" title="Không tìm thấy thành viên này trong sổ hộ." /></Panel></Screen>;
 
@@ -61,7 +72,7 @@ export default function ResidentMemberDetailPage() {
   }
 
   return (
-    <Screen onRefresh={() => void tai()}>
+    <Screen onRefresh={() => void tai(true)} refreshing={refreshing}>
       <View>
         <Text style={text.h1}>{m.fullName}</Text>
         <Text style={text.muted}>{quanHe(m)} · Căn hộ {ho.apartmentCode}{m.laToi && ' · Tài khoản của bạn'}</Text>
