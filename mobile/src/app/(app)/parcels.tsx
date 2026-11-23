@@ -28,6 +28,7 @@ export default function ParcelsPage() {
   const [page, setPage] = useState(0);
   const [data, setData] = useState<Trang<Parcel> | null>(null);
   const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   // Tăng để bấm "Thử lại" chạy lại effect tải dữ liệu với cùng bộ lọc.
   const [reload, setReload] = useState(0);
 
@@ -37,14 +38,20 @@ export default function ParcelsPage() {
     let alive = true;
     parcelsApi.list({ status: status !== 'ALL' ? [status] : undefined, query: debounced }, page, PAGE_SIZE)
       .then(d => { if (alive) { setData(d); setError(''); } })
-      .catch(err => { if (alive) setError(err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.'); });
+      .catch(err => { if (alive) setError(err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.'); })
+      .finally(() => { if (alive) setRefreshing(false); });
     return () => { alive = false; };
   }, [status, debounced, page, reload]);
+
+  const refresh = () => {
+    setRefreshing(true);
+    setReload(n => n + 1);
+  };
 
   const pages = Math.max(1, data?.pages ?? 1);
   const coLoc = !!(status !== 'ALL' || debounced);
 
-  return <Screen onRefresh={() => setReload(n => n + 1)}>
+  return <Screen onRefresh={refresh} refreshing={refreshing}>
     <Text style={text.muted}>Hàng shipper gửi bảo vệ nhận hộ. Bảo vệ ghi nhận và giao tại tab Giao hàng; cư dân xác nhận lấy trên app.</Text>
     {error ? (
       <Alert tone="danger" title="Không tải được danh sách đơn hàng"
