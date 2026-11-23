@@ -6,6 +6,7 @@ import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, c
 import { AnhXacThuc } from '../../ui';
 import { HopThoai } from '../../ui';
 import { isDateText, isTimeText, todayText } from '../../features/dich-vu/ngayGio';
+import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 function dateText(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('vi-VN');
@@ -64,6 +65,7 @@ export default function TienIchScreen() {
     try {
       const created = await residentPortalApi.createBooking(selected.id, form);
       setBookings((current) => [created, ...current]);
+      emitNavBadgesRefresh();
       setSelected(null);
       toast('Đặt tiện ích thành công. Lịch đang chờ ban quản lý xác nhận.');
     } catch (reason) {
@@ -79,6 +81,7 @@ export default function TienIchScreen() {
     try {
       await residentPortalApi.cancelBooking(id);
       setBookings((current) => current.map((b) => b.id === id ? { ...b, status: 'CANCELLED' } : b));
+      emitNavBadgesRefresh();
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : 'Không thể hủy lịch đặt.', 'Lỗi');
     }

@@ -9,6 +9,7 @@ import { HopThoai } from '../../ui';
 import { endOfToday, guestStatus, timeRangeText } from '../../features/dich-vu/khachNhan';
 import { parseLocalInput, toLocalInput } from '../../features/dich-vu/ngayGio';
 import { usePoll } from '../../ui';
+import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 const emptyGuestForm = () => ({ fullName: '', phone: '', plateNumber: '', fromLocal: toLocalInput(new Date()), toLocal: toLocalInput(endOfToday()), quaDem: false, cccd: '', soDem: 1 });
 // Qua đêm: hạn ra = lúc vào + N×24h (đúng N đêm theo lịch, không quá 7 ngày).
@@ -72,7 +73,7 @@ export default function KhachScreen() {
     if (invalid || !fromDate || !toDate) { setFormError(invalid); return; }
     setSaving(true); setFormError('');
     try {
-      await visitorsApi.create({
+      const created = await visitorsApi.create({
         fullName: form.fullName.trim(),
         phone: form.phone.trim() || null,
         plateNumber: form.plateNumber.trim() || null,
@@ -85,8 +86,12 @@ export default function KhachScreen() {
       });
       setForm(emptyGuestForm());
       setOpen(false);
+      setData(current => [created, ...(current ?? [])]);
       toast('Đã gửi đăng ký khách, chờ ban quản lý duyệt.');
-      await reloadGuests();
+      // Tải lại để lấy trạng thái chuẩn từ backend; nếu lần GET này lỗi thì vẫn giữ
+      // bản ghi vừa tạo thay vì báo nhầm rằng thao tác POST thất bại.
+      await reloadGuests().catch(() => undefined);
+      emitNavBadgesRefresh();
     } catch (err) { setFormError(errorText(err, 'Không thể đăng ký khách.')); }
     finally { setSaving(false); }
   }
@@ -95,7 +100,7 @@ export default function KhachScreen() {
     setBusyId(id);
     try { await run(); }
     catch (err) { toast(errorText(err, 'Không kết nối được máy chủ.'), 'Lỗi'); }
-    finally { setBusyId(''); await reloadGuests().catch(() => undefined); }
+    finally { setBusyId(''); await reloadGuests().catch(() => undefined); emitNavBadgesRefresh(); }
   }
   // Lý do từ chối nhập trong hộp thoại; bỏ trống thì không gửi.
   function submitReject() {

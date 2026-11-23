@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import { filesApi, VIDEO_TYPES } from '../../api/files';
 import { residentPortalApi, type RequestAttachment, type ResidentRequest } from '../../api/residentPortal';
+import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 import { DinhKemPhanAnh, DongThoiGianPhanAnh, SaoDanhGia } from '../../features/ca-nhan/PhanAnh';
 import { LOAI_PHAN_ANH, nhanLoai } from '../../features/ca-nhan/phanAnhNhan';
 import {
@@ -67,6 +68,7 @@ function FormTaoYeuCau({ onCreated }: { onCreated: (r: ResidentRequest) => void 
     try {
       const created = await residentPortalApi.createRequest({ ...form, attachments: tep.map(({ url, kind }) => ({ url, kind })) });
       onCreated(created);
+      emitNavBadgesRefresh();
       setForm({ title: '', category: 'THIET_BI', detail: '' });
       setTep([]);
       toast('Đã gửi yêu cầu tới ban quản lý.');
@@ -163,6 +165,7 @@ export default function PhanAnhScreen() {
       await residentPortalApi.cancelRequest(r.id);
       // Tải lại để dòng thời gian có mốc "Đã hủy" do máy chủ ghi.
       setRequests(await residentPortalApi.requests());
+      emitNavBadgesRefresh();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Không thể hủy yêu cầu.', 'Lỗi');
     }
