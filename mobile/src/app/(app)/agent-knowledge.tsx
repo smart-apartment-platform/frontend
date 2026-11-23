@@ -18,6 +18,7 @@ const thoiGian = (iso: string) =>
 export default function AgentKnowledgeScreen() {
   const [data, setData] = useState<KnowledgeOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loi, setLoi] = useState('');
   const [file, setFile] = useState<TepChon | null>(null);
   const [loiFile, setLoiFile] = useState('');
@@ -39,6 +40,12 @@ export default function AgentKnowledgeScreen() {
   }, []);
 
   useEffect(() => { void tai(); }, [tai]);
+
+  async function refresh() {
+    setRefreshing(true);
+    try { await tai(); }
+    finally { setRefreshing(false); }
+  }
 
   const chonFile = (f: TepChon | null) => {
     setLoiFile('');
@@ -100,7 +107,7 @@ export default function AgentKnowledgeScreen() {
   const hienTai = data?.current[0];
 
   return (
-    <Screen onRefresh={() => void tai()} refreshing={false}>
+    <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
       <Text style={text.muted}>Nội quy và hướng dẫn mà trợ lý AI dùng để trả lời cư dân</Text>
 
       {loi ? (

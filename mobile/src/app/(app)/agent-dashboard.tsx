@@ -126,6 +126,7 @@ export default function AgentDashboardScreen() {
   const [to, setTo] = useState(lui(0));
   const [data, setData] = useState<AgentStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loi, setLoi] = useState('');
   const [lanTai, setLanTai] = useState(0);
 
@@ -143,14 +144,14 @@ export default function AgentDashboardScreen() {
     agentAdminApi.stats(fromOk, toOk)
       .then(d => { if (!huy) setData(d); })
       .catch((e: unknown) => { if (!huy) setLoi(loiAgent(e)); })
-      .finally(() => { if (!huy) setLoading(false); });
+      .finally(() => { if (!huy) { setLoading(false); setRefreshing(false); } });
     return () => { huy = true; };
   }, [fromOk, toOk, lanTai, khoangSai]);
 
   const fb = data ? data.feedback.up + data.feedback.down : 0;
 
   return (
-    <Screen onRefresh={khoangSai ? undefined : () => setLanTai(n => n + 1)} refreshing={false}>
+    <Screen onRefresh={khoangSai ? undefined : () => { setRefreshing(true); setLanTai(n => n + 1); }} refreshing={refreshing}>
       <Text style={text.muted}>Mức dùng, chất lượng trả lời và hạn mức mặc định</Text>
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}><Field label="Từ ngày" value={from} onChangeText={setFrom} placeholder="YYYY-MM-DD" autoCapitalize="none" /></View>

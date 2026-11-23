@@ -35,6 +35,7 @@ export default function AuditLogScreen() {
   const [data, setData] = useState<AuditPage | null>(null);
   const [actions, setActions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loi, setLoi] = useState('');
   const [lanTai, setLanTai] = useState(0);
   const [moLoc, setMoLoc] = useState(false);
@@ -69,7 +70,7 @@ export default function AuditLogScreen() {
       .catch((err: unknown) => {
         if (!huy) setLoi(controller.signal.aborted ? 'Máy chủ không phản hồi trong 15 giây.' : err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.');
       })
-      .finally(() => { clearTimeout(timeout); if (!huy) setLoading(false); });
+      .finally(() => { clearTimeout(timeout); if (!huy) { setLoading(false); setRefreshing(false); } });
     return () => { huy = true; clearTimeout(timeout); controller.abort(); };
   }, [goTre.from, goTre.to, action, status, goTre.username, goTre.q, page, lanTai]);
 
@@ -91,7 +92,7 @@ export default function AuditLogScreen() {
   );
 
   return (
-    <Screen onRefresh={() => setLanTai(n => n + 1)} refreshing={false}>
+    <Screen onRefresh={() => { setRefreshing(true); setLanTai(n => n + 1); }} refreshing={refreshing}>
       <Text style={text.muted}>Các thao tác thay đổi dữ liệu, đăng nhập và truy cập dữ liệu nhạy cảm — lưu 180 ngày</Text>
 
       {loi ? (

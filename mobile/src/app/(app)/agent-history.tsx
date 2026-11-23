@@ -108,6 +108,7 @@ export default function AgentHistoryScreen() {
   const [page, setPage] = useState(0);
   const [data, setData] = useState<AgentConversationPage | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loi, setLoi] = useState('');
   const [lanTai, setLanTai] = useState(0);
   const [xem, setXem] = useState<string | null>(params.open ?? null);
@@ -127,7 +128,7 @@ export default function AgentHistoryScreen() {
     })
       .then(d => { if (!huy) setData(d); })
       .catch((err: unknown) => { if (!huy) setLoi(doiLoi(err)); })
-      .finally(() => { if (!huy) setLoading(false); });
+      .finally(() => { if (!huy) { setLoading(false); setRefreshing(false); } });
     return () => { huy = true; };
   }, [role, refused, fromOk, toOk, page, lanTai]);
 
@@ -154,7 +155,7 @@ export default function AgentHistoryScreen() {
   );
 
   return (
-    <Screen onRefresh={() => setLanTai(n => n + 1)} refreshing={false}>
+    <Screen onRefresh={() => { setRefreshing(true); setLanTai(n => n + 1); }} refreshing={refreshing}>
       {xem && <ChiTiet id={xem} onClose={() => setXem(null)} />}
 
       <Text style={text.muted}>Các cuộc trò chuyện của người dùng với trợ lý AI</Text>
