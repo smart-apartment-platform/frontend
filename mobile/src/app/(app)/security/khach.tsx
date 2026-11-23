@@ -8,6 +8,7 @@ import { QuetQrCamera } from '../../../features/bao-ve/QuetQrCamera';
 import { Verdict } from '../../../features/bao-ve/Verdict';
 import { parseLocalInput, toLocalInput } from '../../../features/bao-ve/ngayGio';
 import { errorText, notify, timeText, useBaoVe } from '../../../features/bao-ve/shared';
+import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
 /** Lý do từ ScanService (không dấu) → câu hiển thị. Lý do lạ hiện nguyên văn. */
 const LY_DO_QUET: Record<string, string> = {
@@ -96,6 +97,7 @@ export default function KhachTab() {
       setResult({ ...r, direction: dir, kind: r.allowed ? 'allowed' : 'denied', code: norm, at: new Date() });
       if ((r.allowed && dir === 'IN') || (dir === 'IN' && r.reason === 'ma da duoc su dung')) setEnteredThisSession(s => new Set(s).add(norm));
       await load();
+      emitNavBadgesRefresh();
     } catch (err) {
       setCameraReset(n => n + 1);
       setResult({ allowed: false, reason: errorText(err), fullName: null, apartmentCode: null, direction: dir, kind: 'error', code: norm, at: new Date() });
@@ -110,7 +112,7 @@ export default function KhachTab() {
     if (!validTo) { notify('Hiệu lực đến phải có dạng YYYY-MM-DD HH:mm.', 'error'); return; }
     setCreating(true);
     try {
-      await visitorsApi.create({
+      const created = await visitorsApi.create({
         fullName: walkIn.fullName.trim(),
         phone: walkIn.phone.trim() || null,
         plateNumber: walkIn.plateNumber.trim() || null,
@@ -120,8 +122,11 @@ export default function KhachTab() {
         note: null,
       });
       setWalkIn(emptyWalkIn());
+      setWalkIns(current => [created, ...current]);
       notify('Đã tạo lượt khách vãng lai. Cư dân căn hộ đã nhận thông báo xác nhận.');
-      await load();
+      // Giữ lượt vừa tạo nếu lần GET đồng bộ sau đó tạm thời lỗi.
+      await load().catch(() => undefined);
+      emitNavBadgesRefresh();
     } catch (err) { notify(errorText(err), 'error'); }
     finally { setCreating(false); }
   }
@@ -132,7 +137,7 @@ export default function KhachTab() {
     catch (err) {
       if (err instanceof ApiError && err.status === 409) notify('Lượt đã được xử lý.', 'error');
       else notify(errorText(err), 'error');
-    } finally { setBusyId(''); await load(); }
+    } finally { setBusyId(''); await load(); emitNavBadgesRefresh(); }
   }
 
   /** Hộp thoại hỏi "đã gọi ai" (và lý do từ chối). */

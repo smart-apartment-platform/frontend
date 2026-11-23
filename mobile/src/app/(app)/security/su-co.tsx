@@ -4,6 +4,7 @@ import { accessApi, type CreateIncidentInput, type SecurityIncident } from '../.
 import { useQuyen } from '../../../auth/useQuyen';
 import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, colors, space, text } from '../../../ui';
 import { errorText, notify, statusText, statusTone, timeText, useBaoVe } from '../../../features/bao-ve/shared';
+import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
 const initialIncident: CreateIncidentInput = { title: '', incidentType: 'UNUSUAL_ACCESS', severity: 'MEDIUM', location: '', description: '' };
 const TRANG_THAI: { value: SecurityIncident['status']; label: string }[] = [
@@ -36,6 +37,7 @@ export default function SuCoTab() {
     try {
       const created = await accessApi.createIncident(incidentForm);
       setIncidents(current => [created, ...current]); setIncidentForm(initialIncident); notify('Đã ghi nhận sự cố và đưa vào danh sách xử lý.');
+      emitNavBadgesRefresh();
     } catch (err) { notify(errorText(err), 'error'); }
     finally { setIncidentSaving(false); }
   }
@@ -45,6 +47,7 @@ export default function SuCoTab() {
     try {
       const updated = await accessApi.updateIncident(incident.id, status);
       setIncidents(current => current.map(item => item.id === updated.id ? updated : item));
+      emitNavBadgesRefresh();
       notify('Đã cập nhật trạng thái sự cố.');
     } catch (err) { notify(errorText(err), 'error'); }
   }
