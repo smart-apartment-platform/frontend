@@ -20,6 +20,7 @@ export default function TuanTraTab() {
   const [anh, setAnh] = useState<TepChon | null>(null);
   const [dangGui, setDangGui] = useState(false);
   const [lamMoi, setLamMoi] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   const tai = useCallback(async () => {
     try { setCa(await patrolGuardApi.current()); setLoi(null); } catch (e) { setLoi(loiCua(e)); }
@@ -55,10 +56,14 @@ export default function TuanTraTab() {
   };
 
   const nutThuLai = <Button title="Thử lại" icon="refresh" variant="secondary" onPress={() => void tai()} />;
-  const keoLamMoi = () => { void tai(); setLamMoi(n => n + 1); };
+  const keoLamMoi = async () => {
+    setRefreshing(true);
+    try { await tai(); setLamMoi(n => n + 1); }
+    finally { setRefreshing(false); }
+  };
 
   if (!ca) {
-    return <Screen onRefresh={keoLamMoi} refreshing={false}>
+    return <Screen onRefresh={() => void keoLamMoi()} refreshing={refreshing}>
       {banner}
       {loi
         ? <Alert tone="danger" title="Không tải được ca tuần tra" action={nutThuLai}>{loi}</Alert>
@@ -75,7 +80,7 @@ export default function TuanTraTab() {
     : ca.daBanGiao ? 'Ca đã bàn giao — kết quả tuần tra đã khóa' : undefined;
 
   return (
-    <Screen onRefresh={keoLamMoi} refreshing={false}>
+    <Screen onRefresh={() => void keoLamMoi()} refreshing={refreshing}>
       {banner}
       {loi ? <Alert tone="danger" title="Không cập nhật được ca tuần tra" action={nutThuLai}>{loi}</Alert> : null}
 
