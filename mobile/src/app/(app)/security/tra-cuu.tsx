@@ -23,7 +23,7 @@ type LookupItem = {
 };
 
 export default function TraCuuTab() {
-  const { lamMoi, chiXem, banner } = useBaoVe('tra-cuu');
+  const { chiXem, banner } = useBaoVe('tra-cuu');
   const [verifyForm, setVerifyForm] = useState(initialVerify);
   const [saving, setSaving] = useState(false);
   const [lookupType, setLookupType] = useState<LookupType>('RESIDENT');
@@ -33,6 +33,7 @@ export default function TraCuuTab() {
   const [lookupError, setLookupError] = useState('');
   /** Kết quả của lần ghi nhận gần nhất (response của verify) — hiện khối lớn cho bảo vệ. */
   const [ketQua, setKetQua] = useState<AccessEvent | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   async function lookup() {
     const query = lookupQuery.trim();
@@ -97,10 +98,18 @@ export default function TraCuuTab() {
     finally { setSaving(false); }
   }
 
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      if (lookupQuery.trim().length >= 2) await lookup();
+      else { setLookupError(''); setLookupResults([]); }
+    } finally { setRefreshing(false); }
+  }
+
   const isAuto = verifyForm.subjectType === 'RESIDENT' || verifyForm.subjectType === 'VEHICLE';
   const sua = (p: Partial<VerifyAccessInput>) => setVerifyForm({ ...verifyForm, ...p });
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     <Panel title="Tra cứu nhanh tại chốt" icon="search-outline">
       <Text style={text.muted}>
