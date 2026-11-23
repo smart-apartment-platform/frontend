@@ -1,7 +1,6 @@
-import { residentsApi } from './residents';
-import { apartmentsApi, type Apartment } from './apartments';
+import { ApiError } from './client';
 import { phiCuaToiApi } from './phiCuaToi';
-import { residentPortalApi, type ResidentNotification, type ResidentRequest } from './residentPortal';
+import { residentPortalApi, type ResidentApartmentView, type ResidentNotification, type ResidentRequest } from './residentPortal';
 
 /**
  * Số liệu cho bảng điều khiển của CƯ DÂN.
@@ -86,18 +85,17 @@ const SO_DONG = 3;
 const CON_NO = new Set(['UNPAID', 'OVERDUE', 'PROCESSING']);
 
 export async function napSoLieuCuDan(): Promise<SoLieuCuDan> {
-  // Gọi song song: các nguồn không phụ thuộc nhau. Danh mục căn hộ phải lấy cả trang vì
-  // backend chưa có endpoint "một căn theo mã" — xem ghi chú ở ghepCanHo().
-  const [hoSo, hoaDon, dsCanHo, tb, yc] = await Promise.all([
-    residentsApi.getMe(),
+  // Gọi song song: các nguồn không phụ thuộc nhau. Endpoint portal chỉ trả đúng căn
+  // của tài khoản hiện tại, không tải toàn bộ danh mục căn hộ của tòa nhà.
+  const [hoaDon, canHo, tb, yc] = await Promise.all([
     phiCuaToiApi.danhSach({ size: 200 }),
-    apartmentsApi.list(),
+    canHoCuaToi(),
     residentPortalApi.notifications(),
     residentPortalApi.requests(),
   ]);
 
   return {
-    canHo: { duLieu: ghepCanHo(hoSo.apartmentCode, hoSo.block, dsCanHo), that: true },
+    canHo: { duLieu: canHo ? doiCanHo(canHo) : null, that: true },
     phi: { duLieu: gomPhi(hoaDon.totalDue, hoaDon.page.items), that: true },
     thongBao: { duLieu: tb.slice(0, SO_DONG).map(doiThongBao), that: true },
     yeuCau: { duLieu: gomYeuCau(yc), that: true },
@@ -126,27 +124,29 @@ function gomYeuCau(ds: ResidentRequest[]): YeuCau[] {
     .map(r => ({ id: r.id, tieuDe: r.title, trangThai: r.status, ngayGui: r.createdAt }));
 }
 
-/**
- * Ghép mã căn hộ trong hồ sơ cư dân với danh mục căn hộ.
- *
- * `residents/me` chỉ trả về MÃ căn, không có diện tích/phòng ngủ/phí tháng. Backend chưa
- * có `GET /apartments/{code}` nên phải lấy danh mục rồi tìm. Không tìm thấy thì trả về
- * phần biết chắc (mã căn, tòa) thay vì null — cư dân vẫn cần thấy mình ở căn nào kể cả
- * khi mã đó đã bị xóa khỏi danh mục.
- */
-function ghepCanHo(maCanHo: string, toa: string, ds: Apartment[]): CanHoCuaToi | null {
-  if (!maCanHo) return null;
-  const a = ds.find(x => x.number === maCanHo);
+/** Đổi response portal thành model dùng cho các thẻ tổng quan cư dân. */
+function doiCanHo(v: ResidentApartmentView): CanHoCuaToi {
+  const a = v.apartment;
   return {
-    maCanHo,
-    toa: a?.block ?? toa,
-    tang: a?.floor ?? null,
-    dienTich: a?.area ?? null,
-    phongNgu: a?.bedrooms ?? null,
-    phongTam: a?.bathrooms ?? null,
-    phiThang: a?.monthlyFee ?? null,
-    nguoiO: a?.residentName ? a.residentName.split(', ') : [],
+    maCanHo: a.code,
+    toa: a.block,
+    tang: a.floor ?? null,
+    dienTich: a.areaSqm ?? null,
+    phongNgu: a.bedrooms ?? null,
+    phongTam: a.bathrooms ?? null,
+    phiThang: a.monthlyFee ?? null,
+    nguoiO: v.members.map(m => m.fullName),
   };
+}
+
+/** Tài khoản mới chưa đồng bộ hồ sơ vẫn có thể mở dashboard. */
+async function canHoCuaToi(): Promise<ResidentApartmentView | null> {
+  try {
+    return await residentPortalApi.apartment();
+  } catch (e: unknown) {
+    if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return null;
+    throw e;
+  }
 }
 
 function gomPhi(
