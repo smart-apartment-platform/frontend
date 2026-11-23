@@ -4,6 +4,7 @@ import { parcelsApi, type Parcel } from '../../api/parcels';
 import { ApiError } from '../../api/client';
 import { Alert, Badge, Button, EmptyState, LoadingState, Panel, Screen, Segmented, colors, space, text, toast } from '../../ui';
 import { usePoll } from '../../ui';
+import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 function timeText(value: string) { return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }); }
 
@@ -41,7 +42,7 @@ export default function HangGuiScreen() {
       toast('Đã báo bảo vệ chuẩn bị hàng cho bạn.');
     } catch (err) {
       toast(err instanceof ApiError && err.status === 409 ? 'Đơn này đã được xử lý.' : err instanceof Error ? err.message : 'Không gửi được yêu cầu.', 'Lỗi');
-    } finally { setBusyId(''); await load(); }
+    } finally { setBusyId(''); await load(); emitNavBadgesRefresh(); }
   }
 
   const pending = parcels.filter(p => p.status === 'WAITING' || p.status === 'REQUESTED');

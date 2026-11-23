@@ -5,6 +5,7 @@ import { ApiError } from '../../../api/client';
 import { useQuyen } from '../../../auth/useQuyen';
 import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, colors, confirm, radius, space, text, usePoll } from '../../../ui';
 import { errorText, notify, timeText, useBaoVe } from '../../../features/bao-ve/shared';
+import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
 const POLL_MS = 5000;
 
@@ -100,7 +101,7 @@ export default function GiaoHangTab() {
     setBusyId(p.id);
     try { await run(); notify(ok); }
     catch (err) { notify(err instanceof ApiError && err.status === 409 ? 'Đơn đã được người khác xử lý.' : errorText(err), 'error'); }
-    finally { setBusyId(''); await load(); }
+    finally { setBusyId(''); await load(); emitNavBadgesRefresh(); }
   }
   const handOver = (p: Parcel) => act(p, () => parcelsApi.handOver(p.id), `Đã giao ${p.quantity} kiện cho ${p.residentName}.`);
   async function cancel(p: Parcel) {

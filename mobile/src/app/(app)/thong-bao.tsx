@@ -7,6 +7,7 @@ import { LichSapToi } from '../../features/tong-quan/LichSapToi';
 import { LoiChao } from '../../features/tong-quan/LoiChao';
 import { useCongCuDan } from '../../features/tong-quan/useCongCuDan';
 import { dateTimeText } from '../../features/tong-quan/dinhDang';
+import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 /** Thông báo của cư dân — port từ web ResidentNotificationPage. */
 export default function ThongBaoScreen() {
@@ -29,8 +30,8 @@ function NotificationPage({ notifications, setNotifications, lanTai }: {
 }) {
   const [markingAll, setMarkingAll] = useState(false);
   const unreadCount = notifications.filter(n => !n.read).length;
-  async function markRead(id: string) { const item = notifications.find(n => n.id === id); if (!item || item.read) return; try { await residentPortalApi.markNotificationRead(id); setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n)); } catch { /* giữ chưa đọc để thử lại */ } }
-  async function markAllRead() { setMarkingAll(true); try { await residentPortalApi.markAllNotificationsRead(); setNotifications(notifications.map(n => ({ ...n, read: true }))); } catch { /* giữ nguyên để thử lại */ } finally { setMarkingAll(false); } }
+  async function markRead(id: string) { const item = notifications.find(n => n.id === id); if (!item || item.read) return; try { await residentPortalApi.markNotificationRead(id); setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n)); emitNavBadgesRefresh(); } catch { /* giữ chưa đọc để thử lại */ } }
+  async function markAllRead() { setMarkingAll(true); try { await residentPortalApi.markAllNotificationsRead(); setNotifications(notifications.map(n => ({ ...n, read: true }))); emitNavBadgesRefresh(); } catch { /* giữ nguyên để thử lại */ } finally { setMarkingAll(false); } }
 
   return (
     <>

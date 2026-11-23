@@ -6,6 +6,7 @@ import { useRealtime } from '../../../realtime/useRealtime';
 import { useQuyen } from '../../../auth/useQuyen';
 import { Alert, Badge, Button, EmptyState, LoadingState, Panel, Screen, colors, radius, space, text } from '../../../ui';
 import { LuoiSo, TheSo, errorText, notify, timeText, useBaoVe } from '../../../features/bao-ve/shared';
+import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
 /** Số cảnh báo vừa chốt trong ca còn hiện mờ bên dưới (chỉ trên máy này, không gọi API). */
 const GIU_DA_XU_LY = 5;
@@ -54,6 +55,7 @@ export default function CanhBaoTab() {
       setItems(cur => cur.filter(x => x.id !== a.id));
       setDaXuLy(cur => [{ ...a, cach }, ...cur.filter(x => x.id !== a.id)].slice(0, GIU_DA_XU_LY));
       setSoDaChot(n => n + 1);
+      emitNavBadgesRefresh();
       notify(cach === 'xuLy' ? 'Đã đánh dấu xử lý cảnh báo.' : 'Đã chuyển cảnh báo thành sự cố.');
     } catch (err) {
       notify(errorText(err), 'error');
