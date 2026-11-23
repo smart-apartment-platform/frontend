@@ -8,12 +8,13 @@ import { LuoiSo, TheSo, errorText, statusText, statusTone, timeText, useBaoVe } 
 
 /** Tab Tổng quan của nhóm Kiểm soát ra vào (port `TongQuanTab`). */
 export default function TongQuanAnNinh() {
-  const { refreshKey, lamMoi, banner } = useBaoVe('');
+  const { refreshKey, banner } = useBaoVe('');
   const [dashboard, setDashboard] = useState({ totalEvents: 0, allowedEvents: 0, deniedEvents: 0, openIncidents: 0, activePeople: 0 });
   const [incidents, setIncidents] = useState<SecurityIncident[]>([]);
   const [requested, setRequested] = useState<Parcel[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -25,12 +26,18 @@ export default function TongQuanAnNinh() {
 
   useEffect(() => { void load(); }, [load, refreshKey]);
 
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(); }
+    finally { setRefreshing(false); }
+  }
+
   // Sự cố mới (OPEN) lên trước sự cố đang xử lý để bảo vệ thấy việc chưa ai nhận.
   const openIncidents = incidents.filter(i => i.status === 'OPEN' || i.status === 'INVESTIGATING')
     .sort((a, b) => (a.status === 'OPEN' ? 0 : 1) - (b.status === 'OPEN' ? 0 : 1));
   const dash = (v: number) => loaded ? v : '—';
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     {error ? <Alert tone="danger" title="Không tải được tổng quan" action={<Button title="Thử lại" variant="secondary" onPress={() => void load()} />}>{error}</Alert> : null}
     <LuoiSo>

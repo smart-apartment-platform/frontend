@@ -12,7 +12,7 @@ const TRANG_THAI: { value: SecurityIncident['status']; label: string }[] = [
 ];
 
 export default function SuCoTab() {
-  const { refreshKey, lamMoi, ngoaiCa, banner } = useBaoVe('su-co');
+  const { refreshKey, ngoaiCa, banner } = useBaoVe('su-co');
   // Không có quyền INCIDENT_HANDLE (ban quản lý chưa được cấp) thì chỉ xem: bỏ biểu mẫu ghi
   // nhận, xem toàn bộ danh sách thay vì 5 dòng gần nhất. Có quyền thì làm như bảo vệ.
   const chiTheoDoi = !useQuyen().co('INCIDENT_HANDLE');
@@ -21,6 +21,7 @@ export default function SuCoTab() {
   const [incidentSaving, setIncidentSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loi, setLoi] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try { setIncidents(await accessApi.incidents()); setLoi(''); }
@@ -29,6 +30,12 @@ export default function SuCoTab() {
   }, []);
 
   useEffect(() => { void load(); }, [load, refreshKey]);
+
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(); }
+    finally { setRefreshing(false); }
+  }
 
   async function createIncident() {
     const f = incidentForm;
@@ -54,7 +61,7 @@ export default function SuCoTab() {
 
   const sua = (p: Partial<CreateIncidentInput>) => setIncidentForm({ ...incidentForm, ...p });
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     {!chiTheoDoi && <Panel title="Ghi nhận sự cố" icon="warning-outline">
       <Field label="Tiêu đề *" value={incidentForm.title} onChangeText={title => sua({ title })} placeholder="Ví dụ: Cửa từ báo động" />

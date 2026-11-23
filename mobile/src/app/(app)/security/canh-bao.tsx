@@ -16,7 +16,7 @@ const GIU_DA_XU_LY = 5;
  * bản tin realtime; nối lại WebSocket hoặc kéo để tải lại thì tải lại toàn bộ.
  */
 export default function CanhBaoTab() {
-  const { refreshKey, lamMoi, ngoaiCa, banner } = useBaoVe('canh-bao');
+  const { refreshKey, ngoaiCa, banner } = useBaoVe('canh-bao');
   // Không có quyền INCIDENT_HANDLE (ban quản lý chưa được cấp) thì chỉ theo dõi: không có ô
   // ghi chú, nút chốt, hay thẻ "đã chốt trong ca". Ca trực chỉ khóa người chỉ có SECURITY.
   const chiTheoDoi = !useQuyen().co('INCIDENT_HANDLE');
@@ -29,6 +29,7 @@ export default function CanhBaoTab() {
   const [moiToi, setMoiToi] = useState<Set<string>>(new Set());
   const [daXuLy, setDaXuLy] = useState<Array<SecurityAlert & { cach: 'xuLy' | 'chuyenSuCo' }>>([]);
   const [soDaChot, setSoDaChot] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try { setItems(await alertsApi.list('MOI')); setLoi(''); }
@@ -37,6 +38,12 @@ export default function CanhBaoTab() {
   }, []);
 
   useEffect(() => { void load(); }, [load, refreshKey]);
+
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(); }
+    finally { setRefreshing(false); }
+  }
 
   useRealtime(REALTIME_ALERT_NEW, (data) => {
     const a = data as SecurityAlert;
@@ -65,7 +72,7 @@ export default function CanhBaoTab() {
 
   const soCao = items.filter(a => a.mucDo === 'CAO').length;
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     <LuoiSo>
       <TheSo icon="alert-circle" tone={items.length > 0 ? 'danger' : 'success'} label="Cảnh báo chưa xử lý" value={loaded ? items.length : '—'} />
