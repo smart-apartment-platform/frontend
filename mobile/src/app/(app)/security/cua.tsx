@@ -63,7 +63,7 @@ type Form = { gate?: Gate; doorIdSan?: string };
  * — response của lệnh mở chỉ nghĩa là lệnh đã gửi.
  */
 export default function CuaTab() {
-  const { refreshKey, lamMoi, ngoaiCa, banner } = useBaoVe('cua');
+  const { refreshKey, ngoaiCa, banner } = useBaoVe('cua');
   const { co } = useQuyen();
   const roles = useAuth().user?.roles ?? [];
   // Chốt lượt quét mặt là việc của bảo vệ (ADMIN gồm cả SECURITY); không thuộc quyền nào cấp thêm.
@@ -85,6 +85,7 @@ export default function CuaTab() {
   const [xoa, setXoa] = useState<Gate | null>(null);
   const [loiXoa, setLoiXoa] = useState('');
   const [moHuongDan, setMoHuongDan] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const hen = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => () => hen.current.forEach(clearTimeout), []);
 
@@ -106,6 +107,12 @@ export default function CuaTab() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
   useEffect(() => { void load(); }, [refreshKey]);
+
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(); }
+    finally { setRefreshing(false); }
+  }
 
   // Gỡ lượt chờ đã quá hạn dù không có bản tin face.decided nào tới.
   useEffect(() => {
@@ -205,7 +212,7 @@ export default function CuaTab() {
   const tuDo = loiTaiCong ? [] : doors.filter(d => d.trangThai !== 'VO_HIEU' && !daGan.has(d.id))
     .sort((a, b) => (a.trangThai === 'CHO_DUYET' ? 0 : 1) - (b.trangThai === 'CHO_DUYET' ? 0 : 1) || tenCua(a).localeCompare(tenCua(b), 'vi'));
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     {pending.length > 0 && <Panel style={s.gap} title={`Chờ bảo vệ chốt (${pending.length})`} icon="scan-outline">
       <Text style={text.muted}>Máy chưa đủ chắc chắn. Nhìn ảnh camera rồi chốt trong 2 phút.</Text>
