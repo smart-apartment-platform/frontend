@@ -38,7 +38,7 @@ const emptyWalkIn = () => ({ fullName: '', phone: '', apartmentCode: '', plateNu
 type KetQua = GateScanResult & { direction: 'IN' | 'OUT'; kind: 'allowed' | 'denied' | 'error'; code: string; at: Date };
 
 export default function KhachTab() {
-  const { refreshKey, lamMoi, chiXem, banner } = useBaoVe('khach');
+  const { refreshKey, chiXem, banner } = useBaoVe('khach');
   const [code, setCode] = useState('');
   const [direction, setDirection] = useState<'IN' | 'OUT'>('IN');
   const [result, setResult] = useState<KetQua | null>(null);
@@ -56,6 +56,7 @@ export default function KhachTab() {
   const [busyId, setBusyId] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [loi, setLoi] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [hoi, setHoi] = useState<{ kind: 'xacNhan' | 'tuChoi'; v: Visitor; note: string; reason: string } | null>(null);
 
   const loadSeq = useRef(0);
@@ -82,6 +83,12 @@ export default function KhachTab() {
   useEffect(() => { void load(); }, [load, refreshKey]);
   // Khách vãng lai đứng chờ ở quầy: hỏi lại mỗi 5 giây khi màn đang mở.
   usePoll(5_000, () => void load(true));
+
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(); }
+    finally { setRefreshing(false); }
+  }
 
   const insideCodes = useMemo(() => new Set(inside.map(v => v.code)), [inside]);
   const pending = walkIns.filter(v => !hidden.has(v.id) && (
@@ -156,7 +163,7 @@ export default function KhachTab() {
     ? (result.direction === 'IN' ? 'CHO VÀO' : 'ĐÃ GHI RA')
     : result.kind === 'error' ? 'LỖI – THỬ LẠI' : 'TỪ CHỐI');
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     {loi ? <Alert tone="danger" title="Không tải được danh sách khách" action={<Button title="Thử lại" variant="secondary" onPress={() => void load()} />}>{loi}</Alert> : null}
 

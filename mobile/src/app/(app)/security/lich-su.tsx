@@ -7,7 +7,7 @@ import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, 
 import { decisionText, errorText, notify, subjectTypeText, timeText, useBaoVe } from '../../../features/bao-ve/shared';
 
 export default function LichSuTab() {
-  const { refreshKey, lamMoi, banner } = useBaoVe('lich-su');
+  const { refreshKey, banner } = useBaoVe('lich-su');
   const [events, setEvents] = useState<AccessEvent[]>([]);
   const [query, setQuery] = useState('');
   const [eventTypeFilter, setEventTypeFilter] = useState('');
@@ -15,6 +15,7 @@ export default function LichSuTab() {
   const [eventDecisionFilter, setEventDecisionFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [loi, setLoi] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const filteredEvents = events.filter(event =>
     (!eventTypeFilter || event.subjectType === eventTypeFilter)
@@ -31,6 +32,12 @@ export default function LichSuTab() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
   useEffect(() => { void load(query); }, [refreshKey]);
+
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(query); }
+    finally { setRefreshing(false); }
+  }
 
   async function exportEvents() {
     if (!filteredEvents.length) return;
@@ -51,7 +58,7 @@ export default function LichSuTab() {
     } catch (err) { notify(err instanceof Error ? err.message : 'Không xuất được tệp.', 'error'); }
   }
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     <Panel title="Lịch sử ra/vào" icon="person-outline" actions={<Text style={text.muted}>{filteredEvents.length}/{events.length}</Text>}>
       <Field label="Tìm" accessibilityLabel="Tìm tên, mã, căn hộ" value={query} onChangeText={setQuery} placeholder="Tìm tên, mã, căn hộ"
