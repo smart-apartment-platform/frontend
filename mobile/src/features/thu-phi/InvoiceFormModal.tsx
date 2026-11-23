@@ -42,11 +42,25 @@ export function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onCl
   );
   // Đơn giá gợi ý cho dòng điện/nước. Không nạp được thì vẫn nhập tay được.
   const [loaiPhi, setLoaiPhi] = useState<FeeType[]>([]);
+  const [loiLoaiPhi, setLoiLoaiPhi] = useState('');
+  const [dangTaiLoaiPhi, setDangTaiLoaiPhi] = useState(false);
   useEffect(() => {
     let huy = false;
-    invoicesApi.feeTypes().then(ds => { if (!huy) setLoaiPhi(ds); }).catch(() => {});
+    setDangTaiLoaiPhi(true);
+    invoicesApi.feeTypes()
+      .then(ds => { if (!huy) { setLoaiPhi(ds); setLoiLoaiPhi(''); } })
+      .catch(err => { if (!huy) setLoiLoaiPhi(doiLoi(err)); })
+      .finally(() => { if (!huy) setDangTaiLoaiPhi(false); });
     return () => { huy = true; };
   }, []);
+  const taiLaiLoaiPhi = () => {
+    setDangTaiLoaiPhi(true);
+    setLoiLoaiPhi('');
+    invoicesApi.feeTypes()
+      .then(ds => { setLoaiPhi(ds); })
+      .catch(err => { setLoiLoaiPhi(doiLoi(err)); })
+      .finally(() => { setDangTaiLoaiPhi(false); });
+  };
   const giaMacDinh = (ma: string) => loaiPhi.find(f => f.code === ma)?.unitPrice ?? 0;
   const donVi = (ma: string) => loaiPhi.find(f => f.code === ma)?.unit ?? (ma === 'ELECTRIC' ? 'kWh' : 'm3');
   const [saving, setSaving] = useState(false);
@@ -170,6 +184,14 @@ export function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onCl
       <Text style={s.section}>
         CHI TIẾT CÁC KHOẢN PHÍ (NGHÌN VNĐ){!canEditFull && ' — chỉ sửa được khi hóa đơn còn "Chưa thanh toán"'}
       </Text>
+
+      {loiLoaiPhi ? (
+        <Alert tone="warning" title="Không tải được đơn giá phí"
+          action={<Button title={dangTaiLoaiPhi ? 'Đang tải...' : 'Tải lại'} variant="secondary"
+            loading={dangTaiLoaiPhi} onPress={taiLaiLoaiPhi} />}>
+          {loiLoaiPhi} Bạn vẫn có thể nhập đơn giá thủ công cho điện/nước.
+        </Alert>
+      ) : null}
 
       {dongPhi.map((d, idx) => {
         const tuTinh = coChiSo(d);
