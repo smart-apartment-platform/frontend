@@ -42,6 +42,7 @@ export default function AccountManagementScreen() {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [busyId, setBusyId] = useState('');
   const [modal, setModal] = useState<ModalState>(null);
   const [loiTrang, setLoiTrang] = useState('');
 
@@ -72,6 +73,7 @@ export default function AccountManagementScreen() {
   };
 
   const handleToggleStatus = async (acc: Account) => {
+    if (busyId === acc.id) return;
     const truoc = accounts.find(a => a.id === acc.id);
     if (!truoc) return;
     const sau = truoc.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
@@ -84,6 +86,7 @@ export default function AccountManagementScreen() {
 
     // Đổi giao diện trước cho mượt, nhưng PHẢI hoàn tác nếu máy chủ từ chối — backend
     // chặn việc tự khóa mình hoặc khóa quản trị viên cuối cùng.
+    setBusyId(acc.id);
     setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, status: sau } : a));
     try {
       await usersApi.update(acc.id, { status: sau });
@@ -91,11 +94,12 @@ export default function AccountManagementScreen() {
     } catch (err) {
       setAccounts(prev => prev.map(a => a.id === acc.id ? truoc : a));
       toast(doiLoi(err), 'Lỗi');
-    }
+    } finally { setBusyId(''); }
   };
 
   /** Khóa/mở trợ lý AI của một tài khoản; cập nhật dòng theo phản hồi của máy chủ. */
   const handleToggleAi = async (acc: Account) => {
+    if (busyId === acc.id) return;
     const bat = acc.aiAgentEnabled === false;
     if (!bat && !(await confirm({
       title: `Khóa trợ lý AI của "${acc.username}"?`,
@@ -103,40 +107,45 @@ export default function AccountManagementScreen() {
       confirmText: 'Khóa trợ lý AI',
       danger: true,
     }))) return;
+    setBusyId(acc.id);
     try {
       await (bat ? usersApi.unlockAi(acc.id) : usersApi.lockAi(acc.id));
       setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, aiAgentEnabled: bat } : a));
       toast(bat ? 'Đã mở trợ lý AI.' : 'Đã khóa trợ lý AI.');
     } catch (err) {
       toast(doiLoi(err), 'Lỗi');
-    }
+    } finally { setBusyId(''); }
   };
 
   /** Gỡ khóa tạm do đăng nhập sai: gửi lại enabled = true, backend xóa locked_until và bộ đếm. */
   const handleClearLock = async (acc: Account) => {
+    if (busyId === acc.id) return;
+    setBusyId(acc.id);
     try {
       const sau = await usersApi.update(acc.id, { status: 'ACTIVE' });
       setAccounts(prev => prev.map(a => a.id === acc.id ? sau : a));
       toast('Đã gỡ tạm khóa đăng nhập.');
     } catch (err) {
       toast(doiLoi(err), 'Lỗi');
-    }
+    } finally { setBusyId(''); }
   };
 
   const handleDelete = async (acc: Account) => {
+    if (busyId === acc.id) return;
     if (!(await confirm({
       title: `Xóa tài khoản "${acc.username}"?`,
       message: `Hành động này không thể hoàn tác. Mọi dữ liệu liên quan đến tài khoản này sẽ bị xóa vĩnh viễn.\nVai trò: ${acc.role} · ID: ${acc.id}`,
       confirmText: 'Xác nhận xóa',
       danger: true,
     }))) return;
+    setBusyId(acc.id);
     try {
       await usersApi.remove(acc.id);
       setAccounts(prev => prev.filter(a => a.id !== acc.id));
       toast('Đã xóa tài khoản thành công.');
     } catch (err) {
       toast(doiLoi(err), 'Lỗi');
-    }
+    } finally { setBusyId(''); }
   };
 
   const tabAccounts = accounts.filter(a => thuocTab(a, tab));
@@ -179,6 +188,7 @@ export default function AccountManagementScreen() {
 
   const the = (acc: Account) => {
     const khoa = acc.status === 'ACTIVE';
+    const busy = busyId === acc.id;
     return (
       <View key={acc.id} style={s.card}>
         <Pressable onPress={() => setModal({ type: 'view', account: acc })} style={{ gap: 6 }}>
@@ -199,21 +209,21 @@ export default function AccountManagementScreen() {
           <Text style={text.muted}>Ngày tạo: {acc.createdAt}</Text>
         </Pressable>
         <View style={s.actions}>
-          <NutIcon icon="eye-outline" label={`Xem chi tiết ${acc.username}`} onPress={() => setModal({ type: 'view', account: acc })} />
-          <NutIcon icon="create-outline" label={`Chỉnh sửa ${acc.username}`} onPress={() => setModal({ type: 'edit', account: acc })} />
+          <NutIcon icon="eye-outline" disabled={busy} label={`Xem chi tiết ${acc.username}`} onPress={() => setModal({ type: 'view', account: acc })} />
+          <NutIcon icon="create-outline" disabled={busy} label={`Chỉnh sửa ${acc.username}`} onPress={() => setModal({ type: 'edit', account: acc })} />
           {(acc.role === 'MANAGER' || acc.role === 'SECURITY') && (
-            <NutIcon icon="shield-checkmark-outline" label={`Phân quyền ${acc.username}`} onPress={() => setModal({ type: 'perm', account: acc })} />
+            <NutIcon icon="shield-checkmark-outline" disabled={busy} label={`Phân quyền ${acc.username}`} onPress={() => setModal({ type: 'perm', account: acc })} />
           )}
           {khoa && acc.lockedUntil && (
-            <NutIcon icon="lock-open-outline" color={colors.success} label={`Gỡ tạm khóa đăng nhập ${acc.username}`} onPress={() => void handleClearLock(acc)} />
+            <NutIcon icon="lock-open-outline" disabled={busy} color={colors.success} label={`Gỡ tạm khóa đăng nhập ${acc.username}`} onPress={() => void handleClearLock(acc)} />
           )}
-          <NutIcon icon={khoa ? 'lock-closed-outline' : 'lock-open-outline'} color={khoa ? colors.warning : colors.success}
+          <NutIcon disabled={busy} icon={khoa ? 'lock-closed-outline' : 'lock-open-outline'} color={khoa ? colors.warning : colors.success}
             label={`${khoa ? 'Khóa' : 'Mở khóa'} tài khoản ${acc.username}`} onPress={() => void handleToggleStatus(acc)} />
-          <NutIcon icon={acc.aiAgentEnabled === false ? 'sparkles-outline' : 'remove-circle-outline'}
+          <NutIcon disabled={busy} icon={acc.aiAgentEnabled === false ? 'sparkles-outline' : 'remove-circle-outline'}
             color={acc.aiAgentEnabled === false ? colors.success : colors.warning}
             label={`${acc.aiAgentEnabled === false ? 'Mở' : 'Khóa'} trợ lý AI của ${acc.username}`} onPress={() => void handleToggleAi(acc)} />
-          <NutIcon icon="speedometer-outline" label={`Hạn mức AI của ${acc.username}`} onPress={() => setModal({ type: 'quota', account: acc })} />
-          <NutIcon icon="trash-outline" color={colors.danger} label={`Xóa tài khoản ${acc.username}`} onPress={() => void handleDelete(acc)} />
+          <NutIcon disabled={busy} icon="speedometer-outline" label={`Hạn mức AI của ${acc.username}`} onPress={() => setModal({ type: 'quota', account: acc })} />
+          <NutIcon disabled={busy} icon="trash-outline" color={colors.danger} label={`Xóa tài khoản ${acc.username}`} onPress={() => void handleDelete(acc)} />
         </View>
       </View>
     );
@@ -299,9 +309,9 @@ export default function AccountManagementScreen() {
   );
 }
 
-function NutIcon({ icon, label, onPress, color = colors.primary }: { icon: IconName; label: string; onPress: () => void; color?: string }) {
+function NutIcon({ icon, label, onPress, color = colors.primary, disabled = false }: { icon: IconName; label: string; onPress: () => void; color?: string; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityLabel={label} hitSlop={6} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+    <Pressable disabled={disabled} onPress={onPress} accessibilityLabel={label} hitSlop={6} style={({ pressed }) => [s.iconBtn, disabled && { opacity: 0.35 }, pressed && !disabled && { opacity: 0.6 }]}>
       <Ionicons name={icon} size={20} color={color} />
     </Pressable>
   );
