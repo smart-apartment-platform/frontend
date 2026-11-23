@@ -28,6 +28,8 @@ export default function LeaseManagementPage() {
   const [leases, setLeases] = useState<Lease[]>([]);
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [residents, setResidents] = useState<Resident[]>([]);
+  const [formDataError, setFormDataError] = useState('');
+  const [loadingFormData, setLoadingFormData] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -48,11 +50,25 @@ export default function LeaseManagementPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  // Căn hộ và cư dân chỉ cần cho hộp thoại tạo/sửa — lỗi thì vẫn mở được với danh sách rỗng.
-  useEffect(() => {
-    apartmentsApi.list().then(setApartments).catch(() => {});
-    residentsApi.list().then(setResidents).catch(() => {});
+  // Căn hộ và cư dân chỉ cần cho hộp thoại tạo/sửa. Báo rõ lỗi để không mở form với danh sách rỗng.
+  const loadFormData = useCallback(async () => {
+    setLoadingFormData(true);
+    setFormDataError('');
+    try {
+      const [nextApartments, nextResidents] = await Promise.all([
+        apartmentsApi.list(),
+        residentsApi.list(),
+      ]);
+      setApartments(nextApartments);
+      setResidents(nextResidents);
+    } catch (err) {
+      setFormDataError(doiLoi(err));
+    } finally {
+      setLoadingFormData(false);
+    }
   }, []);
+
+  useEffect(() => { void loadFormData(); }, [loadFormData]);
 
   const q = search.trim().toLowerCase();
   const filtered = leases.filter(l =>
@@ -137,6 +153,14 @@ export default function LeaseManagementPage() {
 
       <Text style={text.muted}>Theo dõi thời hạn, tiền thuê và tiền cọc của các căn hộ cho thuê.</Text>
       <Button title="Tạo hợp đồng" icon="add" onPress={() => setModal('create')} />
+
+      {formDataError ? (
+        <Alert tone="warning" title="Chưa tải được dữ liệu cho form hợp đồng"
+          action={<Button title={loadingFormData ? 'Đang tải...' : 'Tải lại'} variant="secondary"
+            loading={loadingFormData} onPress={() => void loadFormData()} />}>
+          {formDataError} Bạn vẫn có thể xem danh sách hợp đồng; hãy tải lại trước khi tạo hoặc sửa.
+        </Alert>
+      ) : null}
 
       {error ? (
         <Alert tone="danger" title="Không tải được danh sách hợp đồng"
