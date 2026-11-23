@@ -22,7 +22,7 @@ function waitedText(from: string, now: number) {
  * "Cư dân đang chờ lấy" — chính đơn REQUESTED là thông báo cho bảo vệ, nên poll 5 giây.
  */
 export default function GiaoHangTab() {
-  const { refreshKey, lamMoi, ngoaiCa, banner } = useBaoVe('giao-hang');
+  const { refreshKey, ngoaiCa, banner } = useBaoVe('giao-hang');
   // Ghi nhận/giao đơn theo quyền PARCEL_HANDLE (bảo vệ sẵn có, ban quản lý được cấp thêm).
   const { co } = useQuyen();
   const chiXem = ngoaiCa || !co('PARCEL_HANDLE');
@@ -40,6 +40,7 @@ export default function GiaoHangTab() {
   const lastRequested = useRef<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loi, setLoi] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -89,6 +90,12 @@ export default function GiaoHangTab() {
     finally { setSaving(false); }
   }
 
+  async function refresh() {
+    setRefreshing(true);
+    try { await load(); }
+    finally { setRefreshing(false); }
+  }
+
   async function act(p: Parcel, run: () => Promise<unknown>, ok: string) {
     setBusyId(p.id);
     try { await run(); notify(ok); }
@@ -104,7 +111,7 @@ export default function GiaoHangTab() {
   const requested = parcels.filter(p => p.status === 'REQUESTED');
   const waiting = parcels.filter(p => p.status === 'WAITING');
 
-  return <Screen onRefresh={lamMoi} refreshing={false}>
+  return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
     {banner}
     {loi ? <Alert tone="danger" title="Không tải được danh sách hàng" action={<Button title="Thử lại" variant="secondary" onPress={() => void load()} />}>{loi} Đang tự thử lại mỗi 5 giây.</Alert> : null}
 
