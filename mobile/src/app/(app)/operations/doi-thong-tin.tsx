@@ -8,6 +8,7 @@ import { Alert, Badge, Button, ChonMot, EmptyState, LoadingState, Panel, Screen,
 import { ChangeCompareTable } from '../../../features/van-hanh/ChangeCompareTable';
 import { RejectReasonModal } from '../../../features/van-hanh/RejectReasonModal';
 import { doiLoi } from '../../../features/van-hanh/vanHanh';
+import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
 const STATUS_TONE: Record<ChangeRequestStatus, Tone> = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger' };
 type Loc = ChangeRequestStatus | 'ALL';
@@ -56,6 +57,7 @@ export default function ChangeRequestReviewPage() {
     setBusyId(req.id);
     try {
       applied(await changeRequestsApi.approve(req.id));
+      emitNavBadgesRefresh();
       toast('Đã duyệt và cập nhật hồ sơ cư dân.');
     } catch (err) { toast(doiLoi(err), 'Lỗi'); }
     finally { setBusyId(''); }
@@ -65,6 +67,7 @@ export default function ChangeRequestReviewPage() {
     setBusyId(req.id);
     try {
       applied(await changeRequestsApi.reject(req.id, note));
+      emitNavBadgesRefresh();
       toast('Đã từ chối đề nghị.');
     } catch (err) { toast(doiLoi(err), 'Lỗi'); }
     finally { setBusyId(''); }

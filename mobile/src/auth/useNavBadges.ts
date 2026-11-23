@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import { residentPortalApi } from '../api/residentPortal';
 import { visitorsApi } from '../api/visitors';
 import { phiCuaToiApi } from '../api/phiCuaToi';
@@ -11,6 +12,12 @@ import { changeRequestsApi } from '../api/changeRequests';
 
 const POLL_MS = 15_000;
 const START_DELAY_MS = 1_500;
+/** Sự kiện nội bộ để badge cập nhật ngay sau khi một màn xử lý xong việc. */
+export const NAV_BADGES_REFRESH = 'srp:nav-badges-refresh';
+
+export function emitNavBadgesRefresh() {
+  DeviceEventEmitter.emit(NAV_BADGES_REFRESH);
+}
 
 function todayRange() {
   const from = new Date();
@@ -85,10 +92,16 @@ export function useNavBadges(roles: string[]): Record<string, number> {
         running = false;
       }
     };
+    const refreshSubscription = DeviceEventEmitter.addListener(NAV_BADGES_REFRESH, () => void load());
+    const appStateSubscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void load();
+    });
     const timer = setTimeout(() => void load(), START_DELAY_MS);
     const interval = setInterval(() => void load(), POLL_MS);
     return () => {
       alive = false;
+      refreshSubscription.remove();
+      appStateSubscription.remove();
       clearTimeout(timer);
       clearInterval(interval);
     };

@@ -6,6 +6,7 @@ import { managerApi, PRIORITY_LABEL, type RequestAssignmentInput, type RequestPr
 import { visitorsApi, type Visitor } from '../../api/visitors';
 import { ApiError } from '../../api/client';
 import { useQuyen } from '../../auth/useQuyen';
+import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, Screen, Segmented,
   colors, confirm, radius, space, text, toast, toneColors, type IconName, type Tone,
@@ -256,6 +257,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
     try {
       const updated = await visitorsApi.decide(visitor.id, { decision, reason });
       setVisitors(current => current.map(item => item.id === updated.id ? updated : item));
+      emitNavBadgesRefresh();
       toast(`Đã ${decision === 'DUYET' ? 'duyệt' : 'từ chối'} khách ${visitor.fullName}.`);
     } catch (err) {
       // 409: người khác vừa xử lý — tải lại để thấy trạng thái thật.
@@ -272,6 +274,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
     try {
       const updated = await managerApi.updateRequestStatus(request.id, status, note);
       setRequests(current => current.map(item => item.id === updated.id ? updated : item));
+      emitNavBadgesRefresh();
       const wasOpen = request.status === 'NEW' || request.status === 'PROCESSING';
       const isOpen = status === 'NEW' || status === 'PROCESSING';
       setOverview(current => ({ ...current, openRequests: Math.max(0, current.openRequests + Number(isOpen) - Number(wasOpen)) }));
@@ -288,6 +291,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
     try {
       const updated = await managerApi.assignRequest(request.id, input);
       setRequests(current => current.map(item => item.id === updated.id ? updated : item));
+      emitNavBadgesRefresh();
       toast(input.assigneeId ? `Đã phân công cho ${input.assigneeName ?? 'nhân viên'}.` : 'Đã cập nhật (bỏ phân công).');
       return true;
     } catch (err) {
@@ -311,6 +315,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
         userId: undefined,
         apartmentCode: notification.apartmentCode?.trim() || undefined,
       });
+      emitNavBadgesRefresh();
       const wasGeneral = notification.audience === 'GENERAL';
       setNotification(initialNotification);
       setOverview(current => ({ ...current, generalNotifications: current.generalNotifications + (wasGeneral ? 1 : 0) }));
@@ -334,6 +339,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
     try {
       const updated = await managerApi.updateBookingStatus(booking.id, status);
       setBookings(current => current.map(item => item.id === updated.id ? updated : item));
+      emitNavBadgesRefresh();
       toast(`Đã ${status === 'CONFIRMED' ? 'duyệt' : 'hủy'} lịch đặt ${booking.facility}.`);
     } catch (err) {
       toast(errorText(err), 'Lỗi');
