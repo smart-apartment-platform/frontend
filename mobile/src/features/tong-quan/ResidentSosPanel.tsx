@@ -6,6 +6,7 @@ import { emergencyApi, type Emergency, type EmergencyType } from '../../api/emer
 import { ApiError } from '../../api/client';
 import { Alert, Button, Field, colors, confirm, radius, space, text, toneColors } from '../../ui';
 import { EMERGENCY_TYPES, TYPE_ICON, clockText, typeLabel } from './emergencyText';
+import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 const POLL_MS = 5000;
 
@@ -37,6 +38,7 @@ export function ResidentSosPanel() {
     setSending(true); setError(null);
     try {
       setCurrent(await emergencyApi.raise(type, note));
+      emitNavBadgesRefresh();
       setPicking(false); setType(null); setNote('');
     } catch (err) {
       // 409: đã có ca đang mở — hiện luôn ca đó thay vì báo lỗi.
@@ -48,7 +50,7 @@ export function ResidentSosPanel() {
   async function cancel() {
     if (!current) return;
     if (!(await confirm({ title: 'Hủy báo khẩn cấp?', message: 'Chỉ hủy khi bạn bấm nhầm. Bảo vệ sẽ ngừng đến hỗ trợ.', confirmText: 'Hủy (báo nhầm)', danger: true }))) return;
-    try { setCurrent(await emergencyApi.cancel(current.id)); }
+    try { setCurrent(await emergencyApi.cancel(current.id)); emitNavBadgesRefresh(); }
     catch (err) { setError(err instanceof ApiError ? err.detail : 'Không hủy được.'); await load(); }
   }
 
