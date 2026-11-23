@@ -7,6 +7,7 @@ import { parseLocalInput } from '../../features/quan-tri/ngayGio';
 import { PhanTrang } from '../../features/quan-tri/PhanTrang';
 
 const PAGE_SIZE = 50;
+const API_TIMEOUT_MS = 15000;
 
 /** "YYYY-MM-DD HH:mm" (giờ máy) → ISO; rỗng/sai → undefined. */
 const toIso = (v: string) => parseLocalInput(v)?.toISOString();
@@ -43,24 +44,33 @@ export default function AuditLogScreen() {
     return () => clearTimeout(t);
   }, [username, q, from, to]);
 
-  useEffect(() => { auditApi.actions().then(setActions).catch(() => setActions([])); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    auditApi.actions(controller.signal).then(setActions).catch(() => setActions([])).finally(() => clearTimeout(timeout));
+    return () => { clearTimeout(timeout); controller.abort(); };
+  }, []);
 
   // Đổi bộ lọc thì về trang đầu.
   useEffect(() => { setPage(0); }, [goTre.from, goTre.to, action, status, goTre.username, goTre.q]);
 
   useEffect(() => {
     let huy = false;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
     const filter: AuditFilter = {
       from: toIso(goTre.from), to: toIso(goTre.to), username: goTre.username || undefined,
       action: action || undefined, status: status || undefined, q: goTre.q || undefined,
     };
     setLoading(true);
     setLoi('');
-    auditApi.list(filter, page, PAGE_SIZE)
+    auditApi.list(filter, page, PAGE_SIZE, controller.signal)
       .then(d => { if (!huy) setData(d); })
-      .catch((err: unknown) => { if (!huy) setLoi(err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.'); })
-      .finally(() => { if (!huy) setLoading(false); });
-    return () => { huy = true; };
+      .catch((err: unknown) => {
+        if (!huy) setLoi(controller.signal.aborted ? 'Máy chủ không phản hồi trong 15 giây.' : err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.');
+      })
+      .finally(() => { clearTimeout(timeout); if (!huy) setLoading(false); });
+    return () => { huy = true; clearTimeout(timeout); controller.abort(); };
   }, [goTre.from, goTre.to, action, status, goTre.username, goTre.q, page, lanTai]);
 
   const total = data?.total ?? 0;

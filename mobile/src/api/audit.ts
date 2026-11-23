@@ -36,14 +36,14 @@ export interface AuditFilter {
 }
 
 export const auditApi = {
-  list: (filter: AuditFilter, page: number, size: number) => {
+  list: (filter: AuditFilter, page: number, size: number, signal?: AbortSignal) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(filter)) if (v) p.set(k, v);
     p.set('page', String(page));
     p.set('size', String(size));
-    return apiFetch<AuditPage>(`/audit?${p}`);
+    return apiFetch<AuditPage>(`/audit?${p}`, { signal });
   },
 
   /** Danh sách nhãn hành động để lọc. */
-  actions: () => apiFetch<string[]>('/audit/actions'),
+  actions: (signal?: AbortSignal) => apiFetch<string[]>('/audit/actions', { signal }),
 };

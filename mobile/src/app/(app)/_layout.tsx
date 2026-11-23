@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/useAuth';
 import { NAV_ITEMS } from '../../auth/nav';
 import { vaiTroHieuLuc } from '../../auth/permissions';
 import { EmergencyAlertBar } from '../../components/EmergencyAlertBar';
+import { RealtimeToasts } from '../../components/RealtimeToasts';
 import { openRealtime } from '../../realtime/realtime';
 import { colors } from '../../ui';
 
@@ -41,6 +42,7 @@ export default function AppLayout() {
           <EmergencyAlertBar canAct={isGuard} />
         </View>
       )}
+      {nhanRealtime && <RealtimeToasts />}
     </View>
   );
 }

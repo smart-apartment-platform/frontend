@@ -40,4 +40,5 @@ export const residentPortalApi = {
   createBooking: (facilityId: string, input: BookingInput) => apiFetch<ResidentBooking>(`/residence/resident/facilities/${facilityId}/book`, { method: 'POST', body: input }),
   cancelBooking: (id: string) => apiFetch<void>(`/residence/resident/bookings/${id}`, { method: 'DELETE' }),
   assistant: (question: string) => apiFetch<{ answer: string }>('/residence/resident/assistant', { method: 'POST', body: { question } }),
+  adminAssistant: (question: string) => apiFetch<{ answer: string }>('/residence/resident/admin/assistant', { method: 'POST', body: { question } }),
 };

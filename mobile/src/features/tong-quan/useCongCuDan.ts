@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { residentsApi, type ResidentProfile } from '../../api/residents';
 
 /**
@@ -23,7 +24,11 @@ export function useCongCuDan<T>(taiMuc: () => Promise<T>) {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { void tai(false); }, [tai]);
+  // Màn hình trong Stack không bị unmount khi đổi tab. Tải lại lúc focus để
+  // thông báo/căn hộ phản ánh thay đổi thật do role khác vừa ghi ở backend.
+  useFocusEffect(useCallback(() => {
+    void tai(false);
+  }, [tai]));
 
   return { profile, data, setData, loading, refreshing, error, reload: () => tai(false), refresh: () => tai(true) };
 }

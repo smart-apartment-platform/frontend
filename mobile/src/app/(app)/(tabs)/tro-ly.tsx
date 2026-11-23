@@ -3,7 +3,9 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable,
 import { Ionicons } from '@expo/vector-icons';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { agentApi, loiAgent, type ActionCard, type ChatUsage, type Citation, type ConversationSummary, type Rating } from '../../../api/agent';
+import { accessApi } from '../../../api/access';
 import { useAuth } from '../../../auth/useAuth';
+import { residentPortalApi } from '../../../api/residentPortal';
 import { ActionCardView } from '../../../features/ca-nhan/agent/ActionCardView';
 import { FeedbackButtons } from '../../../features/ca-nhan/agent/FeedbackButtons';
 import { RenderText } from '../../../features/ca-nhan/agent/RenderText';
@@ -36,6 +38,18 @@ const MAX_CHAR = 1000;
 
 let seq = 0;
 const nextKey = () => `m${++seq}`;
+const AGENT_UNCONFIGURED = 'Trợ lý AI chưa được cấu hình';
+
+/** Agent LLM chưa có khóa thì vẫn trả lời được các câu hỏi nghiệp vụ bằng dữ liệu thật. */
+async function hoiTroLyNghiepVu(vaiTro: string, question: string): Promise<string | null> {
+  try {
+    if (vaiTro === 'RESIDENT') return (await residentPortalApi.assistant(question)).answer;
+    if (vaiTro === 'SECURITY') return (await accessApi.assistant(question)).answer;
+    return (await residentPortalApi.adminAssistant(question)).answer;
+  } catch {
+    return null;
+  }
+}
 
 /** Trợ lý cư dân — port AgentChatPanel (web) dạng toàn màn hình; hội thoại giữ trong state của tab. */
 export default function TroLyScreen() {
@@ -74,6 +88,14 @@ function ChatPanel() {
     try {
       const r = await agentApi.chat(conversationId, text);
       if (tok !== token.current) return;
+      if (r.reply.includes(AGENT_UNCONFIGURED)) {
+        const direct = await hoiTroLyNghiepVu(vaiTro, text);
+        if (tok !== token.current) return;
+        if (direct) {
+          setMessages(cur => cur.map(m => m.key === botKey ? { key: botKey, from: 'bot', text: direct } : m));
+          return;
+        }
+      }
       setConversationId(r.conversationId);
       if (r.usage) setUsage(r.usage);
       setMessages(cur => cur.map(m => m.key === botKey

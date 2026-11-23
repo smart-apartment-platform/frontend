@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { useFocusEffect } from 'expo-router';
 import { filesApi, VIDEO_TYPES } from '../../api/files';
 import { residentPortalApi, type RequestAttachment, type ResidentRequest } from '../../api/residentPortal';
 import { DinhKemPhanAnh, DongThoiGianPhanAnh, SaoDanhGia } from '../../features/ca-nhan/PhanAnh';
@@ -151,6 +152,10 @@ export default function PhanAnhScreen() {
   const [mo, setMo] = useState<string | null>(null);
   const requests = data ?? [];
   const setRequests = (r: ResidentRequest[]) => setData(r);
+
+  // useLoader giữ loading=true cho tới khi màn chủ động gọi reload; tải lại khi mở
+  // màn và khi quay lại từ màn chi tiết để luôn đọc dữ liệu thật mới nhất từ backend.
+  useFocusEffect(useCallback(() => { void reload(); }, []));
 
   async function cancel(r: ResidentRequest) {
     if (!(await confirm({ title: 'Hủy yêu cầu này?', message: r.title, confirmText: 'Hủy yêu cầu', danger: true }))) return;

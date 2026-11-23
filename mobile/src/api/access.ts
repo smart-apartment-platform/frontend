@@ -91,6 +91,7 @@ export const accessApi = {
   dashboard: () => apiFetch<SecurityDashboard>('/access/security/dashboard'),
   // Gateway mở riêng đường này cho ADMIN/MANAGER; phần còn lại của /access chỉ dành cho bảo vệ.
   today: () => apiFetch<TodayOverview>('/access/security/today'),
+  assistant: (question: string) => apiFetch<{ answer: string }>('/access/security/assistant', { method: 'POST', body: { question } }),
   events: (query = '') => apiFetch<AccessEvent[]>(`/access/security/access-events${query ? `?query=${encodeURIComponent(query)}` : ''}`),
   residents: (query: string) => apiFetch<SecurityResident[]>(`/access/security/residents?query=${encodeURIComponent(query)}`),
   vehicles: (query: string) => apiFetch<SecurityVehicle[]>(`/access/security/vehicles?query=${encodeURIComponent(query)}`),
