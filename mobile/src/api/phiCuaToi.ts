@@ -39,6 +39,8 @@ export interface HoaDon {
   totalAmount: number; // VND đầy đủ — KHÔNG nhân/chia 1000 như invoices.ts của admin
   note: string | null;
   items: DongKhoanPhi[];
+  payments: { id: string; amount: number; method: 'MANUAL' | 'MOMO' | 'BANK_TRANSFER';
+    status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; paidAt: string | null }[];
 }
 
 // Khop MyInvoicesResponse(apartmentCode, totalDue, page) cua billing-service.
@@ -53,12 +55,20 @@ export interface GiaoDich {
   invoiceId: string;
   invoiceCode: string | null;
   amount: number;
-  method: 'MANUAL' | 'MOMO';
+  method: 'MANUAL' | 'MOMO' | 'BANK_TRANSFER';
   status: 'PENDING' | 'SUCCEEDED' | 'FAILED';
   orderId: string | null;
   providerTxnId: string | null;
   paidAt: string | null;
   createdAt: string;
+}
+
+export interface BankTransferConfig {
+  bankId: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  demo: boolean;
 }
 
 export const TEN_LOAI_PHI: Record<string, string> = {
@@ -159,6 +169,26 @@ export const phiCuaToiApi = {
   },
 
   chiTiet: (id: string) => apiFetch<HoaDon>(`/billing/invoices/toi/${id}`),
+
+  bankTransferConfig: () => apiFetch<BankTransferConfig>('/billing/bank-transfers/config'),
+
+  reportBankTransfer: async (invoiceId: string) => {
+    const keyName = `srp.bank-transfer.${invoiceId}`;
+    const key = sessionStorage.get(keyName) ?? randomUUID();
+    sessionStorage.set(keyName, key);
+    try {
+      const payment = await apiFetch<{ id: string; amount: number; status: string; method: string }>(
+        `/billing/invoices/toi/${invoiceId}/bank-transfers`,
+        { method: 'POST', headers: { 'Idempotency-Key': key } },
+      );
+      sessionStorage.delete(keyName);
+      return payment;
+    } catch (error) {
+      // Lỗi mạng có thể đến sau khi server đã tạo yêu cầu. Backend cũng chống trùng theo hóa đơn,
+      // nhưng giữ cùng khóa trong phiên làm retry an toàn và dễ đối soát hơn.
+      throw error;
+    }
+  },
 
   /** Idempotency-Key bắt buộc ở tầng backend — thiếu là 400. */
   traMoMo: async (id: string) => {

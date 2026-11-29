@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { invoicesApi, type Invoice, type GenerateResult } from '../../../api/invoices';
+import { invoicesApi, type Invoice, type GenerateResult, type PendingBankTransfer } from '../../../api/invoices';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, ListItem, LoadingState, Panel, Screen,
   colors, confirm, radius, space, text, toast, type Tone, useDeferredEffect,
@@ -33,20 +33,25 @@ export default function BillingManagementScreen() {
   const [acting, setActing] = useState<'momo' | 'manual' | 'cancel' | null>(null);
   const [actionErr, setActionErr] = useState('');
   const [taiPdf, setTaiPdf] = useState(false);
+  const [pendingTransfers, setPendingTransfers] = useState<PendingBankTransfer[]>([]);
+  const [transferError, setTransferError] = useState('');
+  const [reviewingTransfer, setReviewingTransfer] = useState<string | null>(null);
 
   // Sau khi tải lại, đồng bộ `selected` theo id để phản ánh trạng thái mới nhất.
   const load = useCallback(async () => {
     setLoading(true);
     setLoiTrang('');
-    try {
-      const data = await invoicesApi.list();
-      setInvoices(data);
-      setSelected(prev => (prev ? data.find(x => x.id === prev.id) ?? null : null));
-    } catch (err) {
-      setLoiTrang(doiLoi(err));
-    } finally {
-      setLoading(false);
-    }
+    setTransferError('');
+    const [invoiceResult, transferResult] = await Promise.allSettled([
+      invoicesApi.list(), invoicesApi.pendingBankTransfers(),
+    ]);
+    if (invoiceResult.status === 'fulfilled') {
+      setInvoices(invoiceResult.value);
+      setSelected(prev => (prev ? invoiceResult.value.find(x => x.id === prev.id) ?? null : null));
+    } else setLoiTrang(doiLoi(invoiceResult.reason));
+    if (transferResult.status === 'fulfilled') setPendingTransfers(transferResult.value);
+    else setTransferError(doiLoi(transferResult.reason));
+    setLoading(false);
   }, []);
 
   useDeferredEffect(() => { void load(); }, [load]);
@@ -111,7 +116,8 @@ export default function BillingManagementScreen() {
    * "Ghi nhận đã thu" vô hiệu đơn cư dân đang mở dở. PAID/CANCELLED thì backend chặn hẳn.
    */
   const coTheThanhToan = (i: Invoice) =>
-    i.status !== 'PAID' && i.status !== 'CANCELLED' && i.status !== 'PROCESSING';
+    i.status !== 'PAID' && i.status !== 'CANCELLED' && i.status !== 'PROCESSING'
+      && !i.payments.some(p => p.method === 'BANK_TRANSFER' && p.status === 'PENDING');
 
   /** Hủy thì cho cả PROCESSING — đường thoát duy nhất của một hóa đơn kẹt đơn MoMo treo. */
   const coTheHuy = (i: Invoice) => i.status !== 'PAID' && i.status !== 'CANCELLED';
@@ -143,6 +149,23 @@ export default function BillingManagementScreen() {
     } finally {
       setActing(null);
     }
+  };
+
+  const reviewTransfer = async (transfer: PendingBankTransfer, approved: boolean) => {
+    const ok = await confirm({
+      title: approved ? 'Xác nhận đã nhận khoản chuyển?' : 'Từ chối yêu cầu chuyển khoản?',
+      message: `${transfer.invoiceCode} · ${transfer.apartmentCode} · ${transfer.amount.toLocaleString('vi-VN')} đ. Chỉ xác nhận khi đã đối chiếu giao dịch ngân hàng.`,
+      confirmText: approved ? 'Đã đối chiếu, xác nhận' : 'Từ chối', danger: !approved,
+    });
+    if (!ok) return;
+    setReviewingTransfer(transfer.paymentId); setTransferError('');
+    try {
+      await invoicesApi.reviewBankTransfer(transfer.paymentId, approved);
+      toast(approved ? 'Đã xác nhận khoản chuyển.' : 'Đã từ chối yêu cầu chuyển khoản.');
+      await load();
+    } catch (err) {
+      setTransferError(doiLoi(err));
+    } finally { setReviewingTransfer(null); }
   };
 
   const downloadPdf = async () => {
@@ -243,6 +266,27 @@ export default function BillingManagementScreen() {
 
       <AutoRunPanel onRan={() => void load()} />
 
+      <Panel title={`Chuyển khoản chờ xác nhận (${pendingTransfers.length})`} icon="card-outline">
+        {transferError ? <Alert tone="danger" title="Không tải/xử lý được yêu cầu chuyển khoản">{transferError}</Alert> : null}
+        {pendingTransfers.length === 0 ? (
+          <Text style={text.muted}>Chưa có cư dân báo đã chuyển khoản.</Text>
+        ) : pendingTransfers.map(transfer => (
+          <View key={transfer.paymentId} style={s.transferCard}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={text.strong}>{transfer.apartmentCode} · {transfer.invoiceCode}</Text>
+              <Text style={text.body}>{transfer.amount.toLocaleString('vi-VN')} đ</Text>
+              <Text style={text.muted}>Cư dân báo lúc {transfer.reportedAt.replace('T', ' ').slice(0, 16)}</Text>
+            </View>
+            <View style={s.transferActions}>
+              <Button title="Đã nhận tiền" icon="checkmark-circle-outline" loading={reviewingTransfer === transfer.paymentId}
+                disabled={reviewingTransfer !== null} onPress={() => void reviewTransfer(transfer, true)} />
+              <Button title="Từ chối" icon="close-circle-outline" variant="danger" disabled={reviewingTransfer !== null}
+                onPress={() => void reviewTransfer(transfer, false)} />
+            </View>
+          </View>
+        ))}
+      </Panel>
+
       <Field label="Tìm kiếm" value={search} onChangeText={setSearch} placeholder="Tìm căn hộ, mã hóa đơn…" autoCapitalize="none" />
       <ChonMot label="Trạng thái" value={statusFilter} options={STATUS_FILTERS} onChange={setStatusFilter} />
       <Text style={text.muted}>{filtered.length} hóa đơn</Text>
@@ -267,4 +311,6 @@ const s = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   stat: { flexGrow: 1, flexBasis: '30%', minWidth: 100, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.md, gap: 2 },
   sep: { borderTopWidth: 1, borderColor: colors.border },
+  transferCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderTopWidth: 1, borderColor: colors.border, paddingVertical: space.md },
+  transferActions: { gap: space.xs, alignItems: 'stretch' },
 });

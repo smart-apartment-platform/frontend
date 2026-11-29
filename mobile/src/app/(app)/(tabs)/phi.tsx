@@ -11,6 +11,8 @@ import {
   colors, space, text, type IconName, type Tone,
 } from '../../../ui';
 import { moTrangMoMo, timDonDangCho, xacNhan } from '../../../features/phi/thanhToanMoMo';
+import { ChuyenKhoanModal } from '../../../features/phi/ChuyenKhoanModal';
+import { noiDungVietQr, taoPayloadVietQr } from '../../../features/phi/vietQr';
 
 /**
  * Màn hình khoản phí CỦA RIÊNG CƯ DÂN — port từ `ResidentBillingPage` (web). Có đúng một
@@ -57,6 +59,11 @@ export default function PhiScreen() {
   const [dangTaiPdf, setDangTaiPdf] = useState<string | null>(null);
   const [lanTai, setLanTai] = useState(0);
   const [keoTai, setKeoTai] = useState(false);
+  const [chuyenKhoan, setChuyenKhoan] = useState<{
+    invoice: HoaDon; config: Awaited<ReturnType<typeof phiCuaToiApi.bankTransferConfig>>;
+    amount: number; memo: string; qrPayload: string;
+  } | null>(null);
+  const [dangGuiChuyenKhoan, setDangGuiChuyenKhoan] = useState(false);
 
   useEffect(() => {
     phiCuaToiApi.danhSach()
@@ -135,6 +142,77 @@ export default function PhiScreen() {
     }
   }
 
+  /** Cho cư dân tự đối soát lại khi đã rời MoMo hoặc IPN chưa về, không tạo một đơn mới. */
+  async function kiemTraThanhToan(hd: HoaDon) {
+    setLoi(null);
+    setDangTra(hd.id);
+    try {
+      const orderId = await timDonDangCho(hd.id);
+      if (!orderId) {
+        toast('Chưa tìm thấy đơn MoMo đang chờ. Trạng thái hóa đơn sẽ được tải lại.', 'Kiểm tra thanh toán');
+        return;
+      }
+      const payment = await xacNhan(orderId);
+      if (payment.status === 'SUCCEEDED') {
+        xoaKhoaIdempotency(hd.id);
+        toast('Thanh toán thành công.', 'Kết quả thanh toán');
+      } else if (payment.status === 'FAILED') {
+        xoaKhoaIdempotency(hd.id);
+        toast('MoMo xác nhận giao dịch thất bại. Bạn có thể tạo lượt thanh toán mới.', 'Kết quả thanh toán');
+      } else {
+        toast('MoMo chưa có kết quả cuối cùng. Đơn cũ vẫn được giữ để tránh thanh toán trùng.', 'Kết quả thanh toán');
+      }
+    } catch (e: unknown) {
+      setLoi(e instanceof ApiError ? e.detail : 'Không kiểm tra được trạng thái MoMo. Vui lòng thử lại.');
+    } finally {
+      setDangTra(null);
+      setGiaoDich(null);
+      setLanTai(n => n + 1);
+    }
+  }
+
+  async function moChuyenKhoan(hd: HoaDon) {
+    const pending = hd.payments.find(p => p.method === 'BANK_TRANSFER' && p.status === 'PENDING');
+    if (pending) {
+      toast('Yêu cầu chuyển khoản đã gửi, đang chờ ban quản lý đối chiếu.', 'Đang chờ xác nhận');
+      return;
+    }
+    const daThu = hd.payments.filter(p => p.status === 'SUCCEEDED').reduce((sum, p) => sum + p.amount, 0);
+    const amount = hd.totalAmount - daThu;
+    if (amount <= 0) {
+      toast('Hóa đơn không còn khoản phải thu.', 'Không thể thanh toán');
+      return;
+    }
+    setDangTra(hd.id);
+    try {
+      const config = await phiCuaToiApi.bankTransferConfig();
+      const memo = noiDungVietQr(hd.code);
+      const qrPayload = taoPayloadVietQr(config, amount, memo);
+      setChuyenKhoan({ invoice: hd, config, amount, memo, qrPayload });
+    } catch (e: unknown) {
+      toast(e instanceof ApiError ? e.detail : 'Không tải được thông tin tài khoản nhận tiền.', 'Chuyển khoản');
+    } finally {
+      setDangTra(null);
+    }
+  }
+
+  async function daChuyenKhoan() {
+    if (!chuyenKhoan) return;
+    setDangGuiChuyenKhoan(true);
+    try {
+      await phiCuaToiApi.reportBankTransfer(chuyenKhoan.invoice.id);
+      const code = chuyenKhoan.invoice.code;
+      setChuyenKhoan(null);
+      toast(`Đã báo chuyển khoản ${code}. Hóa đơn sẽ cập nhật sau khi quản lý xác nhận.`, 'Đã gửi yêu cầu');
+      setGiaoDich(null);
+      setLanTai(n => n + 1);
+    } catch (e: unknown) {
+      toast(e instanceof ApiError ? e.detail : 'Chưa gửi được yêu cầu. Hãy tải lại để kiểm tra trạng thái.', 'Chuyển khoản');
+    } finally {
+      setDangGuiChuyenKhoan(false);
+    }
+  }
+
   async function taiPdf(hd: HoaDon) {
     setLoi(null);
     setDangTaiPdf(hd.id);
@@ -178,6 +256,16 @@ export default function PhiScreen() {
 
   return (
     <Screen onRefresh={taiLai} refreshing={keoTai}>
+      {chuyenKhoan && <ChuyenKhoanModal
+        config={chuyenKhoan.config}
+        invoice={chuyenKhoan.invoice}
+        amount={chuyenKhoan.amount}
+        memo={chuyenKhoan.memo}
+        qrPayload={chuyenKhoan.qrPayload}
+        submitting={dangGuiChuyenKhoan}
+        onClose={() => setChuyenKhoan(null)}
+        onTransferred={() => void daChuyenKhoan()}
+      />}
       {header}
 
       {/* Số tiền còn nợ là thứ cư dân cần thấy đầu tiên */}
@@ -208,7 +296,8 @@ export default function PhiScreen() {
           )}
           {duLieu.page.items.map(hd => {
             const cfg = STATUS_CFG[hd.status] ?? STATUS_CFG.UNPAID;
-            const coTheTra = hd.status === 'UNPAID' || hd.status === 'OVERDUE';
+            const pendingTransfer = hd.payments.find(p => p.method === 'BANK_TRANSFER' && p.status === 'PENDING');
+            const coTheTra = (hd.status === 'UNPAID' || hd.status === 'OVERDUE') && !pendingTransfer;
             return (
               <Panel key={hd.id}>
                 <View style={[s.row, { alignItems: 'flex-start' }]}>
@@ -237,6 +326,12 @@ export default function PhiScreen() {
 
                 {hd.note ? <Text style={text.muted}>{hd.note}</Text> : null}
 
+                {pendingTransfer && (
+                  <Alert tone="info" title="Đang chờ quản lý xác nhận chuyển khoản">
+                    Bạn đã báo chuyển {tien(pendingTransfer.amount)}. Hóa đơn vẫn còn công nợ cho tới khi ban quản lý đối chiếu và duyệt.
+                  </Alert>
+                )}
+
                 <Button
                   variant="secondary"
                   icon="download-outline"
@@ -246,6 +341,16 @@ export default function PhiScreen() {
                 />
                 {coTheTra && (
                   <Button
+                    variant="primary"
+                    icon="qr-code-outline"
+                    loading={dangTra === hd.id}
+                    title={dangTra === hd.id ? 'Đang tải thông tin…' : `Chuyển khoản · ${tien(hd.totalAmount - hd.payments.filter(p => p.status === 'SUCCEEDED').reduce((sum, p) => sum + p.amount, 0))}`}
+                    onPress={() => void moChuyenKhoan(hd)}
+                  />
+                )}
+                {coTheTra && (
+                  <Button
+                    variant="secondary"
                     icon="phone-portrait-outline"
                     loading={dangTra === hd.id}
                     title={dangTra === hd.id ? 'Đang chuyển tới MoMo…' : `Thanh toán MoMo · ${tien(hd.totalAmount)}`}
@@ -253,9 +358,19 @@ export default function PhiScreen() {
                   />
                 )}
                 {hd.status === 'PROCESSING' && (
-                  <View style={s.row}>
-                    <Ionicons name="hourglass-outline" size={16} color={colors.textMuted} />
-                    <Text style={text.muted}>Đang chờ kết quả từ cổng thanh toán…</Text>
+                  <View style={{ gap: space.sm }}>
+                    <View style={s.row}>
+                      <Ionicons name="hourglass-outline" size={16} color={colors.textMuted} />
+                      <Text style={text.muted}>Đang chờ kết quả từ cổng thanh toán…</Text>
+                    </View>
+                    <Button
+                      variant="secondary"
+                      icon="refresh-outline"
+                      loading={dangTra === hd.id}
+                      disabled={dangTra !== null}
+                      title={dangTra === hd.id ? 'Đang kiểm tra…' : 'Kiểm tra trạng thái MoMo'}
+                      onPress={() => void kiemTraThanhToan(hd)}
+                    />
                   </View>
                 )}
               </Panel>
@@ -275,7 +390,7 @@ export default function PhiScreen() {
                 <ListItem
                   key={g.id}
                   icon={icon}
-                  title={`${g.invoiceCode ?? '—'} · ${g.method === 'MOMO' ? 'MoMo' : 'Tiền mặt'}`}
+                  title={`${g.invoiceCode ?? '—'} · ${g.method === 'MOMO' ? 'MoMo' : g.method === 'BANK_TRANSFER' ? 'Chuyển khoản ngân hàng' : 'Tiền mặt'}`}
                   subtitle={
                     <View style={{ gap: 2 }}>
                       <Text style={s.loaiPhi}>{(g.paidAt ?? g.createdAt).replace('T', ' ').slice(0, 19)}</Text>

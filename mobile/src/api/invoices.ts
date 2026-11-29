@@ -33,7 +33,17 @@ export interface Invoice {
   note?: string;
   items: { name: string; amount: number; feeTypeCode: string;      // nghìn đồng
            chiSoCu?: number; chiSoMoi?: number; donGia?: number }[]; // donGia: VND đầy đủ
+  payments: PaymentResponse[];
   paidDate?: string;
+}
+
+export interface PendingBankTransfer {
+  paymentId: string;
+  invoiceId: string;
+  invoiceCode: string;
+  apartmentCode: string;
+  amount: number;
+  reportedAt: string;
 }
 
 /**
@@ -88,6 +98,7 @@ function toInvoice(r: InvoiceResponse): Invoice {
       name: i.name, amount: Math.round(i.amount / 1000), feeTypeCode: i.feeTypeCode,
       chiSoCu: i.chiSoCu ?? undefined, chiSoMoi: i.chiSoMoi ?? undefined, donGia: i.donGia ?? undefined,
     })),
+    payments: r.payments ?? [],
     paidDate: ganNhat?.paidAt,
   };
 }
@@ -206,6 +217,14 @@ export const invoicesApi = {
 
   payMoMo: (invoiceId: string): Promise<{ payUrl: string }> =>
     apiFetch(`/billing/invoices/${invoiceId}/pay/momo`, { method: 'POST' }),
+
+  pendingBankTransfers: (): Promise<PendingBankTransfer[]> =>
+    apiFetch('/billing/payments/bank-transfers/pending'),
+
+  reviewBankTransfer: (paymentId: string, approved: boolean): Promise<PaymentResponse> =>
+    apiFetch(`/billing/payments/bank-transfers/${paymentId}/review`, {
+      method: 'POST', body: { approved },
+    }),
 
   /** Chỉ loại phí đang dùng — cho form hóa đơn. Danh mục đầy đủ để sửa đơn giá ở `api/feeTypes.ts`. */
   feeTypes: async (): Promise<FeeType[]> =>

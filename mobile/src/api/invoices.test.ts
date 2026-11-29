@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { coChiSo, tienTheoChiSo } from './invoices';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { coChiSo, invoicesApi, tienTheoChiSo } from './invoices';
 
 const { apiFetch, apiFetchBlob, randomUUID } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
@@ -15,6 +15,8 @@ vi.mock('./client', () => ({
 vi.mock('./trang', () => ({ tatCaTrang: vi.fn() }));
 vi.mock('./uuid', () => ({ randomUUID }));
 vi.mock('./phiCuaToi', () => ({ TEN_LOAI_PHI: {}, luuFile: vi.fn() }));
+
+beforeEach(() => { apiFetch.mockReset(); apiFetchBlob.mockReset(); });
 
 describe('billing meter calculations', () => {
   it('recognizes meter-based fee lines and calculates VND from the delta', () => {
@@ -33,5 +35,21 @@ describe('billing meter calculations', () => {
     expect(tienTheoChiSo({ ...line, chiSoMoi: 119 })).toBeNull();
     expect(tienTheoChiSo({ ...line, donGia: 0 })).toBeNull();
     expect(tienTheoChiSo({ ...line, feeTypeCode: 'MANAGEMENT' })).toBeNull();
+  });
+});
+
+describe('bank transfer manager API', () => {
+  it('loads the pending review queue', async () => {
+    apiFetch.mockResolvedValue([]);
+    await invoicesApi.pendingBankTransfers();
+    expect(apiFetch).toHaveBeenCalledWith('/billing/payments/bank-transfers/pending');
+  });
+
+  it('posts the manager decision for the selected payment', async () => {
+    apiFetch.mockResolvedValue({ status: 'SUCCEEDED' });
+    await invoicesApi.reviewBankTransfer('payment-1', true);
+    expect(apiFetch).toHaveBeenCalledWith('/billing/payments/bank-transfers/payment-1/review', {
+      method: 'POST', body: { approved: true },
+    });
   });
 });

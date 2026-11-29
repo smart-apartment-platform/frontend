@@ -28,7 +28,7 @@ type Msg = {
 };
 
 const GOI_Y: Record<string, string[]> = {
-  RESIDENT: ['Tháng này tôi còn nợ bao nhiêu?', 'Đăng ký khách cho tôi tối nay 7h', 'Hồ bơi mấy giờ mở cửa?'],
+  RESIDENT: ['Tháng này tôi còn nợ bao nhiêu?', 'Tôi đã đăng ký những khách nào?', 'Hồ bơi mấy giờ mở cửa?'],
   SECURITY: ['Hôm nay có bao nhiêu lượt vào?', 'Có cảnh báo nào chưa xử lý?', 'Tra cứu biển số 51A-12345'],
   MANAGER: ['Căn nào còn nợ phí?', 'Có yêu cầu nào quá hạn?', 'Hợp đồng nào sắp hết hạn?'],
   ADMIN: ['Doanh thu kỳ này thế nào?', 'Tài khoản nào đang bị khóa?', 'Hôm qua ai xóa cư dân?'],

@@ -25,12 +25,16 @@ export function InvoiceDetail({
 }: Props) {
   const st = STATUS_CFG[displayStatus(inv)];
   const c = toneColors[st.tone];
+  const pendingBankTransfer = inv.payments.find(p => p.method === 'BANK_TRANSFER' && p.status === 'PENDING');
 
   return (
     <HopThoai title="Hóa đơn dịch vụ" onClose={onClose}
       footer={<Button title="Đóng" variant="secondary" onPress={onClose} style={{ flex: 1 }} />}>
       {inv.status === 'PROCESSING' && (
         <Alert tone="info">Đang có một đơn MoMo còn hiệu lực cho hóa đơn này.</Alert>
+      )}
+      {pendingBankTransfer && (
+        <Alert tone="info">Cư dân đã báo chuyển khoản {pendingBankTransfer.amount.toLocaleString('vi-VN')} đ; đang chờ quản lý đối chiếu.</Alert>
       )}
       <View style={s.actions}>
         <Button title="Tải PDF" icon="download-outline" variant="secondary" loading={downloadingPdf} onPress={onDownloadPdf} />
