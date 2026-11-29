@@ -124,15 +124,44 @@ const BUTTON: Record<ButtonVariant, { bg: string; fg: string; border: string }> 
 };
 
 /** Ô nhập kèm nhãn và lỗi — tương ứng `<Field>` của web. */
-export function Field({ label, error, hint, ...input }: TextInputProps & { label: string; error?: string | null; hint?: string }) {
+export function Field({ label, error, hint, passwordToggle = false, ...input }: TextInputProps & {
+  label: string; error?: string | null; hint?: string; passwordToggle?: boolean;
+}) {
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const textInput = (
+    <TextInput
+      placeholderTextColor={colors.textMuted}
+      {...input}
+      secureTextEntry={passwordToggle ? !passwordVisible : input.secureTextEntry}
+      autoCapitalize={passwordToggle ? 'none' : input.autoCapitalize}
+      autoCorrect={passwordToggle ? false : input.autoCorrect}
+      style={[
+        s.input,
+        input.multiline && { minHeight: 88, textAlignVertical: 'top' },
+        error ? { borderColor: colors.danger } : null,
+        input.style,
+        passwordToggle && s.passwordInput,
+      ]}
+    />
+  );
+
   return (
     <View style={s.field}>
       <Text style={s.label}>{label}</Text>
-      <TextInput
-        placeholderTextColor={colors.textMuted}
-        {...input}
-        style={[s.input, input.multiline && { minHeight: 88, textAlignVertical: 'top' }, error ? { borderColor: colors.danger } : null, input.style]}
-      />
+      {passwordToggle ? (
+        <View>
+          {textInput}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={passwordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            accessibilityHint={label}
+            onPress={() => setPasswordVisible(visible => !visible)}
+            style={s.passwordToggle}
+          >
+            <Ionicons name={passwordVisible ? 'eye-off-outline' : 'eye-outline'} size={21} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+      ) : textInput}
       {error ? <Text style={s.error}>{error}</Text> : hint ? <Text style={s.hint}>{hint}</Text> : null}
     </View>
   );
@@ -246,6 +275,8 @@ const s = StyleSheet.create({
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
   input: { minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 10, fontSize: 15, color: colors.text, backgroundColor: colors.surface },
+  passwordInput: { paddingRight: 50 },
+  passwordToggle: { position: 'absolute', right: 1, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
   error: { fontSize: 12, color: colors.danger },
   hint: { fontSize: 12, color: colors.textMuted },
   segmented: { flexDirection: 'row', backgroundColor: '#eef1f5', borderRadius: radius.md, padding: 3, gap: 3 },

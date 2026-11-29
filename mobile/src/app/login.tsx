@@ -61,7 +61,8 @@ export default function LoginScreen() {
           <Field
             label="Mật khẩu"
             placeholder="Nhập mật khẩu"
-            secureTextEntry
+            passwordToggle
+            autoComplete="current-password"
             value={form.password}
             onChangeText={password => setForm(f => ({ ...f, password }))}
             onSubmitEditing={submit}

@@ -57,7 +57,7 @@ export default function DangKyScreen() {
             <Field label="Họ tên *" maxLength={100} autoComplete="name" value={form.fullName} onChangeText={doi('fullName')} />
             <Field label="Tên đăng nhập *" hint="3–50 ký tự" maxLength={50} autoCapitalize="none" autoCorrect={false}
               value={form.username} onChangeText={doi('username')} />
-            <Field label="Mật khẩu *" secureTextEntry autoComplete="new-password" value={form.password} onChangeText={doi('password')} />
+            <Field label="Mật khẩu *" passwordToggle autoComplete="new-password" value={form.password} onChangeText={doi('password')} />
             <PasswordPolicyHint password={form.password} username={form.username} />
             <Field label="Email (nếu có)" keyboardType="email-address" autoCapitalize="none" maxLength={150}
               value={form.email} onChangeText={doi('email')} />

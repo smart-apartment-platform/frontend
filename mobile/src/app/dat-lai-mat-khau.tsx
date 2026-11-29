@@ -47,10 +47,10 @@ export default function DatLaiMatKhauScreen() {
           <Field label="Liên kết hoặc mã trong email *" autoCapitalize="none" autoCorrect={false} multiline
             placeholder="Dán liên kết …/dat-lai-mat-khau?token=… hoặc mã" value={dan} onChangeText={setDan} />
         )}
-        <Field label="Mật khẩu mới *" secureTextEntry autoComplete="new-password"
+        <Field label="Mật khẩu mới *" passwordToggle autoComplete="new-password"
           value={mk.moi} onChangeText={moi => setMk(m => ({ ...m, moi }))} />
         <PasswordPolicyHint password={mk.moi} />
-        <Field label="Nhập lại mật khẩu mới *" secureTextEntry autoComplete="new-password"
+        <Field label="Nhập lại mật khẩu mới *" passwordToggle autoComplete="new-password"
           value={mk.nhapLai} onChangeText={nhapLai => setMk(m => ({ ...m, nhapLai }))} />
         {error ? (
           <Alert tone="danger" action={error.includes('hết hạn')

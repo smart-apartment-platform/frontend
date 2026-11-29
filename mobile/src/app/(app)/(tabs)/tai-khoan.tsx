@@ -183,12 +183,12 @@ export default function TaiKhoanScreen() {
 
       {tab === 'security' && (
         <Panel title="Đổi mật khẩu" icon="key-outline">
-          <Field label="Mật khẩu hiện tại" secureTextEntry autoComplete="off" autoCapitalize="none"
+          <Field label="Mật khẩu hiện tại" passwordToggle autoComplete="off"
             value={mk.hienTai} onChangeText={hienTai => setMk(m => ({ ...m, hienTai }))} />
-          <Field label="Mật khẩu mới" secureTextEntry autoComplete="new-password" autoCapitalize="none"
+          <Field label="Mật khẩu mới" passwordToggle autoComplete="new-password"
             value={mk.moi} onChangeText={moi => setMk(m => ({ ...m, moi }))} />
           <PasswordPolicyHint password={mk.moi} username={user.username} />
-          <Field label="Nhập lại mật khẩu mới" secureTextEntry autoComplete="new-password" autoCapitalize="none"
+          <Field label="Nhập lại mật khẩu mới" passwordToggle autoComplete="new-password"
             value={mk.nhapLai} onChangeText={nhapLai => setMk(m => ({ ...m, nhapLai }))} />
           {loiMk ? <Alert tone="danger">{loiMk}</Alert> : null}
           <Button title={dangDoiMk ? 'Đang cập nhật…' : 'Cập nhật mật khẩu'} loading={dangDoiMk} onPress={() => void doiMatKhau()} />

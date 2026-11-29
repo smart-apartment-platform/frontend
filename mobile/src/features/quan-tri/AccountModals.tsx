@@ -174,7 +174,7 @@ export function CreateModal({ onClose, onCreate, defaultRole = 'RESIDENT' }: { o
       </>}>
       <Field label="Tên đăng nhập *" placeholder="VD: nguyen_van_a" autoCapitalize="none" autoCorrect={false} value={form.username}
         onChangeText={v => setForm(f => ({ ...f, username: v }))} />
-      <Field label="Mật khẩu *" placeholder="Ít nhất 8 ký tự" secureTextEntry autoCapitalize="none" value={form.password}
+      <Field label="Mật khẩu *" placeholder="Ít nhất 8 ký tự" passwordToggle autoComplete="new-password" value={form.password}
         onChangeText={v => setForm(f => ({ ...f, password: v }))} />
       <PasswordPolicyHint password={form.password} username={form.username} />
       <Field label="Họ và tên *" placeholder="VD: Nguyễn Văn A" value={form.fullName}
