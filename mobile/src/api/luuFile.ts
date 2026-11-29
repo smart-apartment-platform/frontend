@@ -19,13 +19,20 @@ export async function luuFile(blob: Blob, tenFile: string) {
   const f = new File(Paths.cache, tenFile);
   if (f.exists) f.delete();
   f.create();
-  await f.write(await base64Cua(blob), { encoding: 'base64' });
+  const expected = await base64Cua(blob);
+  await f.write(expected, { encoding: 'base64' });
   // Không mở bảng chia sẻ nếu file cache bị ghi thiếu (một số Android/Expo Go
   // có thể nhận Blob nhưng không hoàn tất ghi URI file://). Kiểm tra này giữ
   // cho lỗi nằm ở mobile thay vì phát tán một file hỏng sang ứng dụng khác.
   if (!f.exists || f.size !== blob.size) {
     if (f.exists) f.delete();
     throw new Error('Không ghi đủ dữ liệu báo cáo vào bộ nhớ tạm.');
+  }
+  // Read the native file back. A size check alone cannot detect corrupt bytes
+  // of the same length; only share the file that matches the API response.
+  if ((await f.base64()).replace(/\s/g, '') !== expected.replace(/\s/g, '')) {
+    f.delete();
+    throw new Error('Nội dung tệp lưu trên thiết bị không khớp bản tải về. Vui lòng thử lại.');
   }
   await Sharing.shareAsync(f.uri, { mimeType: blob.type || undefined, dialogTitle: tenFile });
 }

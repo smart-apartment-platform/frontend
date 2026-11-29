@@ -3,12 +3,13 @@ import { luuFile } from './luuFile';
 
 const { FakeFile, shareAsync, state } = vi.hoisted(() => {
   const files = new Map<string, { exists: boolean; size: number; uri: string }>();
-  const state = { truncate: false, files };
+  const state = { truncate: false, corrupt: false, files };
 
   class FakeFile {
     readonly uri: string;
     exists = false;
     size = 0;
+    private encoded = '';
 
     constructor(_directory: string, name: string) {
       this.uri = `file://cache/${name}`;
@@ -28,7 +29,10 @@ const { FakeFile, shareAsync, state } = vi.hoisted(() => {
       await Promise.resolve();
       this.size = Math.max(0, atob(base64).length - (state.truncate ? 1 : 0));
       this.exists = true;
+      this.encoded = state.corrupt ? btoa('xyz') : base64;
     }
+
+    async base64() { return this.encoded; }
   }
 
   return { FakeFile, shareAsync: vi.fn(), state };
@@ -55,6 +59,7 @@ class FakeReader {
 describe('luuFile mobile file handoff', () => {
   beforeEach(() => {
     state.truncate = false;
+    state.corrupt = false;
     state.files.clear();
     shareAsync.mockReset();
     vi.stubGlobal('FileReader', FakeReader);
@@ -81,5 +86,13 @@ describe('luuFile mobile file handoff', () => {
 
     expect(shareAsync).not.toHaveBeenCalled();
     expect(state.files.get('file://cache/report.pdf')).toMatchObject({ exists: false });
+  });
+
+  it('detects native content corruption even when the file size is correct', async () => {
+    state.corrupt = true;
+    await expect(luuFile(new Blob(['abc'], { type: 'application/pdf' }), 'report.pdf'))
+      .rejects.toThrow('không khớp');
+    expect(shareAsync).not.toHaveBeenCalled();
+    expect(state.files.get('file://cache/report.pdf')).toMatchObject({ exists: false, size: 3 });
   });
 });

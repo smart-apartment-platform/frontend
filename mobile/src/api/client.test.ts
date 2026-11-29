@@ -27,6 +27,44 @@ describe('mobile api client session handling', () => {
     vi.restoreAllMocks();
   });
 
+  it('preserves the session when refresh fails because the network is unavailable', async () => {
+    tokens.save('expired-access', 'valid-refresh');
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockRejectedValueOnce(new TypeError('Network request failed')));
+    await expect(apiFetch('/private')).rejects.toMatchObject({ status: 0 });
+    expect(tokens.refresh()).toBe('valid-refresh');
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it.each([429, 500, 503])('preserves the session when refresh returns HTTP %s', async (status) => {
+    tokens.save('expired-access', 'valid-refresh');
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(jsonResponse({ detail: 'Máy chủ tạm thời bận' }, status));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(apiFetch('/private')).rejects.toMatchObject({ status, detail: 'Máy chủ tạm thời bận' });
+    expect(tokens.refresh()).toBe('valid-refresh');
+    expect(lost).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('can refresh again after a temporary outage without requiring login', async () => {
+    tokens.save('expired-access', 'valid-refresh');
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(jsonResponse({ detail: 'Tạm dừng' }, 503))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(jsonResponse({ accessToken: 'new-access', refreshToken: 'new-refresh' }))
+      .mockResolvedValueOnce(jsonResponse({ value: 'recovered' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(apiFetch('/private')).rejects.toMatchObject({ status: 503 });
+    await expect(apiFetch('/private')).resolves.toEqual({ value: 'recovered' });
+    expect(tokens.refresh()).toBe('new-refresh');
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
   it('shares one refresh request when two API calls receive 401 together', async () => {
     tokens.save('expired-access', 'refresh-token');
     const fetchMock = vi.fn()

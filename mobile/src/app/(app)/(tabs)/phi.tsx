@@ -12,6 +12,7 @@ import {
 } from '../../../ui';
 import { moTrangMoMo, timDonDangCho, xacNhan } from '../../../features/phi/thanhToanMoMo';
 import { ChuyenKhoanModal } from '../../../features/phi/ChuyenKhoanModal';
+import { MinhChungChuyenKhoan } from '../../../features/phi/MinhChungChuyenKhoan';
 import { noiDungVietQr, taoPayloadVietQr } from '../../../features/phi/vietQr';
 
 /**
@@ -327,9 +328,12 @@ export default function PhiScreen() {
                 {hd.note ? <Text style={text.muted}>{hd.note}</Text> : null}
 
                 {pendingTransfer && (
+                  <View style={{ gap: space.sm }}>
                   <Alert tone="info" title="Đang chờ quản lý xác nhận chuyển khoản">
                     Bạn đã báo chuyển {tien(pendingTransfer.amount)}. Hóa đơn vẫn còn công nợ cho tới khi ban quản lý đối chiếu và duyệt.
                   </Alert>
+                  <MinhChungChuyenKhoan paymentId={pendingTransfer.id} choPhepGui />
+                  </View>
                 )}
 
                 <Button

@@ -29,12 +29,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withApiNetworkSecurity",
       "expo-router",
       "expo-secure-store",
       [
         "expo-image-picker",
         {
           "photosPermission": "Cho phép chọn ảnh đính kèm phản ánh, ảnh CCCD và ảnh tiện ích.",
+          "microphonePermission": false,
           "cameraPermission": "Cho phép dùng camera để quét khuôn mặt, quét mã QR và chụp ảnh giấy tờ."
         }
       ],

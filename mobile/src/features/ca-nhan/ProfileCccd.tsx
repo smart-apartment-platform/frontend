@@ -36,11 +36,11 @@ export function ThongTinDong({ label, value }: { label: string; value?: string |
 }
 
 /** Ô chọn và xem trước một mặt của CCCD. */
-export function CccdImagePicker({ label, hint, preview, onPress }: {
-  label: string; hint: string; preview: string | null; onPress: () => void;
+export function CccdImagePicker({ label, hint, preview, onPress, disabled }: {
+  label: string; hint: string; preview: string | null; onPress: () => void; disabled?: boolean;
 }) {
   return (
-    <Pressable style={[s.picker, preview && { borderStyle: 'solid' }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+    <Pressable style={[s.picker, preview && { borderStyle: 'solid' }]} disabled={disabled} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}>
       {preview
         ? <Image source={{ uri: preview }} style={s.pickerImg} accessibilityLabel={`Ảnh ${label}`} />
         : <Ionicons name="cloud-upload-outline" size={36} color={colors.textMuted} />}

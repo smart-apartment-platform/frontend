@@ -42,6 +42,7 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
   const [trangThai, setTrangThai] = useState<FaceEnrollResult | null>(null);
   const [dangTai, setDangTai] = useState(true);
   const [loiTai, setLoiTai] = useState('');
+  const [lanTai, setLanTai] = useState(0);
 
   // --- Camera ---
   const [quyen, xinQuyen] = useCameraPermissions();
@@ -86,7 +87,7 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
       })
       .finally(() => { if (!huy) setDangTai(false); });
     return () => { huy = true; };
-  }, [api]);
+  }, [api, lanTai]);
 
   const doiLoi = (err: unknown) =>
     err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.';
@@ -265,7 +266,8 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
       <Panel title="Trạng thái đăng ký" icon="scan-outline">
         {dangTai && <LoadingState label="Đang tải trạng thái…" />}
 
-        {loiTai ? <Alert tone="danger" title="Không tải được trạng thái">{loiTai}</Alert> : null}
+        {loiTai ? <Alert tone="danger" title="Không tải được trạng thái"
+          action={<Button title="Thử lại" variant="secondary" icon="refresh" onPress={() => { setLoiTai(''); setDangTai(true); setLanTai(n => n + 1); }} />}>{loiTai}</Alert> : null}
 
         {!dangTai && !loiTai && trangThai && (
           <View style={{ gap: space.md }}>

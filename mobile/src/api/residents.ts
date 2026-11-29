@@ -1,5 +1,6 @@
 import { apiFetch } from './client';
 import type { TepChon } from './files';
+import { themAnhMultipart } from './anhMultipart';
 import { tatCaTrang, type Trang } from './trang';
 
 export type VerificationStatus =
@@ -204,10 +205,9 @@ export const residentsApi = {
    * Gọi: POST /api/v1/residence/residents/me/verify-cccd (multipart/form-data)
    */
   verifyCccd: async (frontImage: TepChon, backImage: TepChon): Promise<CccdOcrResult> => {
-    // React Native gửi tệp multipart bằng đối tượng {uri, name, type}.
     const formData = new FormData();
-    formData.append('frontImage', { uri: frontImage.uri, name: frontImage.name, type: frontImage.type } as unknown as Blob);
-    formData.append('backImage', { uri: backImage.uri, name: backImage.name, type: backImage.type } as unknown as Blob);
+    await themAnhMultipart(formData, 'frontImage', frontImage);
+    await themAnhMultipart(formData, 'backImage', backImage);
     return apiFetch<CccdOcrResult>('/residence/residents/me/verify-cccd', {
       method: 'POST',
       body: formData,

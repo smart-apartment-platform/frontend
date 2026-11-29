@@ -41,3 +41,24 @@ export function mapGioiTinh(g: string | null | undefined): string | null {
   if (g === 'FEMALE') return 'Nữ';
   return g;
 }
+
+/** Date-only validation: Date.parse alone silently accepts 31 February. */
+export function loiThongTinCccd(data: CccdOcrResult, homNay?: string): string {
+  const now = new Date();
+  homNay ??= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (!data.fullName?.trim()) return 'Vui lòng nhập họ và tên.';
+  if (!data.citizenId || !/^(\d{9}|\d{12})$/.test(data.citizenId)) return 'Số CCCD không hợp lệ. Vui lòng chụp lại.';
+  for (const [label, value] of [['Ngày sinh', data.dateOfBirth], ['Ngày cấp', data.issueDate], ['Ngày hết hạn', data.expiryDate]]) {
+    if (!value) continue;
+    const date = new Date(`${value}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      return `${label} phải là ngày hợp lệ theo dạng YYYY-MM-DD.`;
+    }
+  }
+  if (data.dateOfBirth && data.dateOfBirth >= homNay) return 'Ngày sinh phải trước ngày hiện tại.';
+  if (data.issueDate && data.issueDate > homNay) return 'Ngày cấp không được ở tương lai.';
+  if (data.issueDate && data.dateOfBirth && data.issueDate < data.dateOfBirth) return 'Ngày cấp không được trước ngày sinh.';
+  if (data.issueDate && data.expiryDate && data.expiryDate < data.issueDate) return 'Ngày hết hạn không được trước ngày cấp.';
+  if (data.gender && !['MALE', 'FEMALE'].includes(data.gender)) return 'Vui lòng chọn giới tính Nam hoặc Nữ.';
+  return '';
+}
