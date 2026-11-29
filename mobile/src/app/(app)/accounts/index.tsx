@@ -117,19 +117,6 @@ export default function AccountManagementScreen() {
     } finally { setBusyId(''); }
   };
 
-  /** Gỡ khóa tạm do đăng nhập sai: gửi lại enabled = true, backend xóa locked_until và bộ đếm. */
-  const handleClearLock = async (acc: Account) => {
-    if (busyId === acc.id) return;
-    setBusyId(acc.id);
-    try {
-      const sau = await usersApi.update(acc.id, { status: 'ACTIVE' });
-      setAccounts(prev => prev.map(a => a.id === acc.id ? sau : a));
-      toast('Đã gỡ tạm khóa đăng nhập.');
-    } catch (err) {
-      toast(doiLoi(err), 'Lỗi');
-    } finally { setBusyId(''); }
-  };
-
   const handleDelete = async (acc: Account) => {
     if (busyId === acc.id) return;
     if (!(await confirm({
@@ -201,7 +188,7 @@ export default function AccountManagementScreen() {
             <RoleBadge role={acc.role} />
           </View>
           <View style={s.badges}>
-            <StatusBadge status={acc.status} lockedUntil={acc.lockedUntil} />
+            <StatusBadge status={acc.status} />
             {acc.aiAgentEnabled === false && <Badge tone="warning">AI: tắt</Badge>}
             {(acc.aiDailyMessageLimit != null || acc.aiDailyTokenLimit != null) && <Badge tone="primary">AI: hạn mức riêng</Badge>}
             {laNhanVien && oQuyenBoSung(acc)}
@@ -213,9 +200,6 @@ export default function AccountManagementScreen() {
           <NutIcon icon="create-outline" disabled={busy} label={`Chỉnh sửa ${acc.username}`} onPress={() => setModal({ type: 'edit', account: acc })} />
           {(acc.role === 'MANAGER' || acc.role === 'SECURITY') && (
             <NutIcon icon="shield-checkmark-outline" disabled={busy} label={`Phân quyền ${acc.username}`} onPress={() => setModal({ type: 'perm', account: acc })} />
-          )}
-          {khoa && acc.lockedUntil && (
-            <NutIcon icon="lock-open-outline" disabled={busy} color={colors.success} label={`Gỡ tạm khóa đăng nhập ${acc.username}`} onPress={() => void handleClearLock(acc)} />
           )}
           <NutIcon disabled={busy} icon={khoa ? 'lock-closed-outline' : 'lock-open-outline'} color={khoa ? colors.warning : colors.success}
             label={`${khoa ? 'Khóa' : 'Mở khóa'} tài khoản ${acc.username}`} onPress={() => void handleToggleStatus(acc)} />

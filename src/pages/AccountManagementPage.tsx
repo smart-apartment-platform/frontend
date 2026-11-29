@@ -115,17 +115,6 @@ export function AccountManagementPage() {
     }
   };
 
-  /** Gỡ khóa tạm do đăng nhập sai: gửi lại enabled = true, backend xóa locked_until và bộ đếm. */
-  const handleClearLock = async (acc: Account) => {
-    try {
-      const sau = await usersApi.update(acc.id, { status: 'ACTIVE' });
-      setAccounts(prev => prev.map(a => a.id === acc.id ? sau : a));
-      toast.success('Đã gỡ tạm khóa đăng nhập.');
-    } catch (err) {
-      toast.error(doiLoi(err));
-    }
-  };
-
   const handleDelete = async (acc: Account) => {
     if (!(await confirm({
       title: `Xóa tài khoản "${acc.username}"?`,
@@ -251,7 +240,7 @@ export function AccountManagementPage() {
           {laNhanVien && <td>{oQuyenBoSung(acc)}</td>}
           <td className="text-sm text-secondary">{acc.createdAt}</td>
           <td>
-            <StatusBadge status={acc.status} lockedUntil={acc.lockedUntil} />
+            <StatusBadge status={acc.status} />
             {acc.aiAgentEnabled === false && <> <Badge tone="warning">AI: tắt</Badge></>}
             {(acc.aiDailyMessageLimit != null || acc.aiDailyTokenLimit != null) && <> <Badge tone="primary">AI: hạn mức riêng</Badge></>}
           </td>
@@ -268,13 +257,6 @@ export function AccountManagementPage() {
               <button className="btn-icon" title="Phân quyền" aria-label={`Phân quyền ${acc.username}`}
                 onClick={() => setModal({ type: 'perm', account: acc })}>
                 <ShieldCheck className="w-4 h-4" />
-              </button>
-            )}
-            {khoa && acc.lockedUntil && (
-              <button className="btn-icon text-success" title="Gỡ tạm khóa đăng nhập"
-                aria-label={`Gỡ tạm khóa đăng nhập ${acc.username}`}
-                onClick={() => void handleClearLock(acc)}>
-                <Unlock className="w-4 h-4" />
               </button>
             )}
             <button className={`btn-icon ${khoa ? 'text-warning' : 'text-success'}`}

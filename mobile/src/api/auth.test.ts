@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { authApi, LoginError } from './auth';
+import { authApi } from './auth';
+import { ApiError } from './client';
 
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 
@@ -45,25 +46,22 @@ describe('public authentication API contract', () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
   });
 
-  it('preserves remaining attempts from a bad-password response', async () => {
+  it('treats a wrong password as a normal 401 without lockout metadata', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      title: 'Unauthorized', detail: 'Sai mật khẩu', remainingAttempts: 2,
+      title: 'Unauthorized', detail: 'Sai mật khẩu',
     }), { status: 401, statusText: 'Unauthorized' })));
 
     const error = await authApi.login('qa-user', 'wrong').catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(LoginError);
-    expect(error).toMatchObject({ status: 401, detail: 'Sai mật khẩu', remainingAttempts: 2 });
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, detail: 'Sai mật khẩu' });
   });
 
-  it('preserves the lock deadline from a locked-account response', async () => {
+  it('preserves gateway rate-limit errors as 429', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      detail: 'Tài khoản đang bị khóa', lockedUntil: '2026-11-29T10:15:00Z',
-    }), { status: 423, statusText: 'Locked' })));
+      detail: 'Vượt giới hạn request',
+    }), { status: 429, statusText: 'Too Many Requests' })));
 
-    await expect(authApi.login('qa-user', 'secret')).rejects.toMatchObject({
-      status: 423,
-      lockedUntil: '2026-11-29T10:15:00Z',
-    });
+    await expect(authApi.login('qa-user', 'secret')).rejects.toMatchObject({ status: 429, detail: 'Vượt giới hạn request' });
   });
 
   it('treats forgot-password 202 and reset-password 204 as successful empty responses', async () => {

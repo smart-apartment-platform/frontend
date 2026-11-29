@@ -13,24 +13,11 @@ export function RoleBadge({ role }: { role: string }) {
   return <span className={`role-badge role-${role}`}>{role}</span>;
 }
 
-export function StatusBadge({ status, lockedUntil }: { status: string; lockedUntil?: string | null }) {
+export function StatusBadge({ status }: { status: string }) {
   const a = status === 'ACTIVE';
   return <span className="row gap-1 nowrap">
     <span className={`badge ${a ? 'badge-success' : 'badge-danger'}`}><span className="dot" />{a ? 'Active' : 'Locked'}</span>
-    {lockedUntil && <TamKhoaBadge lockedUntil={lockedUntil} />}
   </span>;
-}
-
-/** Khóa tạm do đăng nhập sai nhiều lần (#7) — khác với khóa hẳn (enabled = false). */
-export function TamKhoaBadge({ lockedUntil }: { lockedUntil: string }) {
-  const d = new Date(lockedUntil);
-  const gio = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const homNay = d.toDateString() === new Date().toDateString();
-  return (
-    <span className="badge badge-warning" title={`Đăng nhập sai nhiều lần — tạm khóa đến ${d.toLocaleString('vi-VN')}`}>
-      Tạm khóa đến {homNay ? gio : `${gio} ${d.toLocaleDateString('vi-VN')}`}
-    </span>
-  );
 }
 
 const ROLE_OPTIONS = (
@@ -52,7 +39,6 @@ export function DetailModal({ account, onClose, onEdit }: { account: Account; on
     { label: 'Vai trò', value: account.role },
     { label: 'Ngày tạo', value: account.createdAt },
     { label: 'Trạng thái', value: account.status === 'ACTIVE' ? 'Đang hoạt động' : 'Bị khóa' },
-    ...(account.lockedUntil ? [{ label: 'Tạm khóa đăng nhập đến', value: new Date(account.lockedUntil).toLocaleString('vi-VN') }] : []),
     // Đã bỏ "Đăng nhập cuối": giá trị cũ là ngày giờ viết cứng. identity-service
     // chưa ghi lại lần đăng nhập nào nên không có nguồn dữ liệu.
   ];
@@ -71,7 +57,7 @@ export function DetailModal({ account, onClose, onEdit }: { account: Account; on
         </div>
         <div className="stack-sm items-end">
           <RoleBadge role={account.role} />
-          <StatusBadge status={account.status} lockedUntil={account.lockedUntil} />
+          <StatusBadge status={account.status} />
         </div>
       </div>
       <div className="modal-body">

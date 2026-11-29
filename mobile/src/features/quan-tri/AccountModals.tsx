@@ -15,22 +15,13 @@ export function RoleBadge({ role }: { role: string }) {
   return <Badge tone={ROLE_TONE[role] ?? 'neutral'}>{role}</Badge>;
 }
 
-export function StatusBadge({ status, lockedUntil }: { status: string; lockedUntil?: string | null }) {
+export function StatusBadge({ status }: { status: string }) {
   const a = status === 'ACTIVE';
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       <Badge tone={a ? 'success' : 'danger'}>{a ? 'Active' : 'Locked'}</Badge>
-      {lockedUntil && <TamKhoaBadge lockedUntil={lockedUntil} />}
     </View>
   );
-}
-
-/** Khóa tạm do đăng nhập sai nhiều lần (#7) — khác với khóa hẳn (enabled = false). */
-export function TamKhoaBadge({ lockedUntil }: { lockedUntil: string }) {
-  const d = new Date(lockedUntil);
-  const gio = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const homNay = d.toDateString() === new Date().toDateString();
-  return <Badge tone="warning">Tạm khóa đến {homNay ? gio : `${gio} ${d.toLocaleDateString('vi-VN')}`}</Badge>;
 }
 
 const ROLE_OPTIONS: { value: Account['role']; label: string }[] = [
@@ -50,7 +41,6 @@ export function DetailModal({ account, onClose, onEdit }: { account: Account; on
     { label: 'Vai trò', value: account.role },
     { label: 'Ngày tạo', value: account.createdAt },
     { label: 'Trạng thái', value: account.status === 'ACTIVE' ? 'Đang hoạt động' : 'Bị khóa' },
-    ...(account.lockedUntil ? [{ label: 'Tạm khóa đăng nhập đến', value: new Date(account.lockedUntil).toLocaleString('vi-VN') }] : []),
   ];
 
   return (
@@ -64,7 +54,7 @@ export function DetailModal({ account, onClose, onEdit }: { account: Account; on
         <Text style={{ color: colors.textSecondary }}>{account.fullName}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <RoleBadge role={account.role} />
-          <StatusBadge status={account.status} lockedUntil={account.lockedUntil} />
+          <StatusBadge status={account.status} />
         </View>
       </View>
       <View>

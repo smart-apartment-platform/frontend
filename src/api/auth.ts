@@ -48,25 +48,8 @@ export interface RegisterInput {
 }
 
 /**
- * Lỗi đăng nhập kèm hai trường mở rộng của ProblemDetail (#7):
- * - `lockedUntil` (423): tài khoản tạm khóa tới thời điểm này (ISO).
- * - `remainingAttempts` (401 do sai mật khẩu): số lần thử còn lại trước khi bị khóa.
- */
-export class LoginError extends ApiError {
-  readonly lockedUntil?: string;
-  readonly remainingAttempts?: number;
-
-  constructor(status: number, detail: string, title?: string, lockedUntil?: string, remainingAttempts?: number) {
-    super(status, detail, title);
-    this.name = 'LoginError';
-    this.lockedUntil = lockedUntil;
-    this.remainingAttempts = remainingAttempts;
-  }
-}
-
-/**
  * POST công khai (không gắn token, không gia hạn phiên). Viết riêng thay vì dùng `apiFetch`
- * vì cần đọc các property mở rộng của ProblemDetail mà `ApiError` không giữ lại.
+ * để xử lý response rỗng của các endpoint quên/đặt lại mật khẩu.
  */
 async function postCongKhai<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
@@ -75,10 +58,9 @@ async function postCongKhai<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    let p: { detail?: string; message?: string; title?: string; lockedUntil?: string; remainingAttempts?: number } = {};
+    let p: { detail?: string; message?: string; title?: string } = {};
     try { p = await res.json(); } catch { /* thân rỗng hoặc không phải JSON */ }
-    throw new LoginError(res.status, p.detail ?? p.message ?? res.statusText, p.title,
-      p.lockedUntil ?? undefined, typeof p.remainingAttempts === 'number' ? p.remainingAttempts : undefined);
+    throw new ApiError(res.status, p.detail ?? p.message ?? res.statusText, p.title);
   }
   if (res.status === 204 || res.status === 202) return undefined as T;
   const text = await res.text();
@@ -93,7 +75,7 @@ export const authApi = {
       anonymous: true,
     }),
 
-  /** Lỗi ném ra là `LoginError` (có `lockedUntil` khi 423, `remainingAttempts` khi 401). */
+  /** Sai thông tin đăng nhập trả 401; vượt rate-limit tại gateway trả 429 tạm thời. */
   login: (username: string, password: string) =>
     postCongKhai<TokenResponse>('/identity/auth/login', { username, password }),
 

@@ -12,8 +12,6 @@ interface UserResponse {
   createdAt: string; // ISO-8601
   /** Quyền bổ sung còn hiệu lực với vai trò hiện tại (backend cũ chưa có trường này). */
   permissions?: string[];
-  /** Tạm khóa do đăng nhập sai nhiều lần tới thời điểm này (ISO); null nếu không khóa. */
-  lockedUntil?: string | null;
   /** Trợ lý AI có mở cho tài khoản này không (backend cũ chưa có trường: coi như mở). */
   aiAgentEnabled?: boolean;
   /** Ghi đè hạn mức AI theo ngày của tài khoản; null = theo vai trò. */
@@ -41,8 +39,6 @@ export interface Account {
   createdAt: string; // YYYY-MM-DD
   /** Quyền bổ sung ADMIN cấp thêm (mã trong DANH_MUC_QUYEN). */
   permissions?: string[];
-  /** Tạm khóa đăng nhập đến (ISO) — chỉ có khi khóa còn hiệu lực. */
-  lockedUntil?: string | null;
   /** false = ADMIN đã khóa trợ lý AI của tài khoản này. */
   aiAgentEnabled?: boolean;
   aiDailyMessageLimit?: number | null;
@@ -59,8 +55,6 @@ function toAccount(u: UserResponse): Account {
     status: u.enabled ? 'ACTIVE' : 'LOCKED',
     createdAt: u.createdAt.slice(0, 10),
     permissions: u.permissions ?? [],
-    // Bỏ khóa đã hết hạn: backend có thể chưa dọn cột khi chưa ai đăng nhập lại.
-    lockedUntil: u.lockedUntil && new Date(u.lockedUntil) > new Date() ? u.lockedUntil : null,
     aiAgentEnabled: u.aiAgentEnabled ?? true,
     aiDailyMessageLimit: u.aiDailyMessageLimit ?? null,
     aiDailyTokenLimit: u.aiDailyTokenLimit ?? null,
