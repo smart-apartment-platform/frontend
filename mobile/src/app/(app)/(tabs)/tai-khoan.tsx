@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { authApi } from '../../../api/auth';
 import { ApiError } from '../../../api/client';
@@ -10,7 +10,7 @@ import { loiMatKhau } from '../../../features/ca-nhan/passwordPolicy';
 import { ProfileChangeRequest } from '../../../features/ca-nhan/ProfileChangeRequest';
 import { ThongBaoEmail } from '../../../features/ca-nhan/ThongBaoEmail';
 import { XacThucCccd } from '../../../features/ca-nhan/XacThucCccd';
-import { Alert, Badge, Button, Field, Panel, Screen, Segmented, colors, confirm, space, text, toast } from '../../../ui';
+import { Alert, Badge, Button, Field, Panel, Screen, Segmented, colors, confirm, space, text, toast, useDeferredEffect } from '../../../ui';
 
 /**
  * Hồ sơ của người đang đăng nhập (ProfilePage web) — đọc và ghi thẳng vào identity-service;
@@ -40,7 +40,7 @@ export default function TaiKhoanScreen() {
   const isResident = user?.roles.includes('RESIDENT') ?? false;
 
   // Tải hồ sơ cư dân ngay khi mở để có số điện thoại / email hồ sơ.
-  useEffect(() => {
+  useDeferredEffect(() => {
     if (!isResident || hoSoCuDan) return;
     setDangTaiHoSo(true);
     setLoiHoSo('');

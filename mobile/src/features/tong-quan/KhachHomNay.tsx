@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { visitorsApi, type Visitor } from '../../api/visitors';
-import { Alert, Badge, Button, EmptyState, LoadingState, Panel, colors, space, text } from '../../ui';
+import { Alert, Badge, Button, EmptyState, LoadingState, Panel, colors, space, text, useDeferredEffect } from '../../ui';
 import { guestStatus, isGuestToday, timeRangeText } from './khachNhan';
 
 /** Khách của căn trong hôm nay (chờ duyệt/đã duyệt). */
@@ -13,7 +13,7 @@ export function KhachHomNay({ lanTaiNgoai = 0 }: { lanTaiNgoai?: number }) {
     setLoi('');
     visitorsApi.mine().then(setGuests).catch(err => setLoi(err instanceof Error ? err.message : 'Không tải được khách thăm.'));
   }, []);
-  useEffect(() => { tai(); }, [tai, lanTaiNgoai]);
+  useDeferredEffect(() => { tai(); }, [tai, lanTaiNgoai]);
   const todayGuests = (guests ?? []).filter(isGuestToday);
   return (
     <Panel title="Khách hôm nay" icon="people-outline"

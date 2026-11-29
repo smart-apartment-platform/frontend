@@ -1,4 +1,4 @@
-import { apiFetch, apiFetchBlob } from './client';
+import { apiFetch, apiFetchBlob, apiUploadFile, ApiError } from './client';
 import type { TepChon } from './files';
 import { luuFile } from './luuFile';
 
@@ -28,12 +28,44 @@ export const excelApi = {
   },
 
   /**
-   * Gửi file nhập (multipart, field `file`). `apiFetch` đã nhận FormData: bỏ Content-Type để
-   * RN tự gắn boundary, vẫn gắn token và tự gia hạn khi 401. RN gửi tệp bằng `uri`.
+   * Gửi file nhập (multipart, field `file`). Android DocumentsUI thường trả URI
+   * `content://`; `fetch(FormData)` trong Expo Go không đọc ổn định loại URI này
+   * (lỗi bị hiển thị thành "Không kết nối được máy chủ"). Dùng uploader native như
+   * luồng upload ảnh/video để đọc được cả `content://` và `file://`, đồng thời vẫn
+   * gửi đúng token/query tới gateway.
    */
-  nhap: (path: string, file: TepChon, dryRun: boolean, params?: Record<string, string>): Promise<ImportResult> => {
-    const form = new FormData();
-    form.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-    return apiFetch<ImportResult>(withQuery(path, { ...params, dryRun: String(dryRun) }), { method: 'POST', body: form });
+  nhap: async (path: string, file: TepChon, dryRun: boolean, params?: Record<string, string>): Promise<ImportResult> => {
+    let result: { status: number; body: string };
+    try {
+      result = await apiUploadFile(withQuery(path, { ...params, dryRun: String(dryRun) }), file.uri, {
+        fieldName: 'file',
+        mimeType: file.type,
+      });
+    } catch (nativeError) {
+      // Một số bản Expo Go không cho FileSystem đọc đường dẫn cache của
+      // DocumentPicker nhưng fetch/FormData của RN vẫn đọc được URI đó.
+      try {
+        const localResponse = await fetch(file.uri);
+        if (!localResponse.ok) throw new Error(`Không đọc được file cục bộ (${localResponse.status}).`);
+        const blob = await localResponse.blob();
+        const form = new FormData();
+        form.append('file', blob, file.name);
+        return await apiFetch<ImportResult>(withQuery(path, { ...params, dryRun: String(dryRun) }), { method: 'POST', body: form });
+      } catch (fallbackError) {
+        if (fallbackError instanceof ApiError) throw fallbackError;
+        console.warn('[excel-import] không đọc được URI bằng native/fetch', { nativeError, fallbackError });
+        throw new ApiError(0, 'Không thể đọc file Excel trên thiết bị. Hãy chọn lại file .xlsx rồi thử lại.');
+      }
+    }
+
+    let data: Partial<ImportResult> & { detail?: string; message?: string } = {};
+    try { data = JSON.parse(result.body) as Partial<ImportResult> & { detail?: string; message?: string }; } catch { /* handled below */ }
+    if (result.status < 200 || result.status >= 300) {
+      throw new ApiError(result.status, data.detail ?? data.message ?? 'Không xử lý được file.');
+    }
+    if (!Array.isArray(data.errors) || typeof data.total !== 'number') {
+      throw new ApiError(502, 'Máy chủ trả về kết quả nhập Excel không hợp lệ.');
+    }
+    return data as ImportResult;
   },
 };

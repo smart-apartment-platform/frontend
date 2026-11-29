@@ -1,6 +1,5 @@
-import { apiFetch, ApiError, BASE } from './client';
+import { apiFetch, apiFetchBlob } from './client';
 import { luuFile } from './luuFile';
-import { tokens } from './tokens';
 
 const P = '/access/security/patrol/admin';
 
@@ -161,15 +160,8 @@ export const patrolReportApi = {
 
 /** Tải file Excel kèm token rồi lưu/chia sẻ (link thẳng không mang được Authorization). */
 export async function taiBaoCaoExcel(q: BaoCaoQuery): Promise<void> {
-  const headers: Record<string, string> = {};
-  const token = tokens.access();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${BASE}${R}/export.xlsx?${chuoiTruyVan(q)}`, { headers });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, data.detail || 'Không xuất được báo cáo');
-  }
-  await luuFile(await res.blob(), `bao-cao-tuan-tra_${q.from}_${q.to}.xlsx`);
+  const blob = await apiFetchBlob(`${R}/export.xlsx?${chuoiTruyVan(q)}`);
+  await luuFile(blob, `bao-cao-tuan-tra_${q.from}_${q.to}.xlsx`);
 }
 
 export interface VanDeBanGiao { diem: string; ghiChu: string | null; anhUrl: string | null }

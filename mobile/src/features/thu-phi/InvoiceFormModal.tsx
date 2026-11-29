@@ -7,8 +7,8 @@ import {
 } from '../../api/invoices';
 import { apartmentsApi, type Apartment } from '../../api/apartments';
 import { TEN_LOAI_PHI } from '../../api/phiCuaToi';
-import { Alert, Button, ChonMot, Field, HopThoai, colors, radius, space, text } from '../../ui';
-import { currentMonth, doiLoi, formatPeriod, monthToPeriod } from './billingShared';
+import { Alert, Button, ChonMot, Field, HopThoai, colors, radius, space, text, useDeferredEffect } from '../../ui';
+import { currentMonth, doiLoi, formatPeriod, isIsoDate, isMonthInput, monthToPeriod } from './billingShared';
 
 /** Sáu loại phí của `billing.fee_type` (V4__fee_type.sql). Mã là thứ backend nhận. */
 const LUA_CHON_LOAI_PHI = Object.keys(TEN_LOAI_PHI).map(ma => ({ value: ma, label: TEN_LOAI_PHI[ma] }));
@@ -25,12 +25,12 @@ export function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onCl
   // Backend chỉ cho sửa dueDate/items khi hóa đơn còn UNPAID (chặn 409 nếu không).
   const canEditFull = !isEdit || inv!.status === 'UNPAID';
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     apartment: inv?.apartment ?? '',
     month: inv ? formatPeriod(inv.period) : currentMonth(),
     dueDate: inv?.dueDate ?? new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
     note: inv?.note ?? '',
-  });
+  }));
   /** Từng dòng khoản phí mang theo `feeTypeCode` — bắt buộc ở backend. */
   const [dongPhi, setDongPhi] = useState<InvoiceItemInput[]>(
     inv?.items.length
@@ -44,7 +44,7 @@ export function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onCl
   const [loaiPhi, setLoaiPhi] = useState<FeeType[]>([]);
   const [loiLoaiPhi, setLoiLoaiPhi] = useState('');
   const [dangTaiLoaiPhi, setDangTaiLoaiPhi] = useState(false);
-  useEffect(() => {
+  useDeferredEffect(() => {
     let huy = false;
     setDangTaiLoaiPhi(true);
     invoicesApi.feeTypes()
@@ -106,6 +106,14 @@ export function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onCl
     setSaving(true);
     setLoi('');
     try {
+      if (!isEdit && !isMonthInput(form.month)) {
+        setLoi('Kỳ hóa đơn phải có dạng MM/YYYY và tháng từ 01 đến 12.');
+        return;
+      }
+      if (!isIsoDate(form.dueDate)) {
+        setLoi('Hạn thanh toán phải là ngày có thật theo dạng YYYY-MM-DD.');
+        return;
+      }
       const dongChiSo = dongPhi.filter(coChiSo);
       if (dongChiSo.some(d => d.chiSoCu == null || d.chiSoMoi == null)) {
         setLoi('Dòng điện/nước cần nhập đủ chỉ số cũ và chỉ số mới (hoặc để trống cả hai để nhập số tiền).');

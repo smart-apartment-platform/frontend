@@ -10,7 +10,7 @@ import { useRealtime } from '../../../realtime/useRealtime';
 import { AnhTrucTiep } from '../../../components/AnhTrucTiep';
 import { useAuth } from '../../../auth/useAuth';
 import { useQuyen } from '../../../auth/useQuyen';
-import { Alert, Badge, Button, EmptyState, HopThoai, LoadingState, Panel, Screen, colors, radius, space, text } from '../../../ui';
+import { Alert, Badge, Button, EmptyState, HopThoai, LoadingState, Panel, Screen, colors, radius, space, text, useDeferredEffect } from '../../../ui';
 import { CongForm } from '../../../features/bao-ve/CongForm';
 import { Verdict } from '../../../features/bao-ve/Verdict';
 import { errorText, notify, timeText, useBaoVe } from '../../../features/bao-ve/shared';
@@ -105,8 +105,7 @@ export default function CuaTab() {
     setDaTai(true);
   }, [coMoCua, baoVe]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
-  useEffect(() => { void load(); }, [refreshKey]);
+  useDeferredEffect(() => { void load(); }, [refreshKey]);
 
   async function refresh() {
     setRefreshing(true);

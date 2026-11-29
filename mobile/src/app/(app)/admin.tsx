@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { usersApi, type Account } from '../../api/users';
@@ -6,7 +6,7 @@ import { residentsApi, type Resident } from '../../api/residents';
 import { apartmentsApi, type Apartment } from '../../api/apartments';
 import { managerApi, type ManagerRevenueSummary } from '../../api/manager';
 import { ApiError } from '../../api/client';
-import { Alert, Badge, Button, ListItem, LoadingState, Panel, Screen, colors, radius, space, text, type IconName } from '../../ui';
+import { Alert, Badge, Button, ListItem, LoadingState, Panel, Screen, colors, radius, space, text, type IconName, useDeferredEffect } from '../../ui';
 import { StatCard, StatGrid } from '../../features/quan-tri/StatCard';
 
 const EMPTY_REVENUE: ManagerRevenueSummary = {
@@ -84,7 +84,7 @@ export default function AdminDashboardScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -118,6 +118,17 @@ export default function AdminDashboardScreen() {
       ) : null}
 
       {loading && !loadedAt ? <LoadingState label="Đang đồng bộ số liệu…" /> : <>
+        <Panel title="Quản trị hệ thống" icon="settings-outline">
+          <View style={s.quickGrid}>
+            <Button title="Nhật ký thao tác" variant="secondary" icon="list-outline" onPress={() => router.push('/audit' as Href)} style={s.quickButton} />
+            <Button title="Kho tri thức AI" variant="secondary" icon="book-outline" onPress={() => router.push('/agent-knowledge' as Href)} style={s.quickButton} />
+            <Button title="Lịch sử trợ lý AI" variant="secondary" icon="chatbubbles-outline" onPress={() => router.push('/agent-history' as Href)} style={s.quickButton} />
+            <Button title="Thống kê AI" variant="secondary" icon="stats-chart-outline" onPress={() => router.push('/agent-dashboard' as Href)} style={s.quickButton} />
+            <Button title="Ca trực & tuần tra" variant="secondary" icon="clipboard-outline" onPress={() => router.push('/patrol-admin' as Href)} style={s.quickButton} />
+            <Button title="Báo cáo tuần tra" variant="secondary" icon="bar-chart-outline" onPress={() => router.push('/patrol-reports' as Href)} style={s.quickButton} />
+          </View>
+        </Panel>
+
         <StatGrid>
           <StatCard onPress={() => router.push('/accounts' as Href)} label="Tài khoản" value={accounts.length} hint={`${activeAccounts} hoạt động · ${lockedAccounts} bị khóa`} icon="people-outline" />
           <StatCard onPress={() => router.push('/residents' as Href)} label="Cư dân đang ở" value={activeResidents} hint={`${verifiedResidents}/${residents.length} hồ sơ đã xác thực`} icon="home-outline" tone="success" />
@@ -155,6 +166,12 @@ export default function AdminDashboardScreen() {
           <QuickLink to="/residents" label="Cư dân" detail="Hồ sơ và xác thực CCCD" icon="home-outline" />
           <QuickLink to="/apartments" label="Căn hộ" detail="Danh mục và tình trạng ở" icon="business-outline" />
           <QuickLink to="/billing" label="Thu phí" detail="Hóa đơn và thanh toán" icon="receipt-outline" />
+          <QuickLink to="/audit" label="Nhật ký thao tác" detail="Lọc và tra cứu audit log" icon="list-outline" />
+          <QuickLink to="/agent-knowledge" label="Kho tri thức AI" detail="Quản lý tài liệu cho trợ lý" icon="book-outline" />
+          <QuickLink to="/agent-history" label="Lịch sử trợ lý AI" detail="Xem hội thoại và đánh giá" icon="chatbubbles-outline" />
+          <QuickLink to="/agent-dashboard" label="Thống kê trợ lý AI" detail="Theo dõi phiên và phản hồi" icon="stats-chart-outline" />
+          <QuickLink to="/patrol-admin" label="Ca trực & tuần tra" detail="Cấu hình ca, khu vực và điểm kiểm tra" icon="clipboard-outline" />
+          <QuickLink to="/patrol-reports" label="Báo cáo tuần tra" detail="Tổng hợp và xuất báo cáo" icon="bar-chart-outline" />
         </Panel>
       </>}
 
@@ -169,4 +186,6 @@ const s = StyleSheet.create({
   fill: { height: 8, borderRadius: 4 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tile: { flexGrow: 1, flexBasis: '30%', backgroundColor: colors.bg, borderRadius: radius.md, padding: space.sm, gap: 2 },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  quickButton: { flexGrow: 1, flexBasis: '45%' },
 });

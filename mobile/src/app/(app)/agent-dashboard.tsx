@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
@@ -6,7 +6,7 @@ import {
   agentAdminApi, type AgentStats, type QuotaDefaults, type QuotaGroup, type QuotaValues,
 } from '../../api/agentAdmin';
 import { loiAgent } from '../../api/agent';
-import { Alert, Badge, Button, EmptyState, Field, InfoRow, LoadingState, Panel, Screen, colors, confirm, space, text, toast } from '../../ui';
+import { Alert, Badge, Button, EmptyState, Field, InfoRow, LoadingState, Panel, Screen, colors, confirm, space, text, toast, useDeferredEffect } from '../../ui';
 import { StatCard, StatGrid } from '../../features/quan-tri/StatCard';
 import { isDateText } from '../../features/quan-tri/ngayGio';
 
@@ -64,7 +64,7 @@ function HanMucMacDinh() {
   const [loi, setLoi] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  useDeferredEffect(() => {
     let huy = false;
     agentAdminApi.quotaDefaults()
       .then(r => { if (!huy) { setQ(r); setForm(toForm(r)); } })
@@ -136,7 +136,7 @@ export default function AgentDashboardScreen() {
   const soNgay = fromOk && toOk ? Math.round((Date.parse(toOk) - Date.parse(fromOk)) / 86_400_000) + 1 : 0;
   const khoangSai = !fromOk || !toOk || fromOk > toOk || soNgay > 92;
 
-  useEffect(() => {
+  useDeferredEffect(() => {
     if (khoangSai) return;
     let huy = false;
     setLoading(true);

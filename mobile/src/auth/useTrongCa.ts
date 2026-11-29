@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from './useAuth';
 import { patrolGuardApi } from '../api/patrol';
+import { useDeferredEffect } from '../ui';
 
 const CHU_KY_MS = 60_000;
 
@@ -28,7 +29,7 @@ export function useTrongCa(): { chiXem: boolean; banQuanLy: boolean; ngoaiCa: bo
   const apDung = roles.includes('SECURITY') && !roles.includes('ADMIN') && !roles.includes('MANAGER');
   const [ngoaiCa, setNgoaiCa] = useState(false);
 
-  useEffect(() => {
+  useDeferredEffect(() => {
     if (!apDung) { setNgoaiCa(false); return; }
     let huy = false;
     const tai = async () => {

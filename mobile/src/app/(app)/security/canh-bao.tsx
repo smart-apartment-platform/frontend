@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ALERT_LABEL, alertSubject, alertsApi, type SecurityAlert } from '../../../api/alerts';
 import { REALTIME_ALERT_NEW, REALTIME_ALERT_UPDATE } from '../../../realtime/realtime';
 import { useRealtime } from '../../../realtime/useRealtime';
 import { useQuyen } from '../../../auth/useQuyen';
-import { Alert, Badge, Button, EmptyState, LoadingState, Panel, Screen, colors, radius, space, text } from '../../../ui';
+import { Alert, Badge, Button, EmptyState, LoadingState, Panel, Screen, colors, radius, space, text, useDeferredEffect } from '../../../ui';
 import { LuoiSo, TheSo, errorText, notify, timeText, useBaoVe } from '../../../features/bao-ve/shared';
 import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
@@ -27,7 +27,7 @@ export default function CanhBaoTab() {
   const [loi, setLoi] = useState('');
   /** Cảnh báo vừa tới qua realtime khi màn đang mở — viền nổi bật để bảo vệ nhìn thấy ngay. */
   const [moiToi, setMoiToi] = useState<Set<string>>(new Set());
-  const [daXuLy, setDaXuLy] = useState<Array<SecurityAlert & { cach: 'xuLy' | 'chuyenSuCo' }>>([]);
+  const [daXuLy, setDaXuLy] = useState<(SecurityAlert & { cach: 'xuLy' | 'chuyenSuCo' })[]>([]);
   const [soDaChot, setSoDaChot] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -37,7 +37,7 @@ export default function CanhBaoTab() {
     finally { setLoaded(true); }
   }, []);
 
-  useEffect(() => { void load(); }, [load, refreshKey]);
+  useDeferredEffect(() => { void load(); }, [load, refreshKey]);
 
   async function refresh() {
     setRefreshing(true);

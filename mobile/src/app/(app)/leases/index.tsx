@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { leasesApi, type Lease, type LeaseStatus } from '../../../api/leases';
 import { apartmentsApi, type Apartment } from '../../../api/apartments';
@@ -6,6 +6,7 @@ import { residentsApi, type Resident } from '../../../api/residents';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen,
   colors, radius, space, text, toast, type Tone,
+  useDeferredEffect,
 } from '../../../ui';
 import { LeaseFormModal, LeaseTerminateModal } from '../../../features/can-ho-ql/LeaseFormModal';
 import { doiLoi, ngayVN, vnd } from '../../../features/can-ho-ql/leaseShared';
@@ -48,7 +49,7 @@ export default function LeaseManagementPage() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   // Căn hộ và cư dân chỉ cần cho hộp thoại tạo/sửa. Báo rõ lỗi để không mở form với danh sách rỗng.
   const loadFormData = useCallback(async () => {
@@ -68,7 +69,7 @@ export default function LeaseManagementPage() {
     }
   }, []);
 
-  useEffect(() => { void loadFormData(); }, [loadFormData]);
+  useDeferredEffect(() => { void loadFormData(); }, [loadFormData]);
 
   const q = search.trim().toLowerCase();
   const filtered = leases.filter(l =>

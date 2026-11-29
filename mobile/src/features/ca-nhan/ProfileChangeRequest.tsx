@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
@@ -8,7 +8,7 @@ import {
   type ChangeField, type ChangeRequest, type ChangeRequestStatus,
 } from '../../api/changeRequests';
 import {
-  Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Segmented, colors, confirm, radius, space, text, toast, type Tone,
+  Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Segmented, colors, confirm, radius, space, text, toast, type Tone, useDeferredEffect,
 } from '../../ui';
 
 const FIELDS = Object.keys(CHANGE_FIELD_LABELS) as ChangeField[];
@@ -82,7 +82,7 @@ export function ProfileChangeRequest({ profile }: { profile: ResidentProfile | n
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const hasPending = items.some(i => i.status === 'PENDING');
   const current = (f: ChangeField): string | null => (profile ? (profile[f] as string | null) : null);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { householdsApi, type Household, type HouseholdInput, type HouseholdMemberInput, type HouseholdStatus } from '../../../api/households';
@@ -7,6 +7,7 @@ import { ApiError } from '../../../api/client';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, Screen,
   colors, confirm, radius, space, text, toast, type Tone,
+  useDeferredEffect,
 } from '../../../ui';
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -17,14 +18,25 @@ const STATUS_OPTIONS: { value: HouseholdStatus; label: string }[] = [
   { value: 'APPROVED', label: 'Đã duyệt' },
   { value: 'MOVED_OUT', label: 'Đã chuyển đi' },
 ];
-const RELATIONS = ['Chủ hộ', 'Vợ/chồng', 'Con', 'Cha/mẹ', 'Người thân', 'Khác'];
+const RELATIONS = [
+  { value: 'SPOUSE', label: 'Vợ/chồng' },
+  { value: 'CHILD', label: 'Con' },
+  { value: 'PARENT', label: 'Cha/mẹ' },
+  { value: 'SIBLING', label: 'Anh/chị/em' },
+  { value: 'GRANDPARENT', label: 'Ông/bà' },
+  { value: 'GRANDCHILD', label: 'Cháu' },
+  { value: 'RELATIVE', label: 'Người thân' },
+  { value: 'TENANT', label: 'Người thuê' },
+  { value: 'OTHER', label: 'Khác' },
+];
+const RELATION_LABEL = Object.fromEntries(RELATIONS.map(item => [item.value, item.label]));
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.detail : error instanceof Error ? error.message : 'Không kết nối được máy chủ.';
 }
 
-function newMember(relation = 'Chủ hộ'): HouseholdMemberInput {
-  return { name: '', relation, dob: TODAY, phone: '', job: '' };
+function newMember(isHead = false): HouseholdMemberInput {
+  return { name: '', isHead, relation: isHead ? null : 'RELATIVE', dob: TODAY, phone: '', job: '' };
 }
 
 function HouseholdFormModal({ household, apartments, onClose, onSaved }: { household?: Household; apartments: Apartment[]; onClose: () => void; onSaved: (value: Household) => void }) {
@@ -33,14 +45,14 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
     apartment: household?.apartment ?? '',
     moveInDate: household?.moveInDate ?? TODAY,
     status: household?.status ?? 'PENDING',
-    members: household?.members.map(member => ({ name: member.name, relation: member.relation, dob: member.dob, phone: member.phone ?? '', job: member.job ?? '' })) ?? [newMember()],
+    members: household?.members.map(member => ({ isHead: member.isHead, name: member.name, relation: member.isHead ? null : member.relation, dob: member.dob, phone: member.phone ?? '', job: member.job ?? '' })) ?? [newMember(true)],
   });
   // Mobile chọn tòa trước để danh sách căn hộ không quá dài (web dùng một <select> chung).
   const [block, setBlock] = useState(() => apartments.find(a => a.number === household?.apartment)?.block ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const updateMember = (index: number, patch: Partial<HouseholdMemberInput>) => setForm(current => ({ ...current, members: current.members.map((member, i) => i === index ? { ...member, ...patch } : member) }));
-  const addMember = () => setForm(current => ({ ...current, members: [...current.members, newMember('Người thân')] }));
+  const addMember = () => setForm(current => ({ ...current, members: [...current.members, newMember()] }));
   const removeMember = (index: number) => setForm(current => ({ ...current, members: current.members.filter((_, i) => i !== index) }));
 
   const blocks = Array.from(new Set(apartments.map(a => a.block))).filter(Boolean).sort();
@@ -51,8 +63,8 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
     try {
       if (!form.apartment.trim() || !form.moveInDate) throw new Error('Vui lòng chọn căn hộ và nhập ngày chuyển vào.');
       if (!form.members.length) throw new Error('Hộ gia đình phải có ít nhất một thành viên.');
-      if (form.members.filter(member => member.relation === 'Chủ hộ').length !== 1) throw new Error('Hộ gia đình phải có đúng một Chủ hộ.');
-      if (form.members.some(member => !member.name.trim() || !member.dob)) throw new Error('Vui lòng nhập họ tên và ngày sinh cho từng thành viên.');
+      if (form.members.filter(member => member.isHead).length !== 1) throw new Error('Hộ gia đình phải có đúng một Chủ hộ.');
+      if (form.members.some(member => !member.name.trim() || !member.dob || (!member.isHead && !member.relation))) throw new Error('Vui lòng nhập họ tên, ngày sinh và quan hệ cho từng thành viên.');
       const payload: HouseholdInput = { ...form, apartment: form.apartment.trim(), members: form.members.map(member => ({ ...member, name: member.name.trim(), phone: member.phone?.trim() || '', job: member.job?.trim() || '' })) };
       const saved = isEdit ? await householdsApi.update(household.id, payload) : await householdsApi.create(payload);
       onSaved(saved); onClose();
@@ -92,8 +104,9 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
           <Ionicons name="trash-outline" size={20} color={colors.danger} />
         </Pressable>}>
         <Field label="Họ tên *" value={member.name} onChangeText={v => updateMember(index, { name: v })} placeholder="Nguyễn Văn A" />
-        <ChonMot label="Quan hệ" value={member.relation} onChange={v => updateMember(index, { relation: v })}
-          options={RELATIONS.map(relation => ({ value: relation, label: relation }))} />
+        <ChonMot label="Vai trò / quan hệ" value={member.isHead ? 'HEAD' : member.relation ?? ''}
+          onChange={v => updateMember(index, v === 'HEAD' ? { isHead: true, relation: null } : { isHead: false, relation: v })}
+          options={[{ value: 'HEAD', label: 'Chủ hộ' }, ...RELATIONS]} />
         <Field label="Ngày sinh *" placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" maxLength={10}
           value={member.dob} onChangeText={v => updateMember(index, { dob: v })} />
         <Field label="Số điện thoại" keyboardType="phone-pad" value={member.phone ?? ''} onChangeText={v => updateMember(index, { phone: v })} placeholder="090..." />
@@ -112,7 +125,7 @@ function MemberList({ household }: { household: Household }) {
         <View style={s.avatar}><Ionicons name={index === 0 ? 'star' : 'person'} size={14} color={colors.primary} /></View>
         <View style={{ flex: 1 }}>
           <Text style={text.strong} numberOfLines={1}>{member.name}</Text>
-          <Text style={text.muted}>{member.relation} · {member.dob}{member.phone ? ` · ${member.phone}` : ''}</Text>
+          <Text style={text.muted}>{member.isHead ? 'Chủ hộ' : RELATION_LABEL[member.relation ?? ''] ?? member.relation ?? '—'} · {member.dob}{member.phone ? ` · ${member.phone}` : ''}</Text>
         </View>
       </View>
     ))}
@@ -144,7 +157,7 @@ export default function HouseholdManagementPage() {
     catch (err) { setError(errorText(err)); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();

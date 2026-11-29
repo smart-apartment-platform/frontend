@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
 import { invoicesApi, type AutoGenerateRun } from '../../api/invoices';
-import { Alert, Badge, Button, EmptyState, LoadingState, Panel, colors, confirm, space, text, toast } from '../../ui';
+import { Alert, Badge, Button, EmptyState, LoadingState, Panel, colors, confirm, space, text, toast, useDeferredEffect } from '../../ui';
 import { doiLoi, formatPeriod } from './billingShared';
 
 const kyHienTai = () => {
@@ -30,7 +30,7 @@ export function AutoRunPanel({ onRan }: { onRan: () => void }) {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const ky = kyHienTai();
 

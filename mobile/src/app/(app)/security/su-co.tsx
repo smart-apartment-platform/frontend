@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { accessApi, type CreateIncidentInput, type SecurityIncident } from '../../../api/access';
 import { useQuyen } from '../../../auth/useQuyen';
-import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, colors, space, text } from '../../../ui';
+import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, colors, space, text, useDeferredEffect } from '../../../ui';
 import { errorText, notify, statusText, statusTone, timeText, useBaoVe } from '../../../features/bao-ve/shared';
 import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
@@ -29,7 +29,7 @@ export default function SuCoTab() {
     finally { setLoaded(true); }
   }, []);
 
-  useEffect(() => { void load(); }, [load, refreshKey]);
+  useDeferredEffect(() => { void load(); }, [load, refreshKey]);
 
   async function refresh() {
     setRefreshing(true);

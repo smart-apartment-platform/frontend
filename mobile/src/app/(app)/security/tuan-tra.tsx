@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { patrolGuardApi, type CaHienTai, type DiemChecklist } from '../../../api/patrol';
 import { filesApi, type TepChon } from '../../../api/files';
-import { Alert, AnhXacThuc, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, colors, radius, space, text, toast } from '../../../ui';
+import { Alert, AnhXacThuc, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, colors, radius, space, text, toast, useDeferredEffect } from '../../../ui';
 import { BaoCaoPanel } from '../../../features/tuan-tra/BaoCaoPanel';
 import { gio, loiCua } from '../../../features/tuan-tra/chung';
 import { nhanCa } from '../../../features/tuan-tra/tuan';
@@ -25,7 +25,7 @@ export default function TuanTraTab() {
   const tai = useCallback(async () => {
     try { setCa(await patrolGuardApi.current()); setLoi(null); } catch (e) { setLoi(loiCua(e)); }
   }, []);
-  useEffect(() => { void tai(); }, [tai]);
+  useDeferredEffect(() => { void tai(); }, [tai]);
 
   /** Thay `<input type="file" capture>` của web: chụp ảnh, không có quyền camera thì chọn từ thư viện. */
   async function chupAnh() {

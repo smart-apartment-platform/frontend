@@ -10,7 +10,7 @@ export default function ResidentHouseholdPage() {
   const { data: ho, error: loiTai, refreshing, reload, refresh } = useLoader(hoGiaDinhApi.xem);
 
   // Tải lại mỗi lần quay về (sau khi thêm/xóa thành viên), như web điều hướng lại trang danh sách.
-  useFocusEffect(useCallback(() => { void reload(); }, []));
+  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>

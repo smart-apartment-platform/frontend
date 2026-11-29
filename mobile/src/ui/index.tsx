@@ -263,3 +263,4 @@ export { HopThoai } from './HopThoai';
 export { AnhXacThuc } from './AnhXacThuc';
 export { ChonMot } from './ChonMot';
 export { usePoll } from './usePoll';
+export { useDeferredEffect } from './useDeferredEffect';

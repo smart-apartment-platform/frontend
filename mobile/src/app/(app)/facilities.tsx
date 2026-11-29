@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Image, StyleSheet, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { residentPortalApi, type FacilityInput, type ResidentFacility } from '../../api/residentPortal';
 import { filesApi, type TepChon } from '../../api/files';
 import {
   Alert, AnhXacThuc, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, Screen,
-  colors, confirm, radius, space, text, toast,
+  colors, confirm, radius, space, text, toast, useDeferredEffect,
 } from '../../ui';
 import { isTimeText } from '../../features/van-hanh/vanHanh';
 
@@ -44,7 +44,7 @@ export default function FacilityManagementPage() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   function resetForm() {
     setForm(initialForm); setEditingId(null); setImageFile(null); setFormError(''); setFormOpen(false);

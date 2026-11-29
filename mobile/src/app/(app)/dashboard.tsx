@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
@@ -7,7 +7,7 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/useAuth';
 import { canSee } from '../../auth/permissions';
 import { quyenCua } from '../../auth/quyen';
-import { Alert, Button, LoadingState, Screen, colors, space, text, type IconName } from '../../ui';
+import { Alert, Button, LoadingState, Screen, colors, space, text, type IconName, useDeferredEffect } from '../../ui';
 import BieuDoLapDay from '../../components/BieuDoLapDay';
 import BieuDoNo from '../../components/BieuDoNo';
 import BieuDoThuPhi from '../../components/BieuDoThuPhi';
@@ -37,7 +37,7 @@ export default function DashboardPage() {
     catch (e: unknown) { setLoi(e instanceof ApiError ? e.detail : 'Không tải được số liệu'); }
   }, []);
 
-  useEffect(() => { void tai(); }, [tai]);
+  useDeferredEffect(() => { void tai(); }, [tai]);
 
   const keoTaiLai = async () => { setRefreshing(true); try { await tai(); } finally { setRefreshing(false); } };
 
@@ -86,6 +86,7 @@ export default function DashboardPage() {
       <BieuDoLapDay lapDay={d.lapDay} theoToa={d.theoToa} />
       <BieuDoNo ds={d.topNo} />
       <BieuDoThuPhi daThu={d.daThu.giaTri} chuaThu={d.chuaThu.giaTri} />
+      {toi('/billing') && <Button icon="receipt-outline" variant="secondary" title="Xem hóa đơn & thu phí" onPress={toi('/billing')} />}
 
       <StatGrid>
         {o('Yêu cầu đang xử lý', d.yeuCauDangXuLy, 'primary', 'clipboard-outline', toi('/operations'))}

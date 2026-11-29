@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   CHANGE_STATUS_LABELS, changeRequestsApi,
   type ChangeRequest, type ChangeRequestStatus,
 } from '../../../api/changeRequests';
-import { Alert, Badge, Button, ChonMot, EmptyState, LoadingState, Panel, Screen, colors, confirm, radius, space, text, toast, type Tone } from '../../../ui';
+import { Alert, Badge, Button, ChonMot, EmptyState, LoadingState, Panel, Screen, colors, confirm, radius, space, text, toast, type Tone, useDeferredEffect } from '../../../ui';
 import { ChangeCompareTable } from '../../../features/van-hanh/ChangeCompareTable';
 import { RejectReasonModal } from '../../../features/van-hanh/RejectReasonModal';
 import { doiLoi } from '../../../features/van-hanh/vanHanh';
@@ -38,7 +38,7 @@ export default function ChangeRequestReviewPage() {
     finally { setLoading(false); }
   }, [status]);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   /** Thay bản ghi đã xử lý; đang lọc "Chờ duyệt" thì bỏ khỏi danh sách. */
   const applied = (updated: ChangeRequest) => {

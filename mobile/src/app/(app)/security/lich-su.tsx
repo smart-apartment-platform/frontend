@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { accessApi, type AccessEvent } from '../../../api/access';
 import { luuFile } from '../../../api/luuFile';
-import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, colors, space, text } from '../../../ui';
+import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, colors, space, text, useDeferredEffect } from '../../../ui';
 import { decisionText, errorText, notify, subjectTypeText, timeText, useBaoVe } from '../../../features/bao-ve/shared';
 
 export default function LichSuTab() {
@@ -30,8 +30,7 @@ export default function LichSuTab() {
     finally { setLoading(false); }
   }, []);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
-  useEffect(() => { void load(query); }, [refreshKey]);
+  useDeferredEffect(() => { void load(query); }, [refreshKey]);
 
   async function refresh() {
     setRefreshing(true);

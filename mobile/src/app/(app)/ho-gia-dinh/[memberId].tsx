@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { hoGiaDinhApi, type HoGiaDinhView, type MaMoi } from '../../../api/hoGiaDinh';
 import { facesApiFor } from '../../../api/faces';
 import { DangKyKhuonMat } from '../../../components/DangKyKhuonMat';
-import { Alert, Badge, Button, EmptyState, InfoRow, LoadingState, Panel, Screen, colors, confirm, space, text, toast } from '../../../ui';
+import { Alert, Badge, Button, EmptyState, InfoRow, LoadingState, Panel, Screen, colors, confirm, space, text, toast, useDeferredEffect } from '../../../ui';
 import { loi, ngay, quanHe } from '../../../features/ho-gia-dinh/hoGiaDinhNhan';
 
 /**
@@ -33,7 +33,7 @@ export default function ResidentMemberDetailPage() {
       if (keo) setRefreshing(false);
     }
   }, []);
-  useEffect(() => { void tai(); }, [tai]);
+  useDeferredEffect(() => { void tai(); }, [tai]);
 
   const m = ho?.members.find(x => x.memberId === memberId);
 

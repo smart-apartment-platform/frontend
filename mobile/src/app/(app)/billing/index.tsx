@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { invoicesApi, type Invoice, type GenerateResult } from '../../../api/invoices';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, ListItem, LoadingState, Panel, Screen,
-  colors, confirm, radius, space, text, toast, type Tone,
+  colors, confirm, radius, space, text, toast, type Tone, useDeferredEffect,
 } from '../../../ui';
 import { CON_NO, STATUS_CFG, displayStatus, doiLoi, formatPeriod, type DisplayStatus } from '../../../features/thu-phi/billingShared';
 import { InvoiceFormModal } from '../../../features/thu-phi/InvoiceFormModal';
@@ -49,7 +49,7 @@ export default function BillingManagementScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const handleRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 

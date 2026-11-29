@@ -1,6 +1,6 @@
-import { randomUUID } from 'expo-crypto';
 import { apiFetch, apiFetchBlob, ApiError } from './client';
 import { tatCaTrang, type Trang } from './trang';
+import { randomUUID } from './uuid';
 // Danh mục loại phí dùng CHUNG với màn cư dân: backend chỉ có một bảng `fee_type`
 // (V4__fee_type.sql), nên một bản sao thứ hai ở đây sẽ trôi khỏi bản gốc lúc nào không hay.
 import { TEN_LOAI_PHI, luuFile } from './phiCuaToi';
@@ -58,6 +58,7 @@ export const coChiSo = (i: InvoiceItemInput) =>
 
 /** Tiền (VND đầy đủ) của dòng chỉ số, tính giống backend — chỉ để hiển thị; null khi chưa đủ dữ liệu. */
 export function tienTheoChiSo(i: InvoiceItemInput, donGiaMacDinh = 0): number | null {
+  if (!coChiSo(i)) return null;
   const gia = i.donGia ?? donGiaMacDinh;
   if (i.chiSoCu == null || i.chiSoMoi == null || i.chiSoMoi < i.chiSoCu || gia <= 0) return null;
   return Math.round((i.chiSoMoi - i.chiSoCu) * gia);

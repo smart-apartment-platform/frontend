@@ -6,7 +6,7 @@ import {
   agentAdminApi, type AgentConversation, type AgentConversationDetail, type AgentConversationPage, type AgentToolCall,
 } from '../../api/agentAdmin';
 import { loiAgent as doiLoi } from '../../api/agent';
-import { Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, Screen, colors, space, text } from '../../ui';
+import { Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, Screen, colors, space, text, useDeferredEffect } from '../../ui';
 import { OChon } from '../../features/quan-tri/OChon';
 import { PhanTrang } from '../../features/quan-tri/PhanTrang';
 import { isDateText } from '../../features/quan-tri/ngayGio';
@@ -103,6 +103,7 @@ export default function AgentHistoryScreen() {
   const params = useLocalSearchParams<{ open?: string }>();
   const [role, setRole] = useState('');
   const [refused, setRefused] = useState(false);
+  const [feedback, setFeedback] = useState<'' | 'UP' | 'DOWN'>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
@@ -114,27 +115,28 @@ export default function AgentHistoryScreen() {
   const [xem, setXem] = useState<string | null>(params.open ?? null);
 
   // Mở từ màn thống kê (?open=…) khi màn đã nằm sẵn trong ngăn xếp.
-  useEffect(() => { if (params.open) setXem(params.open); }, [params.open]);
+  useDeferredEffect(() => { if (params.open) setXem(params.open); }, [params.open]);
 
   const fromOk = ngayHopLe(from);
   const toOk = ngayHopLe(to);
 
-  useEffect(() => {
+  useDeferredEffect(() => {
     let huy = false;
     setLoading(true);
     setLoi('');
     agentAdminApi.conversations({
-      role: role || undefined, refused, from: dauNgay(fromOk), to: cuoiNgay(toOk), page, size: PAGE_SIZE,
+      role: role || undefined, refused, feedback: feedback || undefined,
+      from: dauNgay(fromOk), to: cuoiNgay(toOk), page, size: PAGE_SIZE,
     })
       .then(d => { if (!huy) setData(d); })
       .catch((err: unknown) => { if (!huy) setLoi(doiLoi(err)); })
       .finally(() => { if (!huy) { setLoading(false); setRefreshing(false); } });
     return () => { huy = true; };
-  }, [role, refused, fromOk, toOk, page, lanTai]);
+  }, [role, refused, feedback, fromOk, toOk, page, lanTai]);
 
   const total = data?.total ?? 0;
-  const dangLoc = !!(role || refused || from || to);
-  const xoaLoc = () => { setRole(''); setRefused(false); setFrom(''); setTo(''); setPage(0); };
+  const dangLoc = !!(role || refused || feedback || from || to);
+  const xoaLoc = () => { setRole(''); setRefused(false); setFeedback(''); setFrom(''); setTo(''); setPage(0); };
   const saiNgay = (v: string) => (v.trim() && !ngayHopLe(v) ? 'Nhập dạng YYYY-MM-DD.' : undefined);
 
   const the = (c: AgentConversation) => (
@@ -170,6 +172,8 @@ export default function AgentHistoryScreen() {
       <Panel>
         <ChonMot label="Vai trò" value={role} onChange={v => { setRole(v); setPage(0); }}
           options={[{ value: '', label: 'Tất cả vai trò' }, ...VAI_TRO.map(r => ({ value: r, label: r }))]} />
+        <ChonMot label="Đánh giá trợ lý" value={feedback} onChange={v => { setFeedback(v); setPage(0); }}
+          options={[{ value: '', label: 'Tất cả đánh giá' }, { value: 'UP', label: '👍 Hữu ích' }, { value: 'DOWN', label: '👎 Chưa tốt' }]} />
         <OChon checked={refused} onChange={() => { setRefused(v => !v); setPage(0); }} label="Chỉ bị từ chối" />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <View style={{ flex: 1 }}>

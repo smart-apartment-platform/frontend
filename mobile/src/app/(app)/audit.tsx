@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { auditApi, type AuditEntry, type AuditFilter, type AuditPage } from '../../api/audit';
 import { ApiError } from '../../api/client';
-import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, space, text } from '../../ui';
+import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, space, text, useDeferredEffect } from '../../ui';
 import { parseLocalInput } from '../../features/quan-tri/ngayGio';
 import { PhanTrang } from '../../features/quan-tri/PhanTrang';
 
@@ -53,9 +53,9 @@ export default function AuditLogScreen() {
   }, []);
 
   // Đổi bộ lọc thì về trang đầu.
-  useEffect(() => { setPage(0); }, [goTre.from, goTre.to, action, status, goTre.username, goTre.q]);
+  useDeferredEffect(() => { setPage(0); }, [goTre.from, goTre.to, action, status, goTre.username, goTre.q]);
 
-  useEffect(() => {
+  useDeferredEffect(() => {
     let huy = false;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
@@ -112,7 +112,7 @@ export default function AuditLogScreen() {
           <Field label="Tên đăng nhập" value={username} onChangeText={setUsername} placeholder="Tên đăng nhập"
             autoCapitalize="none" autoCorrect={false} />
           {actions.length > 0 && (
-            <ChonMot label="Hành động" value={action} onChange={setAction}
+            <ChonMot mode="dialog" label="Hành động" value={action} onChange={setAction}
               options={[{ value: '', label: 'Tất cả hành động' }, ...actions.map(a => ({ value: a, label: a }))]} />
           )}
           <Field label="Từ thời điểm" value={from} onChangeText={setFrom} placeholder="YYYY-MM-DD HH:mm"

@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { visitorsApi, type Visitor } from '../../api/visitors';
 import {
   Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, confirm, space, text, toast, useLoader,
-} from '../../ui';
-import { HopThoai } from '../../ui';
+ HopThoai , usePoll, useDeferredEffect } from '../../ui';
+
 import { endOfToday, guestStatus, timeRangeText } from '../../features/dich-vu/khachNhan';
 import { parseLocalInput, toLocalInput } from '../../features/dich-vu/ngayGio';
-import { usePoll } from '../../ui';
+
 import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 const emptyGuestForm = () => ({ fullName: '', phone: '', plateNumber: '', fromLocal: toLocalInput(new Date()), toLocal: toLocalInput(endOfToday()), quaDem: false, cccd: '', soDem: 1 });
@@ -46,7 +46,7 @@ export default function KhachScreen() {
   const waiting = guests.filter(v => v.createdBy === 'BAO_VE' && v.status === 'CHO_DUYET' && !v.expired);
   const qrVisitor = guests.find(v => v.id === qrId && v.status === 'HIEU_LUC' && !v.expired);
 
-  useEffect(() => { void reload(); }, []);
+  useDeferredEffect(() => { void reload(); }, [reload]);
 
   async function reloadGuests() { setData(await visitorsApi.mine()); }
 

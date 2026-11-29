@@ -19,6 +19,13 @@ export async function luuFile(blob: Blob, tenFile: string) {
   const f = new File(Paths.cache, tenFile);
   if (f.exists) f.delete();
   f.create();
-  f.write(await base64Cua(blob), { encoding: 'base64' });
+  await f.write(await base64Cua(blob), { encoding: 'base64' });
+  // Không mở bảng chia sẻ nếu file cache bị ghi thiếu (một số Android/Expo Go
+  // có thể nhận Blob nhưng không hoàn tất ghi URI file://). Kiểm tra này giữ
+  // cho lỗi nằm ở mobile thay vì phát tán một file hỏng sang ứng dụng khác.
+  if (!f.exists || f.size !== blob.size) {
+    if (f.exists) f.delete();
+    throw new Error('Không ghi đủ dữ liệu báo cáo vào bộ nhớ tạm.');
+  }
   await Sharing.shareAsync(f.uri, { mimeType: blob.type || undefined, dialogTitle: tenFile });
 }

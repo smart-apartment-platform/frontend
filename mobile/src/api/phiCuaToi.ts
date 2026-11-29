@@ -1,5 +1,5 @@
-import { randomUUID } from 'expo-crypto';
 import { apiFetch, apiFetchBlob } from './client';
+import { randomUUID } from './uuid';
 import { luuFile } from './luuFile';
 import type { Trang } from './trang';
 export { luuFile };

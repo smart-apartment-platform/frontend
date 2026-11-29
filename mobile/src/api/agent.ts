@@ -72,7 +72,7 @@ export const agentApi = {
     let reply: ChatReply | null = null;
     let err: ApiError | null = null;
     await readSse(res.body, (ev, raw) => {
-      let d: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      let d: any;
       try { d = JSON.parse(raw); } catch { return; }
       if (ev === 'start') h.onStart?.(d.conversationId);
       else if (ev === 'tool') h.onTool?.(d.name, d.label);

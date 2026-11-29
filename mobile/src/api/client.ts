@@ -1,4 +1,6 @@
 import { tokens } from './tokens';
+import * as FileSystem from 'expo-file-system/legacy';
+import type { FileSystemAcceptedUploadHttpMethod } from 'expo-file-system/legacy';
 
 /**
  * App mobile gọi thẳng gateway (không có proxy cùng origin như Vite/nginx). Simulator iOS
@@ -163,6 +165,32 @@ export async function apiFetchBlob(path: string): Promise<Blob> {
 }
 
 /**
+ * Gửi multipart mà không tự đặt Content-Type (React Native phải tự sinh boundary).
+ * Trả nguyên Response để caller vẫn đọc được payload lỗi đặc thù, ví dụ danh sách ảnh
+ * khuôn mặt bị loại; phần gắn token/refresh/đăng xuất dùng chung với các request khác.
+ */
+export async function apiFetchFormData(path: string, body: FormData, method = 'POST'): Promise<Response> {
+  const send = () => {
+    const token = tokens.access();
+    return fetch(`${BASE}${path}`, {
+      method,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body,
+    });
+  };
+
+  let res = await send();
+  if (res.status === 401 && tokens.refresh() && await refreshOnce()) {
+    res = await send();
+  }
+  if (res.status === 401) {
+    tokens.clear();
+    onSessionLost();
+  }
+  return res;
+}
+
+/**
  * POST JSON và trả nguyên `Response` (để đọc luồng SSE). Cùng cách gắn token và gia hạn một
  * lần khi 401 như `apiFetch`; HTTP lỗi trước khi mở luồng → ném `ApiError` (problem detail).
  */
@@ -184,4 +212,37 @@ export async function apiFetchStream(path: string, body: unknown, signal?: Abort
   }
   if (!res.ok) throw await readError(res);
   return res;
+}
+
+/**
+ * Upload native từ URI `file://`/`content://`.
+ * `fetch(FormData)` trong Expo Go không đọc ổn định `content://`, nên ảnh và Excel
+ * dùng `FileSystem.uploadAsync`. Helper này giữ cùng chính sách phiên với JSON/blob:
+ * access token hết hạn thì refresh đúng một lần rồi gửi lại multipart.
+ */
+export async function apiUploadFile(
+  path: string,
+  uri: string,
+  options: { fieldName: string; mimeType: string; method?: FileSystemAcceptedUploadHttpMethod },
+): Promise<{ status: number; body: string }> {
+  const send = () => {
+    const token = tokens.access();
+    return FileSystem.uploadAsync(`${BASE}${path}`, uri, {
+      httpMethod: options.method ?? 'POST',
+      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+      fieldName: options.fieldName,
+      mimeType: options.mimeType,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  };
+
+  let result = await send();
+  if (result.status === 401 && tokens.refresh() && await refreshOnce()) {
+    result = await send();
+  }
+  if (result.status === 401) {
+    tokens.clear();
+    onSessionLost();
+  }
+  return { status: result.status, body: result.body };
 }

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { accessApi, type GateScanResult, type InsideVisitor } from '../../../api/access';
 import { visitorsApi, type Visitor } from '../../../api/visitors';
 import { ApiError } from '../../../api/client';
-import { Alert, Badge, Button, EmptyState, Field, HopThoai, LoadingState, Panel, Screen, Segmented, colors, space, text, usePoll } from '../../../ui';
+import { Alert, Badge, Button, EmptyState, Field, HopThoai, LoadingState, Panel, Screen, Segmented, colors, space, text, usePoll, useDeferredEffect } from '../../../ui';
 import { QuetQrCamera } from '../../../features/bao-ve/QuetQrCamera';
 import { Verdict } from '../../../features/bao-ve/Verdict';
 import { parseLocalInput, toLocalInput } from '../../../features/bao-ve/ngayGio';
@@ -80,7 +80,7 @@ export default function KhachTab() {
     } catch (err) { if (!quiet) { setLoi(errorText(err)); setLoaded(true); } }
   }, []);
 
-  useEffect(() => { void load(); }, [load, refreshKey]);
+  useDeferredEffect(() => { void load(); }, [load, refreshKey]);
   // Khách vãng lai đứng chờ ở quầy: hỏi lại mỗi 5 giây khi màn đang mở.
   usePoll(5_000, () => void load(true));
 

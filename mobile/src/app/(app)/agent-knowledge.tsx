@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { agentAdminApi, type KnowledgeHit, type KnowledgeOverview } from '../../api/agentAdmin';
@@ -6,6 +6,7 @@ import { loiAgent } from '../../api/agent';
 import type { TepChon } from '../../api/files';
 import {
   Alert, Badge, Button, EmptyState, Field, InfoRow, LoadingState, Panel, Screen, colors, confirm, space, text, toast,
+  useDeferredEffect,
 } from '../../ui';
 import { doiLoi } from '../../features/quan-tri/accountUtils';
 
@@ -39,7 +40,7 @@ export default function AgentKnowledgeScreen() {
     }
   }, []);
 
-  useEffect(() => { void tai(); }, [tai]);
+  useDeferredEffect(() => { void tai(); }, [tai]);
 
   async function refresh() {
     setRefreshing(true);

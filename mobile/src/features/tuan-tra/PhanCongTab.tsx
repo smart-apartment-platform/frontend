@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { patrolAdminApi, type CaTruc, type KhuVuc, type PhanCong } from '../../api/patrol';
 import { usersApi } from '../../api/users';
 import { staffApi, staffName } from '../../api/staff';
 import { useAuth } from '../../auth/useAuth';
-import { Alert, Button, ChonMot, EmptyState, HopThoai, LoadingState, Panel, colors, confirm, space, text, toast } from '../../ui';
+import { Alert, Button, ChonMot, EmptyState, HopThoai, LoadingState, Panel, colors, confirm, space, text, toast, useDeferredEffect } from '../../ui';
 import { Hang, The, loiCua } from './chung';
 import { congNgay, dauTuan, isoNgay, nhanNgay } from './tuan';
 
@@ -57,8 +57,8 @@ export function PhanCongTab({ chiXem, lamMoi }: { chiXem: boolean; lamMoi: numbe
     setDangTai(false);
   }, [chiXem, laAdmin]);
 
-  useEffect(() => { void taiDanhMuc(); }, [taiDanhMuc, lamMoi]);
-  useEffect(() => { void taiLich(); }, [taiLich, lamMoi]);
+  useDeferredEffect(() => { void taiDanhMuc(); }, [taiDanhMuc, lamMoi]);
+  useDeferredEffect(() => { void taiLich(); }, [taiLich, lamMoi]);
 
   const taiLai = () => { void taiDanhMuc(); void taiLich(); };
 

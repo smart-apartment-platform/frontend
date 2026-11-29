@@ -11,6 +11,8 @@ export interface Camera {
   ipAddress: string;
   resolution: CameraResolution;
   brand: string;
+  /** URL RTSP đã che mật khẩu; null = chỉ theo dõi trạng thái. */
+  rtspUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }

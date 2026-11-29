@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { patrolAdminApi, type CaTruc } from '../../api/patrol';
-import { Alert, Badge, Button, EmptyState, Field, HopThoai, LoadingState, Panel, confirm, text, toast } from '../../ui';
+import { Alert, Badge, Button, EmptyState, Field, HopThoai, LoadingState, Panel, confirm, text, toast, useDeferredEffect } from '../../ui';
 import { Hang, The, laGio, loiCua } from './chung';
 
 const hhmm = (t: string) => t.slice(0, 5);
@@ -20,7 +20,7 @@ export function CaTrucTab({ chiXem, lamMoi }: { chiXem: boolean; lamMoi: number 
     setDangTai(true); setLoi(null);
     try { setCa(await patrolAdminApi.shifts()); } catch (e) { setLoi(loiCua(e)); } finally { setDangTai(false); }
   }, []);
-  useEffect(() => { void tai(); }, [tai, lamMoi]);
+  useDeferredEffect(() => { void tai(); }, [tai, lamMoi]);
 
   const lam = async (viec: () => Promise<unknown>, xong: string) => {
     try { await viec(); toast(xong); await tai(); return true; } catch (e) { toast(loiCua(e), 'Lỗi'); return false; }

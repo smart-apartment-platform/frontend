@@ -3,14 +3,16 @@ import { AppState, Image, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router';
 import { colors, radius, space } from '../ui';
+import { API_URL } from '../api/client';
 
 const CHU_KY_MS = 1000;
 
 /**
- * Web lấy khung qua proxy `/go2rtc` của Vite/nginx (rewrite bỏ tiền tố). Mobile không có proxy
- * nên gọi thẳng go2rtc — đặt EXPO_PUBLIC_GO2RTC_URL trong mobile/.env.local (IP LAN khi chạy máy thật).
+ * Mobile ưu tiên URL go2rtc riêng; nếu không đặt thì dùng proxy `/go2rtc` cùng host gateway.
+ * Cách mặc định này phù hợp Expo Go trên điện thoại/BlueStacks khi `EXPO_PUBLIC_API_URL`
+ * đã là IP LAN của máy chạy hệ thống.
  */
-const GO2RTC_URL = process.env.EXPO_PUBLIC_GO2RTC_URL ?? 'http://localhost:1984';
+const GO2RTC_URL = process.env.EXPO_PUBLIC_GO2RTC_URL ?? `${API_URL}/go2rtc`;
 
 /** Đọc Blob ra data URL để <Image> đổi khung mà không phải tải lại từ mạng. */
 function docDataUrl(blob: Blob): Promise<string> {

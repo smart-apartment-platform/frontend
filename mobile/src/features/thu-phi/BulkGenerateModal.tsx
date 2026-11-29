@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { invoicesApi, type GenerateResult, type Invoice } from '../../api/invoices';
 import { apartmentsApi, type Apartment } from '../../api/apartments';
 import { Alert, Button, ChonMot, Field, HopThoai, colors, radius, space, text } from '../../ui';
-import { currentMonth, doiLoi, monthToPeriod } from './billingShared';
+import { currentMonth, doiLoi, isIsoDate, isMonthInput, monthToPeriod } from './billingShared';
 
 /**
  * Tạo hàng loạt. Bộ lọc tòa/tầng/trạng thái áp ở ĐÂY chứ không gửi xuống backend: khung xem
@@ -41,12 +41,17 @@ export function BulkGenerateModal({ daCo, onClose, onDone }: {
 
   const dsToa = [...new Set(canHo.map(a => a.block))].sort();
   const dsTang = [...new Set(canHo.map(a => a.floor))].sort((a, b) => a - b);
+  const monthHopLe = isMonthInput(month);
+  const dueDateHopLe = isIsoDate(dueDate);
+  const sai = !monthHopLe
+    ? 'Kỳ hóa đơn phải có dạng MM/YYYY và tháng từ 01 đến 12.'
+    : !dueDateHopLe ? 'Hạn thanh toán phải là ngày có thật theo dạng YYYY-MM-DD.' : '';
   const period = monthToPeriod(month);
 
   const khop = canHo.filter(a =>
     (!toa || a.block === toa) && (!tang || String(a.floor) === tang) && (!trangThai || a.status === trangThai));
   const daCoKy = new Set(daCo.filter(i => i.period === period).map(i => i.apartment));
-  const seTao = khop.filter(a => a.monthlyFee > 0 && !daCoKy.has(a.number));
+  const seTao = monthHopLe ? khop.filter(a => a.monthlyFee > 0 && !daCoKy.has(a.number)) : [];
   const boQuaDaCo = khop.filter(a => daCoKy.has(a.number));
   const boQuaKhongPhi = khop.filter(a => a.monthlyFee <= 0 && !daCoKy.has(a.number));
   const tong = seTao.reduce((s, a) => s + a.monthlyFee * 1000, 0);
@@ -54,6 +59,7 @@ export function BulkGenerateModal({ daCo, onClose, onDone }: {
   const chay = async () => {
     setDangChay(true); setLoi('');
     try {
+      if (sai) { setLoi(sai); return; }
       onDone(await invoicesApi.generate(period, dueDate, seTao.map(a => a.number)));
       onClose();
     } catch (e) { setLoi(doiLoi(e)); } finally { setDangChay(false); }
@@ -62,7 +68,7 @@ export function BulkGenerateModal({ daCo, onClose, onDone }: {
   const footer = <>
     <Button title="Hủy" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
     <Button title={dangChay ? 'Đang tạo…' : `Tạo ${seTao.length} hóa đơn`} icon="save-outline"
-      loading={dangChay} disabled={!seTao.length} onPress={() => void chay()} style={{ flex: 1 }} />
+      loading={dangChay} disabled={!seTao.length || !!sai} onPress={() => void chay()} style={{ flex: 1 }} />
   </>;
 
   return (
@@ -73,6 +79,8 @@ export function BulkGenerateModal({ daCo, onClose, onDone }: {
             onChangeText={v => { setMonth(v); if (!hanTuSua) setDueDate(hanTheoKy(v)); }} />
           <Field label="Hạn thanh toán (YYYY-MM-DD) *" value={dueDate}
             onChangeText={v => { setDueDate(v); setHanTuSua(true); }} />
+
+          {sai ? <Alert tone="warning">{sai}</Alert> : null}
 
           <ChonMot label="Tòa" value={toa} onChange={setToa}
             options={[{ value: '', label: 'Tất cả' }, ...dsToa.map(b => ({ value: b, label: b }))]} />

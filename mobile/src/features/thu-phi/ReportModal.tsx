@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { billingReportsApi } from '../../api/billingReports';
 import { Alert, Button, Field, HopThoai, text, toast } from '../../ui';
-import { doiLoi } from './billingShared';
+import { doiLoi, isPeriodInput } from './billingShared';
 
 /** "YYYY-MM" của tháng hiện tại lùi `lui` tháng. */
 function ky(lui = 0): string {
@@ -11,8 +11,6 @@ function ky(lui = 0): string {
   d.setMonth(d.getMonth() - lui);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
-
-const KY_HOP_LE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
  * Xuất báo cáo thu phí Excel theo KỲ hóa đơn (gồm hai đầu). Mặc định 12 kỳ gần nhất, giống
@@ -25,7 +23,8 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
   const [loi, setLoi] = useState('');
 
   // Web dùng <input type="month">; ở đây gõ tay nên kiểm thêm định dạng.
-  const sai = !KY_HOP_LE.test(from) || !KY_HOP_LE.test(to) ? 'Chọn đủ từ kỳ và đến kỳ.' : from > to ? 'Từ kỳ phải trước hoặc bằng đến kỳ.' : '';
+  const sai = !isPeriodInput(from) || !isPeriodInput(to)
+    ? 'Chọn đủ kỳ theo dạng YYYY-MM.' : from > to ? 'Từ kỳ phải trước hoặc bằng đến kỳ.' : '';
 
   const tai = async () => {
     if (sai) return;

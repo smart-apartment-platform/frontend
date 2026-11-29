@@ -69,7 +69,10 @@ export function ExcelImportModal({ title, importPath, templatePath, templateFile
   };
 
   const moChonFile = async () => {
-    const r = await DocumentPicker.getDocumentAsync({ type: [XLSX_MIME, 'application/octet-stream'], copyToCacheDirectory: true });
+    // Giữ URI content:// do Android provider cấp. Expo Go đôi khi trả file:// trong
+    // cache nhưng không tạo file thật, khiến native uploader không đọc được trên
+    // BlueStacks; uploadAsync có thể đọc trực tiếp content://.
+    const r = await DocumentPicker.getDocumentAsync({ type: [XLSX_MIME, 'application/octet-stream'], copyToCacheDirectory: false });
     if (r.canceled) return;
     const a = r.assets[0];
     chonFile({ uri: a.uri, name: a.name, type: a.mimeType ?? XLSX_MIME, size: a.size, lastModified: a.lastModified });

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { parcelsApi, type Parcel, type ParcelRecipient } from '../../../api/parcels';
 import { ApiError } from '../../../api/client';
 import { useQuyen } from '../../../auth/useQuyen';
-import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, colors, confirm, radius, space, text, usePoll } from '../../../ui';
+import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, colors, confirm, radius, space, text, usePoll, useDeferredEffect } from '../../../ui';
 import { errorText, notify, timeText, useBaoVe } from '../../../features/bao-ve/shared';
 import { emitNavBadgesRefresh } from '../../../auth/useNavBadges';
 
@@ -58,11 +58,11 @@ export default function GiaoHangTab() {
     finally { setLoaded(true); }
   }, []);
 
-  useEffect(() => { void load(); }, [load, refreshKey]);
+  useDeferredEffect(() => { void load(); }, [load, refreshKey]);
   usePoll(POLL_MS, () => void load());
 
   // Tìm người nhận: debounce 300 ms, bỏ kết quả của lần gõ cũ về muộn.
-  useEffect(() => {
+  useDeferredEffect(() => {
     const q = query.trim();
     if (recipient || q.length < 2) { setResults([]); setSearching(false); return; }
     let alive = true;

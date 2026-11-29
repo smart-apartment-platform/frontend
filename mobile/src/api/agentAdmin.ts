@@ -57,6 +57,7 @@ export interface ConversationParams {
   userId?: string;
   role?: string;
   refused?: boolean;
+  feedback?: Rating;
   from?: string;
   to?: string;
   page?: number;

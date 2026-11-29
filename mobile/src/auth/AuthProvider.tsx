@@ -40,13 +40,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     const refreshToken = tokens.refresh();
+    // Đăng xuất phía thiết bị phải hoàn tất ngay cả khi gateway đang chậm hoặc
+    // refresh token đã hết hạn. Trước đây chờ `authApi.logout()` xong mới dọn
+    // state khiến một số phiên (đặc biệt cư dân) bị kẹt ở màn hồ sơ.
+    const revoke = refreshToken ? authApi.logout(refreshToken) : Promise.resolve();
+    tokens.clear();
+    setUser(null);
     try {
-      if (refreshToken) await authApi.logout(refreshToken);
+      await Promise.race([
+        revoke,
+        new Promise<void>(resolve => setTimeout(resolve, 3000)),
+      ]);
     } catch {
       // Token hỏng/hết hạn thì backend cũng chẳng còn gì để thu hồi — vẫn đăng xuất phía app.
-    } finally {
-      tokens.clear();
-      setUser(null);
     }
   }, []);
 
