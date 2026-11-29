@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { colors, radius, space } from '../../ui';
+import { isCalendarDateInput, isTimeInput } from '../../utils/validation';
 
 export const loiCua = (e: unknown) => (e instanceof ApiError ? e.detail : 'Không gọi được máy chủ');
 
 /** `HH:mm` hợp lệ — thay `<input type="time">` của web. */
-export const laGio = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+export const laGio = isTimeInput;
 /** `YYYY-MM-DD` — thay `<input type="date">` của web. */
-export const laNgay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+export const laNgay = isCalendarDateInput;
 
 export const gio = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';

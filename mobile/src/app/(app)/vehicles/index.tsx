@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { vehiclesApi, type LicensePlateColor, type Vehicle, type VehicleInput } from '../../../api/vehicles';
@@ -7,6 +7,7 @@ import { ApiError } from '../../../api/client';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, InfoRow, LoadingState, Panel, Screen, Segmented,
   colors, confirm, radius, space, text, toast, type IconName, type Tone,
+  useDeferredEffect,
 } from '../../../ui';
 import { RejectReasonModal } from '../../../features/can-ho-ql/RejectReasonModal';
 import { ChonCoTim } from '../../../features/can-ho-ql/ChonCoTim';
@@ -148,7 +149,7 @@ export default function VehicleManagementPage() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const handleRefresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
 

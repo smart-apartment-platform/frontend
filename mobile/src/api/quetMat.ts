@@ -1,5 +1,4 @@
-import { apiFetch, ApiError, BASE } from './client';
-import { tokens } from './tokens';
+import { apiFetch, apiFetchFormData, ApiError } from './client';
 import type { TepChon } from './files';
 
 /** Quyết định của backend cho MỘT khuôn mặt trong khung hình. */
@@ -87,9 +86,8 @@ export const quetMatApi = {
    *
    * Gọi: POST /api/v1/access/security/face/identify (multipart/form-data)
    *
-   * Dùng `fetch` thẳng thay vì `apiFetch` vì thân là FormData: `apiFetch` luôn
-   * `JSON.stringify` thân và đặt Content-Type JSON. Đánh đổi: KHÔNG có bước tự
-   * gia hạn token của `apiFetch`, nên 401 phải để màn hình xử lý.
+   * Dùng helper multipart vì `apiFetch` JSON không nhận FormData; helper vẫn giữ boundary
+   * do React Native sinh và dùng chung bước tự gia hạn token.
    *
    * Mobile: khung hình là file ảnh tạm của expo-camera, RN gửi multipart bằng `{uri,name,type}`.
    */
@@ -99,15 +97,7 @@ export const quetMatApi = {
     formData.append('gate', gate);
     formData.append('direction', direction);
 
-    const headers: Record<string, string> = {};
-    const token = tokens.access();
-    if (token) headers.Authorization = `Bearer ${token}`;
-
-    const res = await fetch(`${BASE}/access/security/face/identify`, {
-      method: 'POST',
-      headers,
-      body: formData,
-    });
+    const res = await apiFetchFormData('/access/security/face/identify', formData);
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));

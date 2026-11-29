@@ -1,5 +1,4 @@
-import { ApiError, BASE } from './client';
-import { tokens } from './tokens';
+import { ApiError, apiUploadFile } from './client';
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
@@ -22,19 +21,19 @@ export const filesApi = {
       throw new ApiError(413, 'Video không được lớn hơn 50 MB.');
     }
 
-    const formData = new FormData();
-    formData.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-
-    const headers: Record<string, string> = {};
-    const token = tokens.access();
-    if (token) headers.Authorization = `Bearer ${token}`;
-
-    const res = await fetch(`${BASE}/residence/files/upload`, { method: 'POST', headers, body: formData });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new ApiError(res.status, data.detail || 'Upload failed');
+    // Android camera/document providers may return `content://` URIs. Native fetch
+    // FormData is not reliable for those URIs in Expo Go, so use Expo's native
+    // multipart uploader; it can read both file:// and content:// sources.
+    const result = await apiUploadFile('/residence/files/upload', file.uri, {
+      fieldName: 'file',
+      mimeType: file.type,
+    });
+    let data: { url?: string; detail?: string } = {};
+    try { data = JSON.parse(result.body) as { url?: string; detail?: string }; } catch { /* handled below */ }
+    if (result.status < 200 || result.status >= 300) {
+      throw new ApiError(result.status, data.detail || 'Upload failed');
     }
-    const data = await res.json();
+    if (!data.url) throw new ApiError(502, 'Máy chủ không trả về đường dẫn tệp.');
     return data.url;
   },
 };

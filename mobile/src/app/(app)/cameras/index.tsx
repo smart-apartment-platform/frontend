@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { camerasApi, type Camera, type CameraInput } from '../../../api/cameras';
@@ -6,10 +6,12 @@ import { ApiError } from '../../../api/client';
 import {
   Alert, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Screen,
   colors, confirm, radius, space, text, toast, type IconName,
+  useDeferredEffect,
 } from '../../../ui';
 import { useTrongCa } from '../../../auth/useTrongCa';
 import { useQuyen } from '../../../auth/useQuyen';
 import { NgoaiCaBanner } from '../../../components/NgoaiCaBanner';
+import { AnhTrucTiep } from '../../../components/AnhTrucTiep';
 
 /* ─── Config ─── */
 const STATUS_CFG: Record<Camera['status'], { label: string; color: string; icon: IconName }> = {
@@ -18,6 +20,9 @@ const STATUS_CFG: Record<Camera['status'], { label: string; color: string; icon:
   MAINTENANCE: { label: 'Đang bảo trì', color: colors.warning, icon: 'construct-outline' },
 };
 
+/** URL backend trả đã che mật khẩu: rtsp://user:***@host[:port]/path. */
+const RTSP_TACH = /^rtsp:\/\/([^:/@]+):.*@[^:/@]+(?::(\d+))?\/(.+)$/;
+
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
 }
@@ -25,17 +30,39 @@ function errorText(error: unknown) {
 /* ─── Form Modal ─── */
 function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () => void; onSave: (c: Camera) => void }) {
   const isEdit = !!cam;
+  const tach = cam?.rtspUrl ? RTSP_TACH.exec(cam.rtspUrl) : null;
+  const [taiKhoan, setTaiKhoan] = useState(tach?.[1] ?? '');
+  const [matKhau, setMatKhau] = useState('');
+  const [cong, setCong] = useState(tach?.[2] ?? '554');
+  const [luong, setLuong] = useState(tach?.[3] ?? 'stream2');
+  const daCoMatKhau = !!tach;
   const [form, setForm] = useState<CameraInput>({
     name: cam?.name ?? '',
     location: cam?.location ?? '',
     status: cam?.status ?? 'ONLINE',
-    ipAddress: cam?.ipAddress ?? '192.168.1.',
+    // Để trống khi tạo: giá trị mặc định dạng `192.168.1.` làm TextInput trên
+    // mobile nối thêm vào nội dung người dùng gõ và tạo ra host không hợp lệ.
+    ipAddress: cam?.ipAddress ?? '',
     resolution: cam?.resolution ?? '1080p',
     brand: cam?.brand ?? 'Hikvision',
+    rtspUrl: null,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (key: keyof CameraInput, value: string) => setForm(current => ({ ...current, [key]: value } as CameraInput));
+
+  function ghepRtsp(): { url: string | null } | { loi: string } {
+    const user = taiKhoan.trim();
+    if (!user) return matKhau ? { loi: 'Nhập tài khoản camera.' } : { url: null };
+    const ip = form.ipAddress.trim();
+    if (!/^[A-Za-z0-9.-]+$/.test(ip) || ip.endsWith('.')) return { loi: 'Nhập đủ địa chỉ IP của camera.' };
+    if (/[:/@]/.test(user)) return { loi: 'Tài khoản camera không được chứa : / @' };
+    if (!matKhau && !daCoMatKhau) return { loi: 'Nhập mật khẩu camera.' };
+    if (!/^\d{1,5}$/.test(cong.trim())) return { loi: 'Cổng RTSP phải là số (thường là 554).' };
+    const duongDan = luong.trim().replace(/^\/+/, '');
+    if (!duongDan) return { loi: 'Nhập đường dẫn luồng của camera.' };
+    return { url: `rtsp://${user}:${matKhau || '***'}@${ip}:${cong.trim()}/${duongDan}` };
+  }
 
   const handleSubmit = async () => {
     // Thay `required` của form web.
@@ -43,10 +70,14 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
       setError('Hãy điền đủ các trường bắt buộc.');
       return;
     }
+    const rtsp = ghepRtsp();
+    if ('loi' in rtsp) { setError(rtsp.loi); return; }
     setSaving(true);
     setError('');
     try {
-      const result = isEdit ? await camerasApi.update(cam!.id, form) : await camerasApi.create(form);
+      const result = isEdit
+        ? await camerasApi.update(cam!.id, { ...form, rtspUrl: rtsp.url })
+        : await camerasApi.create({ ...form, rtspUrl: rtsp.url });
       onSave(result);
       onClose();
     } catch (err) { setError(errorText(err)); }
@@ -65,6 +96,16 @@ function CameraFormModal({ cam, onClose, onSave }: { cam?: Camera; onClose: () =
       <ChonMot label="Độ phân giải *" value={form.resolution} onChange={v => set('resolution', v)}
         options={[{ value: '720p', label: '720p HD' }, { value: '1080p', label: '1080p Full HD' }, { value: '2K', label: '2K QHD' }, { value: '4K', label: '4K UHD' }]} />
       <Field label="Hãng sản xuất *" placeholder="Hikvision, Dahua..." value={form.brand} onChangeText={v => set('brand', v)} />
+      <View style={s.rtspBox}>
+        <Text style={s.rtspTitle}>Xem trực tiếp (RTSP)</Text>
+        <Text style={text.muted}>Bỏ trống tài khoản nếu chỉ theo dõi trạng thái. Để trống mật khẩu khi sửa để giữ mật khẩu cũ.</Text>
+        <Field label="Tài khoản camera" value={taiKhoan} onChangeText={setTaiKhoan} autoCapitalize="none" autoCorrect={false} />
+        <Field label="Mật khẩu camera" value={matKhau} onChangeText={setMatKhau} secureTextEntry autoCapitalize="none" autoCorrect={false}
+          placeholder={daCoMatKhau ? 'Để trống = giữ mật khẩu cũ' : undefined} />
+        <Field label="Cổng RTSP" value={cong} onChangeText={setCong} keyboardType="number-pad" />
+        <Field label="Đường dẫn luồng" value={luong} onChangeText={setLuong} autoCapitalize="none" autoCorrect={false} placeholder="stream2 hoặc live/ch0" />
+        <Text style={text.muted}>URL được ghép trong máy rồi gửi cho backend; backend không trả mật khẩu đầy đủ.</Text>
+      </View>
       <ChonMot label="Trạng thái kết nối" value={form.status} onChange={v => set('status', v)}
         options={[{ value: 'ONLINE', label: 'Trực tuyến' }, { value: 'OFFLINE', label: 'Mất kết nối' }, { value: 'MAINTENANCE', label: 'Bảo trì' }]} />
       {error ? <Alert tone="danger">{error}</Alert> : null}
@@ -105,7 +146,7 @@ export default function CameraManagementPage() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const handleRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
@@ -182,10 +223,12 @@ export default function CameraManagementPage() {
             {/* Vùng "khung hình" */}
             <View style={[s.feed, isOnline && s.feedOnline]}>
               {isOnline ? (
-                <View style={s.feedCenter}>
-                  <Ionicons name="videocam-outline" size={40} color="#94a3b8" />
-                  <Text style={s.feedText}>Đã cấu hình · Chưa có luồng trực tiếp</Text>
-                </View>
+                cam.rtspUrl
+                  ? <AnhTrucTiep cameraId={cam.id} height={180} />
+                  : <View style={s.feedCenter}>
+                    <Ionicons name="videocam-outline" size={40} color="#94a3b8" />
+                    <Text style={s.feedText}>Đã cấu hình · Chưa có URL RTSP</Text>
+                  </View>
               ) : (
                 <View style={s.feedCenter}>
                   <Ionicons name="videocam-off-outline" size={32} color="#f87171" />
@@ -243,5 +286,7 @@ const s = StyleSheet.create({
   off: { opacity: 0.4 },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: space.md, gap: space.sm, flexWrap: 'wrap' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rtspBox: { gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  rtspTitle: { color: colors.text, fontWeight: '700', fontSize: 15 },
   mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13, color: colors.textSecondary },
 });

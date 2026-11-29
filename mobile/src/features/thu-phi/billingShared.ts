@@ -1,6 +1,7 @@
 import type { Invoice } from '../../api/invoices';
 import { ApiError } from '../../api/client';
 import type { IconName, Tone } from '../../ui';
+export { isIsoDate, isMonthInput, isPeriodInput } from '../../utils/validation';
 
 /* Phần dùng chung giữa màn Thu phí và các hộp thoại/khối con của nó (chép từ web billingShared.ts). */
 
@@ -50,7 +51,9 @@ export const currentMonth = () => {
 
 /** Lấy câu giải thích của backend (RFC 7807), kèm chi tiết từng trường nếu có. */
 export function doiLoi(err: unknown): string {
-  if (!(err instanceof ApiError)) return 'Không kết nối được máy chủ.';
+  // Lỗi ghi file/Quick Share xảy ra sau khi API đã trả về không phải lỗi máy chủ;
+  // giữ thông báo gốc để người dùng biết cần xử lý bộ nhớ hoặc quyền chia sẻ.
+  if (!(err instanceof ApiError)) return err instanceof Error && err.message ? err.message : 'Không kết nối được máy chủ.';
   const theoTruong = (err as ApiError & { errors?: Record<string, string> }).errors;
   if (theoTruong) return Object.entries(theoTruong).map(([k, v]) => `${k}: ${v}`).join(' · ');
   return err.detail;

@@ -45,7 +45,10 @@ async function hoiTroLyNghiepVu(vaiTro: string, question: string): Promise<strin
   try {
     if (vaiTro === 'RESIDENT') return (await residentPortalApi.assistant(question)).answer;
     if (vaiTro === 'SECURITY') return (await accessApi.assistant(question)).answer;
-    return (await residentPortalApi.adminAssistant(question)).answer;
+    // Admin/manager không có endpoint fallback theo từng câu hỏi. Endpoint
+    // resident/admin chỉ trả một bản tổng quan cố định, nên không được dùng
+    // để trả lời câu hỏi cụ thể khi agent LLM chưa cấu hình (dễ trả sai ngữ cảnh).
+    return null;
   } catch {
     return null;
   }

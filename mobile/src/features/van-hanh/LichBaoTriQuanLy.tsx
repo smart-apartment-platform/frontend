@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { lichBaoTriApi, type LichBaoTri, type LichBaoTriInput, type LoaiLich, type PhamViLich } from '../../api/manager';
-import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, confirm, space, text, toast, type Tone } from '../../ui';
+import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, confirm, space, text, toast, type Tone, useDeferredEffect } from '../../ui';
 import { LOAI_LICH, dangDienRa, khoangGioText, nhanLoaiLich, phamViText } from './lichBaoTriNhan';
 import { parseLocalInput } from './vanHanh';
 
@@ -31,7 +31,7 @@ export function LichBaoTriQuanLy() {
     try { setDs(await lichBaoTriApi.danhSach()); } catch (err) { setLoadError(err instanceof Error ? err.message : 'Không tải được lịch.'); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void tai(); }, [tai]);
+  useDeferredEffect(() => { void tai(); }, [tai]);
 
   async function gui() {
     setSaving(true); setFormError('');
@@ -72,7 +72,7 @@ export function LichBaoTriQuanLy() {
     catch (err) { toast(err instanceof Error ? err.message : 'Không thể hủy lịch.', 'Lỗi'); }
   }
 
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   return <>
     <Panel title="Đăng lịch bảo trì / cắt điện / cắt nước" icon="calendar-outline">
       <Text style={text.muted}>Đăng lịch theo toàn tòa nhà, theo tòa hoặc theo căn hộ; cư dân được thông báo ngay.</Text>

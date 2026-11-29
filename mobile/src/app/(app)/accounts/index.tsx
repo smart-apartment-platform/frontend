@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -7,7 +7,7 @@ import { luuFile } from '../../../api/luuFile';
 import { DANH_MUC_QUYEN } from '../../../auth/quyen';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, Segmented,
-  colors, confirm, space, text, toast, type IconName,
+  colors, confirm, space, text, toast, type IconName, useDeferredEffect,
 } from '../../../ui';
 import { CreateModal, DetailModal, EditModal, RoleBadge, StatusBadge } from '../../../features/quan-tri/AccountModals';
 import { PermissionModal } from '../../../features/quan-tri/AccountPermissionModal';
@@ -58,7 +58,7 @@ export default function AccountManagementScreen() {
     }
   }, []);
 
-  useEffect(() => { void loadAccounts(); }, [loadAccounts]);
+  useDeferredEffect(() => { void loadAccounts(); }, [loadAccounts]);
 
   const doiTab = (t: TabId) => {
     if (t === tab) return;

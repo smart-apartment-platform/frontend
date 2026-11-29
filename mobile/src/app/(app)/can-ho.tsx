@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { residentPortalApi, type ResidentApartmentView } from '../../api/residentPortal';
 import { residentsApi, type ResidentProfile } from '../../api/residents';
-import { Alert, Button, EmptyState, Field, InfoRow, LoadingState, Panel, Screen, space, toast } from '../../ui';
+import { Alert, Button, EmptyState, Field, InfoRow, LoadingState, Panel, Screen, space, toast, useDeferredEffect } from '../../ui';
 import { LoiChao } from '../../features/tong-quan/LoiChao';
 import { useCongCuDan } from '../../features/tong-quan/useCongCuDan';
 import { dateText, statusLabel } from '../../features/tong-quan/dinhDang';
@@ -42,7 +42,7 @@ function ContactPanel({ profile }: { profile: ResidentProfile | null }) {
   const [profileForm, setProfileForm] = useState({ name: profile?.fullName ?? '', phone: profile?.phone ?? '', email: profile?.email ?? '' });
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setShown(profile); setProfileForm({ name: profile?.fullName ?? '', phone: profile?.phone ?? '', email: profile?.email ?? '' }); }, [profile]);
+  useDeferredEffect(() => { setShown(profile); setProfileForm({ name: profile?.fullName ?? '', phone: profile?.phone ?? '', email: profile?.email ?? '' }); }, [profile]);
 
   async function saveProfile() {
     // Web dựa vào kiểm tra của trình duyệt (required, pattern 0[0-9]{9}) — mobile tự kiểm.

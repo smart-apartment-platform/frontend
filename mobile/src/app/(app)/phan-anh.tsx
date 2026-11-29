@@ -157,7 +157,7 @@ export default function PhanAnhScreen() {
 
   // useLoader giữ loading=true cho tới khi màn chủ động gọi reload; tải lại khi mở
   // màn và khi quay lại từ màn chi tiết để luôn đọc dữ liệu thật mới nhất từ backend.
-  useFocusEffect(useCallback(() => { void reload(); }, []));
+  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
 
   async function cancel(r: ResidentRequest) {
     if (!(await confirm({ title: 'Hủy yêu cầu này?', message: r.title, confirmText: 'Hủy yêu cầu', danger: true }))) return;

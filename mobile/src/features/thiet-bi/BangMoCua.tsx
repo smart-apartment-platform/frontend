@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { doorsApi, type Door } from '../../api/doors';
 import { ApiError } from '../../api/client';
 import { REALTIME_DOOR_STATE } from '../../realtime/realtime';
 import { useRealtime } from '../../realtime/useRealtime';
 import { useQuyen } from '../../auth/useQuyen';
-import { Alert, Button, EmptyState, LoadingState, Panel, colors, space } from '../../ui';
+import { Alert, Button, EmptyState, LoadingState, Panel, colors, space, useDeferredEffect } from '../../ui';
 
 /** Đã gửi lệnh mà chưa thấy door.state báo mở khóa sau ngần này thì thôi chờ. */
 const CHO_LENH_MS = 10_000;
@@ -40,7 +40,7 @@ export function BangMoCua({ doorId, chiXem = false }: { doorId?: string | null; 
     }
   }, [coMoCua]);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   function boCho(id: string) {
     setDangGui(cur => { if (!cur.has(id)) return cur; const n = new Set(cur); n.delete(id); return n; });

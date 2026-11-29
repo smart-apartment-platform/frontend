@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { patrolAdminApi, patrolReportApi, taiBaoCaoExcel, type BaoCao, type BaoCaoQuery, type CaTruc, type KhuVuc } from '../../api/patrol';
-import { AnhXacThuc, Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, colors, radius, space, text, toast, toneColors, type Tone } from '../../ui';
+import { AnhXacThuc, Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, colors, radius, space, text, toast, toneColors, type Tone, useDeferredEffect } from '../../ui';
 import { Hang, The, laNgay, loiCua } from './chung';
 import { congNgay, dauTuan, isoNgay } from './tuan';
 
@@ -40,7 +40,7 @@ export function BaoCaoPanel({ coLoc, lamMoi }: { coLoc: boolean; lamMoi?: number
     try { setBc(await patrolReportApi.report(truyVan)); setDaXem(truyVan); } catch (e) { setLoi(loiCua(e)); } finally { setDangTai(false); }
   }, []);
 
-  useEffect(() => {
+  useDeferredEffect(() => {
     void xem(q);
     if (coLoc) {
       void Promise.all([patrolAdminApi.zones(), patrolAdminApi.shifts()])
@@ -48,7 +48,6 @@ export function BaoCaoPanel({ coLoc, lamMoi }: { coLoc: boolean; lamMoi?: number
         .catch(e => toast(`Không tải được danh sách ca/khu vực để lọc: ${loiCua(e)}`, 'Lỗi'));
     }
     // Chỉ tải lần đầu; sau đó người dùng bấm "Xem".
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // `lamMoi` đổi (không tính lần đầu) → chạy lại truy vấn đang hiển thị.

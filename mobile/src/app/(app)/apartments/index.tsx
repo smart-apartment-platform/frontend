@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apartmentsApi, type Apartment } from '../../../api/apartments';
@@ -6,7 +6,7 @@ import { excelApi } from '../../../api/excel';
 import { ExcelImportModal } from '../../../components/ExcelImportModal';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, InfoRow, LoadingState, Panel, Screen,
-  colors, confirm, radius, space, text, toast, type IconName, type Tone,
+  colors, confirm, radius, space, text, toast, type IconName, type Tone, useDeferredEffect,
 } from '../../../ui';
 import { doiLoi } from '../../../features/can-ho-ql/leaseShared';
 
@@ -181,7 +181,7 @@ export default function ApartmentManagementPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const filtered = apts.filter(a =>
     (a.number.toLowerCase().includes(search.toLowerCase()) || (a.residentName ?? '').toLowerCase().includes(search.toLowerCase())) &&

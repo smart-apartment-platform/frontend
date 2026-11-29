@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { patrolHandoverApi, type BanGiaoCuaToi, type CaHienTai } from '../../api/patrol';
-import { Alert, Button, Field, Panel, colors, space, text, toast } from '../../ui';
+import { Alert, Button, Field, Panel, colors, space, text, toast, useDeferredEffect } from '../../ui';
 import { BanGiaoChiTiet } from '../tuan-tra/BanGiaoChiTiet';
 import { loiCua } from '../tuan-tra/chung';
 import { nhanCa } from '../tuan-tra/tuan';
@@ -17,7 +17,7 @@ export function BanGiaoKhoi({ ca, onDoi }: { ca: CaHienTai; onDoi: () => void })
   const tai = useCallback(async () => {
     try { setBg(await patrolHandoverApi.mine()); setLoi(null); } catch (e) { setLoi(loiCua(e)); }
   }, []);
-  useEffect(() => {
+  useDeferredEffect(() => {
     void tai();
     const t = setInterval(() => { void tai(); }, 60_000);
     return () => clearInterval(t);

@@ -137,9 +137,15 @@ export function CreateModal({ onClose, onCreate, defaultRole = 'RESIDENT' }: { o
   const handleSubmit = async () => {
     setLoi('');
     // Thay `required` của form web.
-    const thieu = !form.username.trim() || !form.password || !form.fullName.trim()
-      || (form.role === 'RESIDENT' && (!form.idCard.trim() || !form.block || !form.roomNumber));
-    if (thieu) { setLoi('Vui lòng điền đủ các trường bắt buộc (*).'); return; }
+    const truongThieu = [
+      !form.username.trim() && 'tên đăng nhập',
+      !form.password && 'mật khẩu',
+      !form.fullName.trim() && 'họ và tên',
+      form.role === 'RESIDENT' && !form.idCard.trim() && 'số CCCD',
+      form.role === 'RESIDENT' && !form.block && 'block',
+      form.role === 'RESIDENT' && !form.roomNumber && 'số phòng',
+    ].filter((x): x is string => Boolean(x));
+    if (truongThieu.length > 0) { setLoi(`Vui lòng điền đủ: ${truongThieu.join(', ')}.`); return; }
     const loiMk = loiMatKhau(form.password, form.username);
     if (loiMk) { setLoi(loiMk); return; }
     setSaving(true);

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { residentPortalApi, type LicensePlateColor, type ResidentVehicle } from '../../api/residentPortal';
-import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, confirm, space, text, toast } from '../../ui';
-import { ChonMot } from '../../ui';
+import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, confirm, space, text, toast , ChonMot, useDeferredEffect } from '../../ui';
+
 import { statusLabel } from '../../features/ho-gia-dinh/dinhDang';
 
 const VEHICLE_COLORS = ['Đen', 'Trắng', 'Đỏ', 'Xanh', 'Xám', 'Bạc', 'Vàng', 'Nâu'];
@@ -37,7 +37,7 @@ export default function ResidentVehiclePage() {
       if (keo) setRefreshing(false);
     }
   }, []);
-  useEffect(() => { void tai(); }, [tai]);
+  useDeferredEffect(() => { void tai(); }, [tai]);
 
   async function addVehicle() {
     if (!vehicleForm.color) { setMessage('Vui lòng chọn màu xe.'); return; }

@@ -651,3 +651,111 @@ a.stat-card:hover { border-color: var(--primary-color); }
   .toast > .toast-progress { display: none; }
   .btn:active:not(:disabled), .btn-icon:active:not(:disabled) { transform: none; }
 }
+
+/* ==============================================================
+   MOBILE APP SHELL
+   Dùng chung cho toàn bộ vai trò và toàn bộ màn hình. Các trang vẫn giữ bảng
+   có thể cuộn ngang, còn bố cục/form/thao tác chuyển thành vùng dễ bấm trên điện thoại.
+   ============================================================== */
+html { overflow-x: hidden; }
+#root, body { min-width: 0; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+
+@media (max-width: 768px) {
+  html, body, #root { min-height: 100%; }
+  body { font-size: 14px; }
+  .app-container { height: 100dvh; min-height: 100dvh; overflow: hidden; }
+  .main-content { min-width: 0; min-height: 0; }
+  .mobile-overlay { position: fixed; inset: 0; }
+
+  /* Header không ép tiêu đề đẩy các nút ra ngoài màn hình. */
+  .top-header { min-height: 56px; height: 56px; padding-inline: .75rem; gap: .5rem; }
+  .top-header > .flex { min-width: 0; }
+  .top-header .header-title { min-width: 0; max-width: min(58vw, 280px); }
+  .top-header .flex:last-child { flex-shrink: 0; }
+  .theme-toggle { transform: scale(.92); transform-origin: right center; }
+  .user-menu-trigger { padding-inline: .25rem; }
+
+  /* Nội dung chính và tiêu đề trang. */
+  .page-content { min-width: 0; padding: 1rem .75rem; }
+  .page-header, .page-header .page-title { width: 100%; min-width: 0; }
+  .page-header h1 { font-size: 1.3rem; overflow-wrap: anywhere; }
+  .page-header .page-subtitle { overflow-wrap: anywhere; }
+  .header-actions { width: 100%; align-items: stretch; }
+  .header-actions > * { min-width: 0; }
+
+  /* Toolbar/filter: mỗi control chiếm một hàng, không bị co thành nút khó bấm. */
+  .toolbar, .filter-bar { width: 100%; align-items: stretch; }
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .toolbar > *, .filter-bar > *, .filter-group > * { width: 100%; min-width: 0; max-width: none; }
+  .toolbar .form-input.compact, .toolbar select.form-input.compact { width: 100%; }
+  .filter-bar { flex-direction: column; }
+  .filter-group { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .search-box { width: 100%; min-width: 0; max-width: none; }
+
+  /* Các khối dùng chung. */
+  .panel-header { align-items: flex-start; flex-wrap: wrap; padding: .875rem 1rem; }
+  .panel-header .panel-actions { width: 100%; margin-left: 0; flex-wrap: wrap; }
+  .panel-header .panel-actions > * { flex: 1 1 140px; min-width: 0; }
+  .panel-body { padding: 1rem; }
+  .panel-footer, .modal-footer { flex-wrap: wrap; padding: .875rem 1rem; }
+  .panel-footer > .btn, .modal-footer > .btn { flex: 1 1 140px; min-height: 44px; }
+  .list-row { align-items: flex-start; flex-wrap: wrap; }
+  .list-row > :last-child { max-width: 100%; }
+  .grid-auto { grid-template-columns: minmax(0, 1fr); }
+  .kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .row.nowrap { flex-wrap: wrap; }
+
+  /* Vùng chạm tối thiểu và form trên màn hình cảm ứng. */
+  .btn, .btn-icon, .nav-item, .tab, .pick-item, .pick-card, .emergency-btn { min-height: 44px; }
+  .btn-icon { min-width: 44px; }
+  .form-input { min-height: 44px; font-size: 16px; }
+  textarea.form-input { min-height: 96px; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .form-grid .span-2 { grid-column: auto; }
+
+  /* Bảng không phá vỡ viewport; người dùng vuốt ngang để xem đủ cột. */
+  .table-container { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .table-container table { min-width: 680px; }
+  .table-container.panel table { min-width: 680px; }
+  .table-container.ops-table table,
+  .table-container.panel.ops-table table { min-width: 620px; }
+  .table-container.panel.ops-table.compact-table table { min-width: 520px; }
+
+  /* Dialog mở dạng bottom sheet: footer luôn còn trong vùng nhìn thấy. */
+  .modal-overlay { align-items: flex-end; padding: 0; }
+  .modal { width: 100%; max-width: 100% !important; max-height: min(92dvh, 760px); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .modal-header { padding: .875rem 1rem; }
+  .modal-body { padding: 1rem; overscroll-behavior: contain; }
+  .modal-footer { padding-bottom: max(.875rem, env(safe-area-inset-bottom)); }
+
+  /* Biểu đồ/thẻ bảo đảm có thể co về một cột mà không tràn ngang. */
+  .chart-grid, .sec-grid, .ops-stats, .stat-grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .chart-grid > *, .sec-grid > *, .ops-stats > *, .stat-grid-4 > * { min-width: 0; }
+  .verdict { align-items: flex-start; }
+  .verdict-actions { grid-template-columns: minmax(0, 1fr); }
+  .emergency-row { align-items: flex-start; }
+  .emergency-row .wait { margin-left: 0; }
+  .emergency-head .emergency-btn { margin-left: 0; width: 100%; }
+  .emergency-resolve { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .emergency-resolve .form-input { width: 100%; min-width: 0; }
+
+  /* Cửa sổ trợ lý chiếm toàn màn hình và không che thanh đáy. */
+  .ag-fab { right: .75rem; }
+  .main-content:has(.ag-fab) .page-content { padding-bottom: calc(var(--bottom-nav-height) + 5.5rem); }
+
+  /* Thanh đáy áp dụng cho cư dân, quản lý, quản trị viên và bảo vệ. */
+  .has-bottom-nav .page-content { padding-bottom: calc(var(--bottom-nav-height) + 1.25rem); }
+  .has-bottom-nav .bottom-nav { height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+}
+
+@media (max-width: 480px) {
+  .page-content { padding-inline: .625rem; }
+  .top-header .header-title { max-width: 48vw; }
+  .header-page-title { font-size: .9rem; }
+  .kv-grid { grid-template-columns: minmax(0, 1fr); }
+  .security-stat-grid { grid-template-columns: minmax(0, 1fr); }
+  .panel-body { padding: .875rem; }
+  .bottom-nav a, .bottom-nav button { font-size: .62rem; }
+  .bottom-nav .w-5 { width: 1.1rem; height: 1.1rem; }
+}

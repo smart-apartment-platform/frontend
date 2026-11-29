@@ -1,5 +1,4 @@
-import { apiFetch, ApiError, BASE } from './client';
-import { tokens } from './tokens';
+import { apiFetch, apiFetchFormData, ApiError } from './client';
 import type { TepChon } from './files';
 
 /** RN không có Blob từ file: phần multipart là `{uri,name,type}`. */
@@ -129,15 +128,7 @@ export function facesApiFor(memberId?: string) {
       images.forEach((anh, i) => formData.append('images', phanAnh(anh, `khuon-mat-${i + 1}.jpg`)));
       if (memberId) formData.append('dongY', 'true');
 
-      const headers: Record<string, string> = {};
-      const token = tokens.access();
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const res = await fetch(`${BASE}${duong}`, {
-        method: 'POST',
-        headers,
-        body: formData,
-      });
+      const res = await apiFetchFormData(duong, formData);
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -163,15 +154,7 @@ export function facesApiFor(memberId?: string) {
       // Có filename thì Spring mới coi là MultipartFile — giống hệt `enroll`.
       formData.append('image', phanAnh(image, 'kiem-tra.jpg'));
 
-      const headers: Record<string, string> = {};
-      const token = tokens.access();
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const res = await fetch(`${BASE}${duong}/check`, {
-        method: 'POST',
-        headers,
-        body: formData,
-      });
+      const res = await apiFetchFormData(`${duong}/check`, formData);
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));

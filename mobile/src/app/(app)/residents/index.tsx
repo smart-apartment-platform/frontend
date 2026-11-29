@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { residentsApi, type Resident, type TemporaryResidenceReadiness } from '../../../api/residents';
 import { managerApi } from '../../../api/manager';
@@ -9,6 +9,7 @@ import { doiLoi } from '../../../features/cu-dan-ql/residentErrors';
 import {
   Alert, AnhXacThuc, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, Segmented,
   colors, confirm, radius, space, text, toast,
+  useDeferredEffect,
 } from '../../../ui';
 
 const READINESS_FILTERS = [
@@ -56,7 +57,7 @@ export default function ResidentManagementPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
 
   const xuatExcel = async () => {
     setExporting(true);

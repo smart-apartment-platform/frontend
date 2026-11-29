@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { lichBaoTriApi, type LichBaoTri } from '../../api/manager';
-import { Alert, Badge, Button, EmptyState, LoadingState, Panel, colors, space, text } from '../../ui';
+import { Alert, Badge, Button, EmptyState, LoadingState, Panel, colors, space, text, useDeferredEffect } from '../../ui';
 import { dangDienRa, khoangGioText, nhanLoaiLich, phamViText } from './lichBaoTriNhan';
 
 /** Thẻ "Lịch sắp tới" của cư dân: bảo trì / cắt điện / cắt nước thuộc phạm vi của mình. */
@@ -10,14 +10,14 @@ export function LichSapToi({ lanTaiNgoai = 0 }: { lanTaiNgoai?: number }) {
   const [loi, setLoi] = useState(false);
   const [lanTai, setLanTai] = useState(0);
 
-  useEffect(() => {
+  useDeferredEffect(() => {
     let huy = false;
     lichBaoTriApi.cuaToi().then(r => { if (!huy) { setDs(r); setLoi(false); } }).catch(() => { if (!huy) setLoi(true); });
     return () => { huy = true; };
   }, [lanTai, lanTaiNgoai]);
   const taiLai = useCallback(() => { setLoi(false); setDs(null); setLanTai(n => n + 1); }, []);
 
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   return (
     <Panel title="Lịch sắp tới" icon="calendar-outline">
       {loi ? <Alert tone="danger" action={<Button title="Thử lại" icon="refresh" variant="secondary" onPress={taiLai} />}>Không tải được lịch bảo trì.</Alert>

@@ -121,6 +121,31 @@ const RESIDENT_BOTTOM: NavLeaf[] = [
   { path: '/resident/requests', icon: Wrench, label: 'Yêu cầu' },
 ];
 
+/** Các lối tắt trên điện thoại cho nhóm quản trị / ban quản lý. */
+const MANAGEMENT_BOTTOM: NavLeaf[] = [
+  { path: '/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
+  { path: '/operations', icon: ClipboardList, label: 'Vận hành' },
+  { path: '/residents', icon: Home, label: 'Cư dân' },
+  { path: '/billing', icon: Receipt, label: 'Thu phí' },
+];
+
+/** Bốn thao tác quan trọng nhất của bảo vệ trên màn hình nhỏ. */
+const SECURITY_BOTTOM: NavLeaf[] = [
+  { path: '/security', icon: ShieldAlert, label: 'Tổng quan' },
+  { path: '/security/canh-bao', icon: BellRing, label: 'Cảnh báo' },
+  { path: '/security/cua', icon: DoorOpen, label: 'Cổng' },
+  { path: '/security/tuan-tra', icon: Footprints, label: 'Tuần tra' },
+];
+
+function mobileBottomItems(roles: string[]): NavLeaf[] {
+  const source = roles.includes('RESIDENT')
+    ? RESIDENT_BOTTOM
+    : roles.includes('SECURITY') && !roles.includes('ADMIN')
+      ? SECURITY_BOTTOM
+      : MANAGEMENT_BOTTOM;
+  return source.filter(item => canSee(item.path, roles));
+}
+
 const ROLE_LABEL: Record<string, string> = { ADMIN: 'Quản trị viên', MANAGER: 'Ban quản lý', SECURITY: 'Bảo vệ', RESIDENT: 'Cư dân' };
 
 const OPEN_GROUPS_KEY = 'nav-open-groups';
@@ -211,7 +236,8 @@ export function Layout() {
   // Tên trang hiện tại trên header (nhóm menu làm breadcrumb) — lấy từ chính mục menu đang active.
   const activeLeaf = nav.flatMap(e => isGroup(e) ? e.children : [e]).find(e => e.path === activePath);
   const isResident = roles.includes('RESIDENT');
-  const bottomItems = isResident ? RESIDENT_BOTTOM.filter(item => canSee(item.path, quyen)) : [];
+  // Mọi vai trò đều có thanh điều hướng nhanh trên điện thoại; các mục còn lại vẫn ở menu "Thêm".
+  const bottomItems = mobileBottomItems(quyen);
   const showBell = isResident && canSee('/resident/notifications', quyen);
 
   return (

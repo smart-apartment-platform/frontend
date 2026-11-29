@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { hoGiaDinhApi, type ThemThanhVienInput } from '../../../api/hoGiaDinh';
-import { Alert, Button, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, space, text } from '../../../ui';
-import { ChonMot } from '../../../ui';
+import { Alert, Button, EmptyState, Field, LoadingState, Panel, Screen, Segmented, colors, space, text , ChonMot } from '../../../ui';
+
 import { NHAN_QUAN_HE, docNgaySinh, loi } from '../../../features/ho-gia-dinh/hoGiaDinhNhan';
 
 const FORM_TRONG: ThemThanhVienInput = { fullName: '', relation: 'CHILD', dob: '', gender: 'MALE', idCard: '', phone: '' };

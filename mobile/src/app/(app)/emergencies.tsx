@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { emergencyApi, type EmergencyPage, type EmergencyStatus } from '../../api/emergency';
 import { ApiError } from '../../api/client';
-import { Alert, Button, ChonMot, EmptyState, InfoRow, LoadingState, Panel, Screen, colors, space, text, usePoll } from '../../ui';
+import { Alert, Button, ChonMot, EmptyState, InfoRow, LoadingState, Panel, Screen, colors, space, text, usePoll, useDeferredEffect } from '../../ui';
 import { durationText, locationText, statusLabel, typeLabel } from '../../features/bao-ve/emergencyText';
 
-const FILTERS: Array<{ value: EmergencyStatus | ''; label: string }> = [
+const FILTERS: { value: EmergencyStatus | ''; label: string }[] = [
   { value: '', label: 'Tất cả' }, { value: 'NEW', label: 'Chờ tiếp nhận' }, { value: 'ACKNOWLEDGED', label: 'Đang xử lý' },
   { value: 'RESOLVED', label: 'Đã xử lý' }, { value: 'CANCELLED', label: 'Đã hủy' },
 ];
@@ -26,7 +26,7 @@ export default function EmergencyScreen() {
     catch (err) { setError(err instanceof ApiError ? err.detail : 'Không kết nối được máy chủ.'); }
   }, [status, page]);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
   usePoll(10_000, () => void load());
 
   return <Screen onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} refreshing={refreshing}>

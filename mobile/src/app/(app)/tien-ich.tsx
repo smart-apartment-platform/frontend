@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { residentPortalApi, type ResidentBooking, type ResidentFacility } from '../../api/residentPortal';
-import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, colors, confirm, radius, space, text, toast } from '../../ui';
-import { AnhXacThuc } from '../../ui';
-import { HopThoai } from '../../ui';
+import { Alert, Badge, Button, EmptyState, Field, LoadingState, Panel, Screen, colors, confirm, radius, space, text, toast , AnhXacThuc , HopThoai, useDeferredEffect } from '../../ui';
+
+
 import { isDateText, isTimeText, todayText } from '../../features/dich-vu/ngayGio';
 import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
@@ -38,7 +38,7 @@ export default function TienIchScreen() {
       .catch((reason) => setError(reason instanceof Error ? reason.message : 'Không thể tải tiện ích.'))
       .finally(() => setLoading(false));
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useDeferredEffect(() => { load(); }, [load]);
 
   function openBooking(facility: ResidentFacility) {
     setSelected(facility);

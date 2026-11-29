@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -9,7 +9,7 @@ import { useQuyen } from '../../auth/useQuyen';
 import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 import {
   Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, Screen, Segmented,
-  colors, confirm, radius, space, text, toast, toneColors, type IconName, type Tone,
+  colors, confirm, radius, space, text, toast, toneColors, type IconName, type Tone, useDeferredEffect,
 } from '../../ui';
 import { DinhKemPhanAnh, DongThoiGianPhanAnh, SaoDanhGia } from './PhanAnh';
 import { nhanLoai } from './phanAnhNhan';
@@ -229,7 +229,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
     }
   }, [section, coYeuCau]);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
   const hasData = section !== 'lich-bao-tri' && section !== 'thong-bao';
 
   async function refresh() {
@@ -395,16 +395,19 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
     {section === 'tong-quan' && <>
       <View style={s.grid}>
         <StatCard label="Cư dân" value={dash(overview.residentCount)} icon="people-outline" />
-        <StatCard label="Khách chờ duyệt" value={dash(visitors.filter(isManagerPending).length)} icon="clipboard-outline" tone="warning" />
-        <StatCard label="Yêu cầu đang mở" value={dash(overview.openRequests)} icon="construct-outline" tone="warning" />
+        <StatCard label="Khách chờ duyệt" value={dash(visitors.filter(isManagerPending).length)} icon="clipboard-outline" tone="warning" to="/operations/khach" />
+        <StatCard label="Yêu cầu đang mở" value={dash(overview.openRequests)} icon="construct-outline" tone="warning" to="/operations/yeu-cau" />
         {coYeuCau && <StatCard label="Quá hạn xử lý" value={dash(requests.filter(request => request.overdue).length)} icon="alarm-outline" tone="danger" to="/operations/yeu-cau" />}
-        <StatCard label="Lịch chờ duyệt" value={dash(bookings.filter(booking => booking.status === 'PENDING').length)} icon="calendar-outline" tone="warning" />
-        <StatCard label="Tiện ích hoạt động" value={dash(overview.activeFacilities)} icon="clipboard-outline" tone="success" />
-        <StatCard label="Thông báo toàn khu" value={dash(overview.generalNotifications)} icon="notifications-outline" />
+        <StatCard label="Lịch chờ duyệt" value={dash(bookings.filter(booking => booking.status === 'PENDING').length)} icon="calendar-outline" tone="warning" to="/operations/dat-cho" />
+        <StatCard label="Tiện ích hoạt động" value={dash(overview.activeFacilities)} icon="clipboard-outline" tone="success" to="/facilities" />
+        <StatCard label="Thông báo toàn khu" value={dash(overview.generalNotifications)} icon="notifications-outline" to="/operations/thong-bao" />
       </View>
 
       <Panel title="Tổng quan thu phí" icon="wallet-outline"
-        actions={<Text style={text.muted}>{loading ? 'Đang tải…' : `${revenue.totalInvoices} hóa đơn`}</Text>}>
+        actions={<View style={s.revenueActions}>
+          <Text style={text.muted}>{loading ? 'Đang tải…' : `${revenue.totalInvoices} hóa đơn`}</Text>
+          <Button variant="ghost" title="Mở chi tiết" onPress={() => router.push('/billing')} />
+        </View>}>
         <Text style={text.muted}>Số liệu lấy trực tiếp từ hóa đơn và giao dịch đã thu thành công.</Text>
         {loading ? <LoadingState /> : <>
           <View style={s.grid}>
@@ -553,6 +556,7 @@ const s = StyleSheet.create({
   metric: { flexBasis: '47%', flexGrow: 1, borderLeftWidth: 3, borderLeftColor: colors.border, paddingLeft: space.sm, paddingVertical: 4, gap: 2 },
   metricValue: { fontSize: 16, fontWeight: '700', color: colors.text },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, alignItems: 'center' },
+  revenueActions: { alignItems: 'flex-end', gap: space.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   row: { flexDirection: 'row', gap: space.sm },
   box: { backgroundColor: colors.bg, borderRadius: radius.md, padding: space.md, gap: space.sm },

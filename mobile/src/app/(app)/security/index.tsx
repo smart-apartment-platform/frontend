@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { router } from 'expo-router';
 import { accessApi, type SecurityIncident } from '../../../api/access';
 import { parcelsApi, type Parcel } from '../../../api/parcels';
-import { Alert, Badge, Button, EmptyState, ListItem, LoadingState, Panel, Screen, text } from '../../../ui';
+import { Alert, Badge, Button, EmptyState, ListItem, LoadingState, Panel, Screen, text, useDeferredEffect } from '../../../ui';
 import { LuoiSo, TheSo, errorText, statusText, statusTone, timeText, useBaoVe } from '../../../features/bao-ve/shared';
 
 /** Tab Tổng quan của nhóm Kiểm soát ra vào (port `TongQuanTab`). */
@@ -24,7 +24,7 @@ export default function TongQuanAnNinh() {
     finally { setLoaded(true); }
   }, []);
 
-  useEffect(() => { void load(); }, [load, refreshKey]);
+  useDeferredEffect(() => { void load(); }, [load, refreshKey]);
 
   async function refresh() {
     setRefreshing(true);

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { patrolAdminApi, type DiemKiemTra, type KhuVuc } from '../../api/patrol';
-import { Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, confirm, text, toast } from '../../ui';
+import { Alert, Badge, Button, ChonMot, EmptyState, Field, HopThoai, LoadingState, Panel, confirm, text, toast, useDeferredEffect } from '../../ui';
 import { Hang, The, loiCua } from './chung';
 
 /** Form khu vực: id null = thêm mới. */
@@ -35,8 +35,8 @@ export function KhuVucTab({ chiXem, lamMoi }: { chiXem: boolean; lamMoi: number 
     try { setDiem(await patrolAdminApi.checkpoints(id)); } catch (e) { setLoiDiem(loiCua(e)); } finally { setDangTaiDiem(false); }
   }, []);
 
-  useEffect(() => { void taiKhuVuc(); }, [taiKhuVuc, lamMoi]);
-  useEffect(() => { if (chon) void taiDiem(chon); else setDiem([]); }, [chon, taiDiem, lamMoi]);
+  useDeferredEffect(() => { void taiKhuVuc(); }, [taiKhuVuc, lamMoi]);
+  useDeferredEffect(() => { if (chon) void taiDiem(chon); else setDiem([]); }, [chon, taiDiem, lamMoi]);
 
   const lam = async (viec: () => Promise<unknown>, xong: string) => {
     try { await viec(); toast(xong); await taiKhuVuc(); if (chon) await taiDiem(chon); return true; }

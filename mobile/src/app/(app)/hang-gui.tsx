@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { parcelsApi, type Parcel } from '../../api/parcels';
 import { ApiError } from '../../api/client';
-import { Alert, Badge, Button, EmptyState, LoadingState, Panel, Screen, Segmented, colors, space, text, toast } from '../../ui';
-import { usePoll } from '../../ui';
+import { Alert, Badge, Button, EmptyState, LoadingState, Panel, Screen, Segmented, colors, space, text, toast , usePoll, useDeferredEffect } from '../../ui';
+
 import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 function timeText(value: string) { return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }); }
@@ -30,7 +30,7 @@ export default function HangGuiScreen() {
     finally { setLoaded(true); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useDeferredEffect(() => { void load(); }, [load]);
   usePoll(10000, () => void load());
 
   async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }

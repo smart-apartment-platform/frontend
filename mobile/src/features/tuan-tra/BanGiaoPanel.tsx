@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { patrolHandoverApi, type BanGiao } from '../../api/patrol';
-import { Alert, Badge, Button, EmptyState, Field, LoadingState, colors, space, text } from '../../ui';
+import { Alert, Badge, Button, EmptyState, Field, LoadingState, colors, space, text, useDeferredEffect } from '../../ui';
 import { BanGiaoChiTiet } from './BanGiaoChiTiet';
 import { Hang, The, gio, laNgay, loiCua } from './chung';
 import { congNgay, dauTuan, isoNgay, nhanCa } from './tuan';
@@ -22,8 +22,7 @@ export function BanGiaoPanel({ lamMoi }: { lamMoi?: number }) {
     try { setDs(await patrolHandoverApi.report(f, t)); } catch (e) { setLoi(loiCua(e)); } finally { setDangTai(false); }
   }, []);
   // Chỉ tải lần đầu; sau đó người dùng bấm "Xem".
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void xem(from, to); }, []);
+  useDeferredEffect(() => { void xem(from, to); }, [from, to]);
 
   // Kéo để tải lại cả màn → chạy lại khoảng đang chọn.
   const lamMoiTruoc = useRef(lamMoi);

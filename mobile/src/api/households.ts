@@ -7,7 +7,8 @@ export type HouseholdStatus = 'APPROVED' | 'PENDING' | 'MOVED_OUT';
 export interface HouseholdMember {
   id: string;
   name: string;
-  relation: string;
+  isHead: boolean;
+  relation: string | null;
   dob: string;
   phone: string | null;
   job: string | null;
@@ -23,7 +24,7 @@ export interface Household {
   members: HouseholdMember[];
 }
 
-export type HouseholdMemberInput = Omit<HouseholdMember, 'id'>;
+export type HouseholdMemberInput = Omit<HouseholdMember, 'id' | 'residentId'> & { residentId?: string | null };
 export interface HouseholdInput {
   apartment: string;
   moveInDate: string;
