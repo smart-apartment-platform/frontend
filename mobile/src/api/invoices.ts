@@ -44,6 +44,7 @@ export interface PendingBankTransfer {
   apartmentCode: string;
   amount: number;
   reportedAt: string;
+  transferChannel?: 'BANK' | 'MOMO_WALLET';
 }
 
 /**

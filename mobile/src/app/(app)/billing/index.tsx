@@ -275,6 +275,7 @@ export default function BillingManagementScreen() {
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={text.strong}>{transfer.apartmentCode} · {transfer.invoiceCode}</Text>
               <Text style={text.body}>{transfer.amount.toLocaleString('vi-VN')} đ</Text>
+              <Text style={text.muted}>{transfer.transferChannel === 'MOMO_WALLET' ? 'Ví MoMo' : 'Ngân hàng'}</Text>
               <Text style={text.muted}>Cư dân báo lúc {transfer.reportedAt.replace('T', ' ').slice(0, 16)}</Text>
             </View>
             <View style={s.transferActions}>

@@ -69,7 +69,10 @@ export interface BankTransferConfig {
   accountNumber: string;
   accountName: string;
   demo: boolean;
+  momoWallet?: { phone: string; accountName: string; qrPayload: string } | null;
 }
+
+export type BankTransferChannel = 'BANK' | 'MOMO_WALLET';
 
 export const TEN_LOAI_PHI: Record<string, string> = {
   MANAGEMENT: 'Phí quản lý',
@@ -172,13 +175,14 @@ export const phiCuaToiApi = {
 
   bankTransferConfig: () => apiFetch<BankTransferConfig>('/billing/bank-transfers/config'),
 
-  reportBankTransfer: async (invoiceId: string) => {
-    const keyName = `srp.bank-transfer.${invoiceId}`;
+  reportBankTransfer: async (invoiceId: string, channel: BankTransferChannel = 'BANK') => {
+    const suffix = channel === 'MOMO_WALLET' ? '?channel=MOMO_WALLET' : '';
+    const keyName = `srp.bank-transfer.${invoiceId}${suffix}`;
     const key = sessionStorage.get(keyName) ?? randomUUID();
     sessionStorage.set(keyName, key);
     try {
       const payment = await apiFetch<{ id: string; amount: number; status: string; method: string }>(
-        `/billing/invoices/toi/${invoiceId}/bank-transfers`,
+        `/billing/invoices/toi/${invoiceId}/bank-transfers${suffix}`,
         { method: 'POST', headers: { 'Idempotency-Key': key } },
       );
       sessionStorage.delete(keyName);

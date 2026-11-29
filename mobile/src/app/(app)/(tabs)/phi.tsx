@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   phiCuaToiApi, TEN_LOAI_PHI, xoaKhoaIdempotency, moTaChiSo,
-  type GiaoDich, type HoaDon, type TrangThaiHoaDon, type HoaDonCuaToi,
+  type BankTransferChannel, type GiaoDich, type HoaDon, type TrangThaiHoaDon, type HoaDonCuaToi,
 } from '../../../api/phiCuaToi';
 import { ApiError } from '../../../api/client';
 import {
@@ -196,11 +196,11 @@ export default function PhiScreen() {
     }
   }
 
-  async function daChuyenKhoan() {
-    if (!chuyenKhoan) return;
+  async function daChuyenKhoan(channel: BankTransferChannel) {
+    if (!chuyenKhoan || dangGuiChuyenKhoan) return;
     setDangGuiChuyenKhoan(true);
     try {
-      await phiCuaToiApi.reportBankTransfer(chuyenKhoan.invoice.id);
+      await phiCuaToiApi.reportBankTransfer(chuyenKhoan.invoice.id, channel);
       const code = chuyenKhoan.invoice.code;
       setChuyenKhoan(null);
       toast(`Đã báo chuyển khoản ${code}. Hóa đơn sẽ cập nhật sau khi quản lý xác nhận.`, 'Đã gửi yêu cầu');
@@ -264,7 +264,7 @@ export default function PhiScreen() {
         qrPayload={chuyenKhoan.qrPayload}
         submitting={dangGuiChuyenKhoan}
         onClose={() => setChuyenKhoan(null)}
-        onTransferred={() => void daChuyenKhoan()}
+        onTransferred={channel => void daChuyenKhoan(channel)}
       />}
       {header}
 
@@ -390,7 +390,7 @@ export default function PhiScreen() {
                 <ListItem
                   key={g.id}
                   icon={icon}
-                  title={`${g.invoiceCode ?? '—'} · ${g.method === 'MOMO' ? 'MoMo' : g.method === 'BANK_TRANSFER' ? 'Chuyển khoản ngân hàng' : 'Tiền mặt'}`}
+                  title={`${g.invoiceCode ?? '—'} · ${g.method === 'MOMO' ? 'MoMo' : g.method === 'BANK_TRANSFER' ? 'Chuyển khoản' : 'Tiền mặt'}`}
                   subtitle={
                     <View style={{ gap: 2 }}>
                       <Text style={s.loaiPhi}>{(g.paidAt ?? g.createdAt).replace('T', ' ').slice(0, 19)}</Text>

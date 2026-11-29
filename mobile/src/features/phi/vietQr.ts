@@ -17,6 +17,30 @@ function crc16Ccitt(text: string): string {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 
+function readTag(payload: string, tag: string): string | undefined {
+  for (let offset = 0; offset + 4 <= payload.length;) {
+    const id = payload.slice(offset, offset + 2);
+    const length = payload.slice(offset + 2, offset + 4);
+    if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(length)) return;
+    const next = offset + 4 + Number(length);
+    if (next > payload.length) return;
+    if (id === tag) return payload.slice(offset + 4, next);
+    offset = next;
+  }
+}
+
+/** Số tài khoản hiển thị phải khớp với đích nhận tiền mã hóa trong QR quét được. */
+export function docTaiKhoanNhanMoMo(payload: string): string | undefined {
+  if (!/^[\x20-\x7e]+6304[0-9A-F]{4}$/.test(payload)
+      || crc16Ccitt(payload.slice(0, -4)) !== payload.slice(-4)) return;
+  const merchant = readTag(payload, '38');
+  if (!merchant || readTag(merchant, '00') !== 'A000000727' || readTag(merchant, '02') !== 'QRIBFTTA') return;
+  const recipient = readTag(merchant, '01');
+  if (!recipient || readTag(recipient, '00') !== '971025') return;
+  const account = readTag(recipient, '01');
+  return account && /^[A-Z0-9]{6,19}$/.test(account) ? account : undefined;
+}
+
 /** Build VietQR/NAPAS 247 payload locally; no account or invoice data is sent to a QR service. */
 export function taoPayloadVietQr(config: BankTransferConfig, amountVnd: number, memo: string): string {
   if (!/^\d{6}$/.test(config.bankId)) throw new Error('Mã ngân hàng phải gồm 6 chữ số.');

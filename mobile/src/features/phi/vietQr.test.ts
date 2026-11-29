@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noiDungVietQr, taoPayloadVietQr } from './vietQr';
+import { docTaiKhoanNhanMoMo, noiDungVietQr, taoPayloadVietQr } from './vietQr';
 
 describe('VietQR transfer payload', () => {
   it('matches the published VietQR sample payload and CRC', () => {
@@ -24,5 +24,11 @@ describe('VietQR transfer payload', () => {
 
   it('normalizes invoice codes into a bank-safe transfer memo', () => {
     expect(noiDungVietQr('INV-2026-0007')).toBe('INV20260007');
+  });
+
+  it('reads the MoMo receiving account from the QR and rejects a modified checksum', () => {
+    const demoQr = '00020101021138630010A000000727013300069710250119PSP00000000000001230208QRIBFTTA53037045802VN6304E049';
+    expect(docTaiKhoanNhanMoMo(demoQr)).toBe('PSP0000000000000123');
+    expect(docTaiKhoanNhanMoMo(demoQr.replace('0123', '1123'))).toBeUndefined();
   });
 });

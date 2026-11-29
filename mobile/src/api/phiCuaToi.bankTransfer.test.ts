@@ -28,4 +28,14 @@ describe('resident bank transfer API', () => {
     });
     expect(result.status).toBe('PENDING');
   });
+
+  it('reports a manual MoMo wallet transfer through the management review endpoint', async () => {
+    apiFetch.mockResolvedValue({ id: 'payment-2', amount: 100000, status: 'PENDING', method: 'BANK_TRANSFER' });
+    const result = await phiCuaToiApi.reportBankTransfer('invoice-2', 'MOMO_WALLET');
+
+    expect(apiFetch).toHaveBeenCalledWith('/billing/invoices/toi/invoice-2/bank-transfers?channel=MOMO_WALLET', {
+      method: 'POST', headers: { 'Idempotency-Key': 'request-key-1' },
+    });
+    expect(result.status).toBe('PENDING');
+  });
 });
