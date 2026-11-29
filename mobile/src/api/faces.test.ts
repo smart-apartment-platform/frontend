@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FaceEnrollError, facesApiFor } from './faces';
 
+vi.mock('expo-file-system', () => ({
+  File: class {
+    arrayBuffer = async () => new TextEncoder().encode('actual-image-bytes').buffer;
+  },
+}));
+
 const { apiFetch, apiFetchFormData } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   apiFetchFormData: vi.fn(),
@@ -32,7 +38,12 @@ describe('faces API mobile contract', () => {
     const [path, body] = apiFetchFormData.mock.calls[0] as [string, FormData];
     expect(path).toBe('/residence/resident/household/members/member-1/faces');
     expect(body.getAll('images')).toHaveLength(3);
+    const photos = body.getAll('images') as File[];
+    expect(await photos[0].text()).toBe('actual-image-bytes');
+    expect(photos[0].type).toBe('image/jpeg');
+    expect(photos[0].name).toBe('khuon-mat-1.jpg');
     expect(body.get('dongY')).toBe('true');
+    expect(body.get('strictRegistration')).toBe('true');
   });
 
   it('preserves rejected-image details from the 422 response', async () => {

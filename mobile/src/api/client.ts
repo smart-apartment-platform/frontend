@@ -64,12 +64,17 @@ function refreshOnce(): Promise<boolean> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
       });
-      if (!res.ok) return false;
+      if (res.status === 401 || res.status === 403) return false;
+      // Rate limits and service outages do not revoke the refresh token.
+      if (!res.ok) throw await readError(res);
       const data = await res.json();
       tokens.save(data.accessToken, data.refreshToken);
       return true;
-    } catch {
-      return false; // mất mạng — coi như chưa gia hạn được, không xóa token
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      // Propagate a transient failure. Returning false would make the caller
+      // clear a valid refresh token because the original response was 401.
+      throw new ApiError(0, 'Không kết nối được máy chủ để gia hạn phiên. Hãy thử lại khi có mạng.');
     } finally {
       refreshing = null;
     }

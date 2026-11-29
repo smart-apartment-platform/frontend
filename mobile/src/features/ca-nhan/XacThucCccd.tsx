@@ -1,12 +1,12 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Alert as RNAlert, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ApiError } from '../../api/client';
 import type { TepChon } from '../../api/files';
 import { residentsApi, type CccdOcrResult, type ResidentProfile } from '../../api/residents';
-import { Alert, Button, LoadingState, Panel, space, text, toast } from '../../ui';
+import { Alert, Button, Field, LoadingState, Panel, space, text, toast } from '../../ui';
 import { CccdImagePicker, ThongTinCccdDaXacThuc, ThongTinDong, TrangThaiXacThuc, TruongVanBanOcr } from './ProfileCccd';
-import { chuanHoaKetQuaOcr, formatDate, mapGioiTinh } from './profileCccdHelpers';
+import { chuanHoaKetQuaOcr, loiThongTinCccd } from './profileCccdHelpers';
 
 const LOAI_ANH = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -41,33 +41,44 @@ export function XacThucCccd({ hoSoCuDan, setHoSoCuDan, dangTaiHoSo, loiHoSo, onT
   const [loiXacNhan, setLoiXacNhan] = useState('');
   const [fileMatTruoc, setFileMatTruoc] = useState<TepChon | null>(null);
   const [fileMatSau, setFileMatSau] = useState<TepChon | null>(null);
+  const dangChon = useRef(false);
+  const dangXuLy = useRef(false);
 
   const chonFile = async (mat: 'front' | 'back') => {
-    const nguon = await hoiNguonAnh();
-    if (!nguon) return;
-    const opts: ImagePicker.ImagePickerOptions = {
-      mediaTypes: 'images', quality: 0.8,
-      // iOS: đổi HEIC sang JPEG để backend đọc được.
-      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-    };
-    let kq: ImagePicker.ImagePickerResult;
-    if (nguon === 'camera') {
-      const quyen = await ImagePicker.requestCameraPermissionsAsync();
-      if (!quyen.granted) { setLoiOcr('Cần quyền máy ảnh để chụp CCCD.'); return; }
-      kq = await ImagePicker.launchCameraAsync(opts);
-    } else {
-      kq = await ImagePicker.launchImageLibraryAsync(opts);
-    }
-    if (kq.canceled || !kq.assets[0]) return;
-    const a = kq.assets[0];
-    const type = a.mimeType ?? 'image/jpeg';
-    if (!LOAI_ANH.includes(type)) { setLoiOcr('Chỉ chấp nhận file hình ảnh JPG, PNG hoặc WebP.'); return; }
-    if (a.fileSize != null && a.fileSize > 5 * 1024 * 1024) { setLoiOcr('Mỗi ảnh CCCD không được lớn hơn 5 MB.'); return; }
+    if (dangChon.current || dangXuLy.current) return;
+    dangChon.current = true;
+    try {
+      const nguon = await hoiNguonAnh();
+      if (!nguon) return;
+      const opts: ImagePicker.ImagePickerOptions = {
+        mediaTypes: 'images', quality: 0.8,
+        // iOS: đổi HEIC sang JPEG để backend đọc được.
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      };
+      let kq: ImagePicker.ImagePickerResult;
+      if (nguon === 'camera') {
+        const quyen = await ImagePicker.requestCameraPermissionsAsync();
+        if (!quyen.granted) { setLoiOcr('Cần quyền máy ảnh để chụp CCCD.'); return; }
+        kq = await ImagePicker.launchCameraAsync(opts);
+      } else {
+        kq = await ImagePicker.launchImageLibraryAsync(opts);
+      }
+      if (kq.canceled || !kq.assets[0]) return;
+      const a = kq.assets[0];
+      const type = a.mimeType ?? 'image/jpeg';
+      if (!LOAI_ANH.includes(type)) { setLoiOcr('Chỉ chấp nhận file hình ảnh JPG, PNG hoặc WebP.'); return; }
+      if (a.fileSize != null && a.fileSize > 5 * 1024 * 1024) { setLoiOcr('Mỗi ảnh CCCD không được lớn hơn 5 MB.'); return; }
 
-    setKetQuaOcr(null);
-    setLoiOcr('');
-    const tep: TepChon = { uri: a.uri, name: a.fileName ?? `cccd-${mat}.${type.split('/')[1]}`, type, size: a.fileSize };
-    if (mat === 'front') setFileMatTruoc(tep); else setFileMatSau(tep);
+      setKetQuaOcr(null);
+      setLoiOcr('');
+      const tep: TepChon = { uri: a.uri, name: a.fileName ?? `cccd-${mat}.${type.split('/')[1]}`, type, size: a.fileSize };
+      if (mat === 'front') setFileMatTruoc(tep); else setFileMatSau(tep);
+      setLoiXacNhan('');
+    } catch {
+      setLoiOcr('Không mở được camera hoặc thư viện ảnh. Hãy kiểm tra quyền truy cập và thử lại.');
+    } finally {
+      dangChon.current = false;
+    }
   };
 
   const lamLaiCccd = () => {
@@ -79,10 +90,12 @@ export function XacThucCccd({ hoSoCuDan, setHoSoCuDan, dangTaiHoSo, loiHoSo, onT
   };
 
   const guiOcrCccd = async () => {
+    if (dangXuLy.current) return;
     if (!fileMatTruoc || !fileMatSau) {
       setLoiOcr('Vui lòng chọn đủ ảnh mặt trước và mặt sau CCCD.');
       return;
     }
+    dangXuLy.current = true;
     setDangOcr(true);
     setLoiOcr('');
     setKetQuaOcr(null);
@@ -94,14 +107,18 @@ export function XacThucCccd({ hoSoCuDan, setHoSoCuDan, dangTaiHoSo, loiHoSo, onT
       setHoSoCuDan(p => p ? { ...p, verificationStatus: 'PENDING_VERIFICATION' } : p);
     } catch (err) {
       setLoiOcr(doiLoi(err));
-      setHoSoCuDan(p => p ? { ...p, verificationStatus: 'VERIFICATION_FAILED' } : p);
+      // A local read/network failure may never reach OCR. Reflect the persisted
+      // status when reachable; preserve the last known profile while offline.
+      try { setHoSoCuDan(await residentsApi.getMe()); } catch { /* Retry when connected. */ }
     } finally {
+      dangXuLy.current = false;
       setDangOcr(false);
     }
   };
 
-  const suaVanBanOcr = (field: 'hometown' | 'address', value: string) => {
-    setKetQuaOcr(prev => prev ? { ...prev, [field]: value } : prev);
+  const suaVanBanOcr = (field: Exclude<keyof CccdOcrResult, 'citizenId'>, value: string) => {
+    setKetQuaOcr(prev => prev ? { ...prev, [field]: value || null } : prev);
+    setLoiXacNhan('');
   };
 
   const boSungMatSauCccd = () => {
@@ -110,7 +127,10 @@ export function XacThucCccd({ hoSoCuDan, setHoSoCuDan, dangTaiHoSo, loiHoSo, onT
   };
 
   const xacNhanThongTin = async () => {
-    if (!ketQuaOcr) return;
+    if (!ketQuaOcr || dangXuLy.current) return;
+    const loi = loiThongTinCccd(ketQuaOcr);
+    if (loi) { setLoiXacNhan(loi); return; }
+    dangXuLy.current = true;
     setDangXacNhan(true);
     setLoiXacNhan('');
     try {
@@ -131,6 +151,7 @@ export function XacThucCccd({ hoSoCuDan, setHoSoCuDan, dangTaiHoSo, loiHoSo, onT
     } catch (err) {
       setLoiXacNhan(doiLoi(err));
     } finally {
+      dangXuLy.current = false;
       setDangXacNhan(false);
     }
   };
@@ -168,9 +189,9 @@ export function XacThucCccd({ hoSoCuDan, setHoSoCuDan, dangTaiHoSo, loiHoSo, onT
               </Text>
               <View style={{ flexDirection: 'row', gap: space.sm }}>
                 <CccdImagePicker label="Mặt trước CCCD" hint="Thông tin cá nhân, quê quán, nơi thường trú"
-                  preview={fileMatTruoc?.uri ?? null} onPress={() => void chonFile('front')} />
+                  preview={fileMatTruoc?.uri ?? null} disabled={dangOcr || dangXacNhan} onPress={() => void chonFile('front')} />
                 <CccdImagePicker label="Mặt sau CCCD" hint="Ngày cấp và ngày hết hạn"
-                  preview={fileMatSau?.uri ?? null} onPress={() => void chonFile('back')} />
+                  preview={fileMatSau?.uri ?? null} disabled={dangOcr || dangXacNhan} onPress={() => void chonFile('back')} />
               </View>
 
               {loiOcr ? <Alert tone="danger">{loiOcr}</Alert> : null}
@@ -187,18 +208,21 @@ export function XacThucCccd({ hoSoCuDan, setHoSoCuDan, dangTaiHoSo, loiHoSo, onT
             {/* Kết quả OCR để cư dân kiểm tra */}
             {ketQuaOcr && <>
               <Alert tone="info" title="Kiểm tra thông tin trước khi xác nhận">
-                OCR có thể nhận diện sai một vài ký tự. Bạn có thể sửa trực tiếp quê quán và nơi thường trú trước khi xác nhận.
+                Kiểm tra và sửa thông tin OCR trước khi xác nhận. Số CCCD phải khớp hồ sơ đã đăng ký; nếu sai số, hãy chụp lại.
               </Alert>
               <View>
                 <ThongTinDong label="Số CCCD" value={ketQuaOcr.citizenId} />
-                <ThongTinDong label="Họ và tên" value={ketQuaOcr.fullName} />
-                <ThongTinDong label="Ngày sinh" value={formatDate(ketQuaOcr.dateOfBirth)} />
-                <ThongTinDong label="Giới tính" value={mapGioiTinh(ketQuaOcr.gender)} />
-                <ThongTinDong label="Quốc tịch" value={ketQuaOcr.nationality} />
+                <Field label="Họ và tên" value={ketQuaOcr.fullName ?? ''} maxLength={100} editable={!dangXacNhan} onChangeText={v => suaVanBanOcr('fullName', v)} />
+                <Field label="Ngày sinh (YYYY-MM-DD)" value={ketQuaOcr.dateOfBirth ?? ''} maxLength={10} editable={!dangXacNhan} onChangeText={v => suaVanBanOcr('dateOfBirth', v)} />
+                <View style={{ flexDirection: 'row', gap: space.sm }}>
+                  <Button title="Nam" variant={ketQuaOcr.gender === 'MALE' ? 'primary' : 'secondary'} disabled={dangXacNhan} onPress={() => suaVanBanOcr('gender', 'MALE')} />
+                  <Button title="Nữ" variant={ketQuaOcr.gender === 'FEMALE' ? 'primary' : 'secondary'} disabled={dangXacNhan} onPress={() => suaVanBanOcr('gender', 'FEMALE')} />
+                </View>
+                <Field label="Quốc tịch" value={ketQuaOcr.nationality ?? ''} maxLength={100} editable={!dangXacNhan} onChangeText={v => suaVanBanOcr('nationality', v)} />
                 <TruongVanBanOcr label="Quê quán" value={ketQuaOcr.hometown} onChange={v => suaVanBanOcr('hometown', v)} />
                 <TruongVanBanOcr label="Nơi thường trú" value={ketQuaOcr.address} onChange={v => suaVanBanOcr('address', v)} />
-                <ThongTinDong label="Ngày cấp" value={formatDate(ketQuaOcr.issueDate)} />
-                <ThongTinDong label="Ngày hết hạn" value={formatDate(ketQuaOcr.expiryDate)} />
+                <Field label="Ngày cấp (YYYY-MM-DD)" value={ketQuaOcr.issueDate ?? ''} maxLength={10} editable={!dangXacNhan} onChangeText={v => suaVanBanOcr('issueDate', v)} />
+                <Field label="Ngày hết hạn (YYYY-MM-DD)" value={ketQuaOcr.expiryDate ?? ''} maxLength={10} editable={!dangXacNhan} onChangeText={v => suaVanBanOcr('expiryDate', v)} />
               </View>
 
               {loiXacNhan ? <Alert tone="danger">{loiXacNhan}</Alert> : null}

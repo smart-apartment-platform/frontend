@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Invoice } from '../../api/invoices';
 import { Alert, Button, HopThoai, InfoRow, colors, radius, space, text, toneColors } from '../../ui';
 import { STATUS_CFG, displayStatus, formatPeriod } from './billingShared';
+import { MinhChungChuyenKhoan } from '../phi/MinhChungChuyenKhoan';
 
 type Props = {
   inv: Invoice;
@@ -36,6 +37,7 @@ export function InvoiceDetail({
       {pendingBankTransfer && (
         <Alert tone="info">Cư dân đã báo chuyển khoản {pendingBankTransfer.amount.toLocaleString('vi-VN')} đ; đang chờ quản lý đối chiếu.</Alert>
       )}
+      {pendingBankTransfer && <MinhChungChuyenKhoan paymentId={pendingBankTransfer.id} />}
       <View style={s.actions}>
         <Button title="Tải PDF" icon="download-outline" variant="secondary" loading={downloadingPdf} onPress={onDownloadPdf} />
         {inv.status === 'UNPAID' && <Button title="Sửa hóa đơn" icon="create-outline" variant="secondary" onPress={onEdit} />}

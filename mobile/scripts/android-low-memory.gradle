@@ -1,0 +1,18 @@
+allprojects { project ->
+    def configureNativeBuild = {
+        def android = project.extensions.getByName('android')
+        def stagingRoot = System.getenv('MOBILE_CXX_ROOT')
+        if (stagingRoot == null || stagingRoot.isBlank()) {
+            throw new GradleException('Set MOBILE_CXX_ROOT to a short writable build directory.')
+        }
+        android.externalNativeBuild.cmake.buildStagingDirectory = new File(stagingRoot, project.name)
+        android.defaultConfig.externalNativeBuild.cmake.arguments.addAll([
+                '-DCMAKE_JOB_POOLS=mobile_compile=1',
+                '-DCMAKE_JOB_POOL_COMPILE=mobile_compile',
+                '-DCMAKE_JOB_POOL_LINK=mobile_compile',
+                '-DCMAKE_OBJECT_PATH_MAX=230'
+        ])
+    }
+    project.plugins.withId('com.android.library') { configureNativeBuild() }
+    project.plugins.withId('com.android.application') { configureNativeBuild() }
+}

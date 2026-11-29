@@ -1,8 +1,6 @@
 import { apiFetch, apiFetchFormData, ApiError } from './client';
 import type { TepChon } from './files';
-
-/** RN không có Blob từ file: phần multipart là `{uri,name,type}`. */
-const phanAnh = (anh: TepChon, ten: string) => ({ uri: anh.uri, name: ten, type: anh.type }) as unknown as Blob;
+import { themAnhMultipart } from './anhMultipart';
 
 /** Số ảnh backend chấp nhận cho một lần đăng ký (ai-service: `SO_ANH_TOI_THIEU`/`SO_ANH_TOI_DA`). */
 export const ANH_TOI_THIEU = 3;
@@ -123,9 +121,12 @@ export function facesApiFor(memberId?: string) {
      */
     enroll: async (images: TepChon[]): Promise<FaceEnrollResult> => {
       const formData = new FormData();
+      formData.append('strictRegistration', 'true');
       // Đặt tên file tường minh: phần multipart không có filename bị Spring coi là chuỗi
       // chứ không phải MultipartFile.
-      images.forEach((anh, i) => formData.append('images', phanAnh(anh, `khuon-mat-${i + 1}.jpg`)));
+      for (const [i, anh] of images.entries()) {
+        await themAnhMultipart(formData, 'images', anh, `khuon-mat-${i + 1}.jpg`);
+      }
       if (memberId) formData.append('dongY', 'true');
 
       const res = await apiFetchFormData(duong, formData);
@@ -151,8 +152,9 @@ export function facesApiFor(memberId?: string) {
      */
     check: async (image: TepChon): Promise<FaceCheckResult> => {
       const formData = new FormData();
+      formData.append('strictRegistration', 'true');
       // Có filename thì Spring mới coi là MultipartFile — giống hệt `enroll`.
-      formData.append('image', phanAnh(image, 'kiem-tra.jpg'));
+      await themAnhMultipart(formData, 'image', image, 'kiem-tra.jpg');
 
       const res = await apiFetchFormData(`${duong}/check`, formData);
 

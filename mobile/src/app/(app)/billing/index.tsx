@@ -14,6 +14,7 @@ import { FeeTypesModal } from '../../../features/thu-phi/FeeTypesModal';
 import { ReportModal } from '../../../features/thu-phi/ReportModal';
 import { AutoRunPanel } from '../../../features/thu-phi/AutoRunPanel';
 import { MeterImportModal } from '../../../features/can-ho-ql/MeterImportModal';
+import { MinhChungChuyenKhoan } from '../../../features/phi/MinhChungChuyenKhoan';
 
 const STATUS_FILTERS: { value: '' | DisplayStatus; label: string }[] = [
   { value: '', label: 'Tất cả trạng thái' }, { value: 'PAID', label: 'Đã thu' }, { value: 'UNPAID', label: 'Chưa thu' },
@@ -277,6 +278,7 @@ export default function BillingManagementScreen() {
               <Text style={text.body}>{transfer.amount.toLocaleString('vi-VN')} đ</Text>
               <Text style={text.muted}>{transfer.transferChannel === 'MOMO_WALLET' ? 'Ví MoMo' : 'Ngân hàng'}</Text>
               <Text style={text.muted}>Cư dân báo lúc {transfer.reportedAt.replace('T', ' ').slice(0, 16)}</Text>
+              <MinhChungChuyenKhoan paymentId={transfer.paymentId} />
             </View>
             <View style={s.transferActions}>
               <Button title="Đã nhận tiền" icon="checkmark-circle-outline" loading={reviewingTransfer === transfer.paymentId}
