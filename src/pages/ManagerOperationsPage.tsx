@@ -51,7 +51,8 @@ function visitorStatus(visitor: Visitor): { text: string; tone: Tone } {
 
 /** Quản lý chỉ duyệt khách đăng ký trước; vãng lai do cư dân/bảo vệ quyết (bảng 3.1). */
 function isManagerPending(visitor: Visitor) {
-  return visitor.createdBy === 'CU_DAN' && visitor.status === 'CHO_DUYET';
+  // Hết hạn thì không còn duyệt được (backend trả 409) — không tính là đang chờ.
+  return visitor.createdBy === 'CU_DAN' && visitor.status === 'CHO_DUYET' && !visitor.expired;
 }
 
 function timeRangeText(visitor: Visitor) {
@@ -405,8 +406,7 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
               <td>{visitor.createdBy === 'CU_DAN' ? 'Đăng ký trước' : 'Vãng lai'}<span className="cell-sub mono">{visitor.code}</span></td>
               <td><Badge tone={status.tone}>{status.text}</Badge>{visitor.status === 'TU_CHOI' && visitor.rejectReason && <span className="cell-sub">{visitor.rejectReason}</span>}</td>
               <td className="actions">{isManagerPending(visitor) ? <span className="row-actions">
-                {/* Hết hạn thì không duyệt được (backend trả 409); vẫn cho từ chối để dọn hàng đợi. */}
-                {!visitor.expired && <button className="btn btn-success btn-sm" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'DUYET')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button>}
+                <button className="btn btn-success btn-sm" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'DUYET')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button>
                 <button className="btn btn-outline-danger btn-sm" disabled={savingId === visitor.id} onClick={() => setRejecting(visitor)}><XCircle className="w-4 h-4" /> Từ chối</button>
               </span> : <span className="text-muted">—</span>}</td>
             </tr>;

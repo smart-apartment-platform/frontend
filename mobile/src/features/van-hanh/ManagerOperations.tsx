@@ -66,7 +66,8 @@ function visitorStatus(visitor: Visitor): { text: string; tone: Tone } {
 
 /** Quản lý chỉ duyệt khách đăng ký trước; vãng lai do cư dân/bảo vệ quyết (bảng 3.1). */
 function isManagerPending(visitor: Visitor) {
-  return visitor.createdBy === 'CU_DAN' && visitor.status === 'CHO_DUYET';
+  // Hết hạn thì không còn duyệt được (backend trả 409) — không tính là đang chờ.
+  return visitor.createdBy === 'CU_DAN' && visitor.status === 'CHO_DUYET' && !visitor.expired;
 }
 
 function timeRangeText(visitor: Visitor) {
@@ -448,8 +449,7 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
           <Text style={text.muted}>{visitor.createdBy === 'CU_DAN' ? 'Đăng ký trước' : 'Vãng lai'} · <Text style={s.mono}>{visitor.code}</Text></Text>
           {visitor.status === 'TU_CHOI' && visitor.rejectReason ? <Text style={text.muted}>{visitor.rejectReason}</Text> : null}
           {isManagerPending(visitor) && <View style={s.row}>
-            {/* Hết hạn thì không duyệt được (backend trả 409); vẫn cho từ chối để dọn hàng đợi. */}
-            {!visitor.expired && <Button icon="checkmark-circle-outline" title="Duyệt" disabled={savingId === visitor.id} onPress={() => void decideVisitor(visitor, 'DUYET')} style={{ flex: 1 }} />}
+            <Button icon="checkmark-circle-outline" title="Duyệt" disabled={savingId === visitor.id} onPress={() => void decideVisitor(visitor, 'DUYET')} style={{ flex: 1 }} />
             <Button variant="secondary" icon="close-circle-outline" title="Từ chối" disabled={savingId === visitor.id} onPress={() => setRejecting(visitor)} style={{ flex: 1 }} />
           </View>}
         </Panel>;
