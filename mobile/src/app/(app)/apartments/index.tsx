@@ -9,6 +9,7 @@ import {
   colors, confirm, radius, space, text, toast, type IconName, type Tone, useDeferredEffect,
 } from '../../../ui';
 import { doiLoi } from '../../../features/can-ho-ql/leaseShared';
+import { ngayDiaPhuong } from '../../../utils/ngay';
 
 /* ─── Status config ─── */
 const STATUS_CFG: Record<Apartment['status'], { label: string; tone: Tone; color: string; icon: IconName }> = {
@@ -214,7 +215,7 @@ export default function ApartmentManagementPage() {
   const xuatExcel = async () => {
     setExporting(true);
     try {
-      await excelApi.tai('/residence/apartments/export.xlsx', `can-ho_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      await excelApi.tai('/residence/apartments/export.xlsx', `can-ho_${ngayDiaPhuong()}.xlsx`);
     } catch (err) {
       toast(doiLoi(err), 'Lỗi');
     } finally {

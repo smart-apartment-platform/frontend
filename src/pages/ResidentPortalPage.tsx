@@ -125,6 +125,16 @@ function ContactPanel({ profile }: { profile: ResidentProfile | null }) {
   </Panel>;
 }
 
+// Mã loại do backend đặt (residence/billing). Không bao giờ hiện mã thô cho cư dân;
+// loại mới chưa có ở đây thì rơi về "Thông báo".
+const NHAN_LOAI_THONG_BAO: Record<string, string> = {
+  GENERAL: 'Thông báo chung', PERSONAL: 'Cá nhân', HOA_DON: 'Hóa đơn', BILLING: 'Hóa đơn',
+  SERVICE_REQUEST_STATUS: 'Yêu cầu dịch vụ', LICH_BAO_TRI: 'Lịch bảo trì',
+  VEHICLE_DECISION: 'Phương tiện', VISITOR_DECISION: 'Khách thăm', VISITOR_CONFIRMATION: 'Khách thăm',
+  BOOKING_STATUS: 'Tiện ích', PARCEL_ARRIVED: 'Đơn hàng', PARCEL_PICKED_UP: 'Đơn hàng',
+  CHANGE_REQUEST: 'Đổi thông tin', HO_GIA_DINH: 'Hộ gia đình',
+};
+
 function NotificationPage({ notifications, setNotifications }: { notifications: ResidentNotification[]; setNotifications: (n: ResidentNotification[]) => void }) {
   const [markingAll, setMarkingAll] = useState(false);
   const unreadCount = notifications.filter(n => !n.read).length;
@@ -141,7 +151,7 @@ function NotificationPage({ notifications, setNotifications }: { notifications: 
           <span className="flex-1">
             <span className="row gap-1"><span className="cd-notice-title flex-1">{n.title}</span><span className="text-xs text-muted">{dateTimeText(n.createdAt)}</span></span>
             <span className="text-sm text-secondary cd-block">{n.text}</span>
-            <span className="text-xs text-accent">{n.type}{!n.read && ' · Chưa đọc'}</span>
+            <span className="text-xs text-accent">{NHAN_LOAI_THONG_BAO[n.type] ?? 'Thông báo'}{!n.read && ' · Chưa đọc'}</span>
           </span>
         </>;
         // Chỉ thông báo chưa đọc mới bấm được (đánh dấu đã đọc); đã đọc thì là dòng tĩnh.

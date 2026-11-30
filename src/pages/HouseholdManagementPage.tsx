@@ -8,8 +8,9 @@ import {
   Calendar, ChevronDown, ChevronUp, Edit, Home, Plus, RefreshCw, Save,
   Star, Trash2, User, UserPlus, Users,
 } from 'lucide-react';
+import { ngayDiaPhuong } from '../utils/ngay';
 
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = ngayDiaPhuong();
 const STATUS_LABEL: Record<HouseholdStatus, string> = { APPROVED: 'Đã duyệt', PENDING: 'Chờ duyệt', MOVED_OUT: 'Đã chuyển đi' };
 const STATUS_TONE: Record<HouseholdStatus, Tone> = { APPROVED: 'success', PENDING: 'warning', MOVED_OUT: 'neutral' };
 // Mã quan hệ khớp backend (cùng danh sách với app mobile và cổng cư dân).

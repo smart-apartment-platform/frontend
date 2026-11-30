@@ -7,6 +7,7 @@ import { apartmentsApi, type Apartment } from '../../api/apartments';
 import { filesApi } from '../../api/files';
 import { doiLoi } from './residentErrors';
 import { Alert, AnhXacThuc, Button, ChonMot, Field, HopThoai, InfoRow, Panel, colors, radius, space, text } from '../../ui';
+import { ngayDiaPhuong } from '../../utils/ngay';
 
 const VERIFY_TEXT: Record<string, { label: string; color: string }> = {
   VERIFIED: { label: 'Đã xác thực', color: colors.success },
@@ -21,7 +22,7 @@ export function ResidentFormModal({ resident, onClose, onSave }: { resident?: Re
     phone: resident?.phone ?? '', email: resident?.email ?? '',
     idCard: resident?.idCard ?? '', gender: resident?.gender ?? 'MALE' as Resident['gender'],
     status: resident?.status ?? 'ACTIVE' as Resident['status'],
-    joinDate: resident?.joinDate ?? new Date().toISOString().split('T')[0],
+    joinDate: resident?.joinDate ?? ngayDiaPhuong(),
     avatar: resident?.avatar ?? '',
   });
   const [saving, setSaving] = useState(false);
@@ -169,7 +170,7 @@ export function TemporaryResidenceModal({
   onSubmit: (moveInDate: string) => void;
   saving: boolean;
 }) {
-  const [moveInDate, setMoveInDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [moveInDate, setMoveInDate] = useState(() => ngayDiaPhuong());
 
   return (
     <HopThoai

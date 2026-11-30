@@ -3,6 +3,7 @@ import type { Resident } from './residents';
 import type { Invoice } from './invoices';
 import type { ManagerOverview } from './manager';
 import type { SecurityIncident, TodayOverview } from './access';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 export interface ChiSo { giaTri: number; that: boolean }
 export type TinhTrang = 'OCCUPIED' | 'VACANT' | 'MAINTENANCE';
@@ -26,7 +27,7 @@ export interface SoLieuBangDieuKhien {
   canhBaoChuaXuLy: ChiSo | null;
 }
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => ngayDiaPhuong();
 const conNo = (status: string, dueDate: string) =>
   status === 'UNPAID' || status === 'PROCESSING' || status === 'OVERDUE'
   || (status === 'UNPAID' && dueDate < todayISO());

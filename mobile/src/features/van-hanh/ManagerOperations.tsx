@@ -448,7 +448,8 @@ export function ManagerOperations({ section }: { section: OperationsSection }) {
           <Text style={text.muted}>{visitor.createdBy === 'CU_DAN' ? 'Đăng ký trước' : 'Vãng lai'} · <Text style={s.mono}>{visitor.code}</Text></Text>
           {visitor.status === 'TU_CHOI' && visitor.rejectReason ? <Text style={text.muted}>{visitor.rejectReason}</Text> : null}
           {isManagerPending(visitor) && <View style={s.row}>
-            <Button icon="checkmark-circle-outline" title="Duyệt" disabled={savingId === visitor.id} onPress={() => void decideVisitor(visitor, 'DUYET')} style={{ flex: 1 }} />
+            {/* Hết hạn thì không duyệt được (backend trả 409); vẫn cho từ chối để dọn hàng đợi. */}
+            {!visitor.expired && <Button icon="checkmark-circle-outline" title="Duyệt" disabled={savingId === visitor.id} onPress={() => void decideVisitor(visitor, 'DUYET')} style={{ flex: 1 }} />}
             <Button variant="secondary" icon="close-circle-outline" title="Từ chối" disabled={savingId === visitor.id} onPress={() => setRejecting(visitor)} style={{ flex: 1 }} />
           </View>}
         </Panel>;

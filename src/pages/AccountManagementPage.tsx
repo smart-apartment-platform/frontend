@@ -12,6 +12,7 @@ import {
   Plus, Lock, Unlock, Users, ShieldAlert, CheckCircle2, UserCircle2,
   Eye, Edit, Trash2, Download, RefreshCw, SearchX, ShieldCheck, Bot, BotOff, Gauge,
 } from 'lucide-react';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 type ModalState =
   | { type: 'view'; account: Account }
@@ -149,7 +150,7 @@ export function AccountManagementPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `tai-khoan-${tab}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `tai-khoan-${tab}-${ngayDiaPhuong()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

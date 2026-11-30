@@ -11,6 +11,7 @@ import '../styles/quan-ly-cu-dan.css';
 import {
   Plus, Users, Edit, Trash2, RefreshCw, CheckCircle2, ClipboardCheck, Send, Download, Upload, Loader2,
 } from 'lucide-react';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 const READINESS_FILTERS = [
   { key: 'COMPLETE', label: 'Đủ điều kiện', color: 'var(--success-color)' },
@@ -65,7 +66,7 @@ export function ResidentManagementPage() {
   const xuatExcel = async () => {
     setExporting(true);
     try {
-      await excelApi.tai('/residence/residents/export.xlsx', `cu-dan_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      await excelApi.tai('/residence/residents/export.xlsx', `cu-dan_${ngayDiaPhuong()}.xlsx`);
     } catch (err) {
       toast.error(doiLoi(err));
     } finally {

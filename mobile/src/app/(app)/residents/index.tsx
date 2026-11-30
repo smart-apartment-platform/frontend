@@ -11,6 +11,7 @@ import {
   colors, confirm, radius, space, text, toast,
   useDeferredEffect,
 } from '../../../ui';
+import { ngayDiaPhuong } from '../../../utils/ngay';
 
 const READINESS_FILTERS = [
   { key: 'COMPLETE', label: 'Đủ điều kiện', color: colors.success },
@@ -62,7 +63,7 @@ export default function ResidentManagementPage() {
   const xuatExcel = async () => {
     setExporting(true);
     try {
-      await excelApi.tai('/residence/residents/export.xlsx', `cu-dan_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      await excelApi.tai('/residence/residents/export.xlsx', `cu-dan_${ngayDiaPhuong()}.xlsx`);
     } catch (err) {
       toast(doiLoi(err), 'Lỗi');
     } finally {

@@ -1,5 +1,6 @@
 import { apiFetch } from './client';
 import { tatCaTrang, type Trang } from './trang';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /** Nguyên văn `UserResponse` của identity-service. */
 interface UserResponse {
@@ -53,7 +54,7 @@ function toAccount(u: UserResponse): Account {
     email: u.email ?? '',
     role: (u.roles[0] ?? 'RESIDENT') as Role,
     status: u.enabled ? 'ACTIVE' : 'LOCKED',
-    createdAt: u.createdAt.slice(0, 10),
+    createdAt: ngayDiaPhuong(new Date(u.createdAt)),
     permissions: u.permissions ?? [],
     aiAgentEnabled: u.aiAgentEnabled ?? true,
     aiDailyMessageLimit: u.aiDailyMessageLimit ?? null,

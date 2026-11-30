@@ -4,8 +4,9 @@ import { residentPortalApi, type ResidentBooking, type ResidentFacility } from '
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { Alert, Badge, EmptyState, Field, LoadingState, Modal, PageHeader, Panel, useConfirm, useToast } from '../components/ui';
 import '../styles/cu-dan.css';
+import { ngayDiaPhuong } from '../utils/ngay';
 
-const today = new Date().toISOString().slice(0, 10);
+const today = ngayDiaPhuong();
 
 function dateText(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('vi-VN');

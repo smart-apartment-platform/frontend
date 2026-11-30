@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Download, History, Search, UserRound 
 import { accessApi, type AccessEvent } from '../../api/access';
 import { Alert, Badge, EmptyState, LoadingState, Panel } from '../../components/ui';
 import { decisionText, errorText, subjectTypeText, timeText, useSecurityOutlet } from './shared';
+import { ngayDiaPhuong } from '../../utils/ngay';
 
 export function LichSuTab() {
   const { refreshKey } = useSecurityOutlet();
@@ -47,7 +48,7 @@ export function LichSuTab() {
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `nhat-ky-ra-vao-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `nhat-ky-ra-vao-${ngayDiaPhuong()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }

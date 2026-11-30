@@ -6,6 +6,7 @@ import { doiLoi } from './residentErrors';
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { Modal, Alert, Field } from '../components/ui';
 import { RefreshCw, Save, CheckCircle2, Camera as CameraIcon, ClipboardCheck, UserCheck } from 'lucide-react';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 const VERIFY_TEXT: Record<string, { label: string; cls: string }> = {
   VERIFIED: { label: 'Đã xác thực', cls: 'text-success' },
@@ -20,7 +21,7 @@ export function ResidentFormModal({ resident, onClose, onSave }: { resident?: Re
     phone: resident?.phone ?? '', email: resident?.email ?? '',
     idCard: resident?.idCard ?? '', gender: resident?.gender ?? 'MALE' as Resident['gender'],
     status: resident?.status ?? 'ACTIVE' as Resident['status'],
-    joinDate: resident?.joinDate ?? new Date().toISOString().split('T')[0],
+    joinDate: resident?.joinDate ?? ngayDiaPhuong(),
     avatar: resident?.avatar ?? '',
   });
   const [saving, setSaving] = useState(false);
@@ -207,7 +208,7 @@ export function TemporaryResidenceModal({
   onSubmit: (moveInDate: string) => void;
   saving: boolean;
 }) {
-  const [moveInDate, setMoveInDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [moveInDate, setMoveInDate] = useState(() => ngayDiaPhuong());
 
   return (
     <Modal

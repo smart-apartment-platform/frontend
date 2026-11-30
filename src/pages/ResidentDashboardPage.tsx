@@ -148,8 +148,7 @@ const LOAI_THONG_BAO: Record<LoaiThongBao, { nhan: string; tone: Tone }> = {
   CHUNG: { nhan: 'Chung', tone: 'neutral' },
 };
 
-function TheThongBao({ ds }: { ds: ThongBao[] }) {
-  const chuaDoc = ds.filter(t => !t.daDoc).length;
+function TheThongBao({ ds, chuaDoc }: { ds: ThongBao[]; chuaDoc: number }) {
 
   return (
     <Panel
@@ -260,7 +259,7 @@ export default function ResidentDashboardPage() {
       <div className="grid-main-side">
         <div className="stack-lg">
           {d ? <ThePhi p={d.phi.duLieu} /> : !loi && choTai('Phí cần thanh toán', <Wallet className="w-4 h-4 text-accent" />, 3)}
-          {d ? <TheThongBao ds={d.thongBao.duLieu} /> : !loi && choTai('Thông báo mới', <Bell className="w-4 h-4 text-accent" />, 4)}
+          {d ? <TheThongBao ds={d.thongBao.duLieu} chuaDoc={d.soThongBaoChuaDoc} /> : !loi && choTai('Thông báo mới', <Bell className="w-4 h-4 text-accent" />, 4)}
           <LichSapToi />
         </div>
         <div className="stack-lg">

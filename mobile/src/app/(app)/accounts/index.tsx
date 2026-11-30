@@ -14,6 +14,7 @@ import { PermissionModal } from '../../../features/quan-tri/AccountPermissionMod
 import { AiQuotaModal } from '../../../features/quan-tri/AccountAiQuotaModal';
 import { StatCard, StatGrid } from '../../../features/quan-tri/StatCard';
 import { doiLoi } from '../../../features/quan-tri/accountUtils';
+import { ngayDiaPhuong } from '../../../utils/ngay';
 
 type ModalState =
   | { type: 'view'; account: Account }
@@ -155,7 +156,7 @@ export default function AccountManagementScreen() {
     // ﻿ (BOM) để Excel hiểu đúng UTF-8, thiếu nó thì tiếng Việt hiển thị sai.
     const blob = new Blob(['﻿' + dong.map(r => r.map(oCsv).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
     try {
-      await luuFile(blob, `tai-khoan-${tab}-${new Date().toISOString().slice(0, 10)}.csv`);
+      await luuFile(blob, `tai-khoan-${tab}-${ngayDiaPhuong()}.csv`);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Không xuất được tệp.', 'Lỗi');
     }

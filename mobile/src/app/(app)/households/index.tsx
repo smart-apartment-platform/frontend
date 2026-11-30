@@ -9,8 +9,9 @@ import {
   colors, confirm, radius, space, text, toast, type Tone,
   useDeferredEffect,
 } from '../../../ui';
+import { ngayDiaPhuong } from '../../../utils/ngay';
 
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = ngayDiaPhuong();
 const STATUS_LABEL: Record<HouseholdStatus, string> = { APPROVED: 'Đã duyệt', PENDING: 'Chờ duyệt', MOVED_OUT: 'Đã chuyển đi' };
 const STATUS_TONE: Record<HouseholdStatus, Tone> = { APPROVED: 'success', PENDING: 'warning', MOVED_OUT: 'neutral' };
 const STATUS_OPTIONS: { value: HouseholdStatus; label: string }[] = [

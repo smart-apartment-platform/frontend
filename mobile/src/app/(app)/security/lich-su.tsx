@@ -5,6 +5,7 @@ import { accessApi, type AccessEvent } from '../../../api/access';
 import { luuFile } from '../../../api/luuFile';
 import { Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, colors, space, text, useDeferredEffect } from '../../../ui';
 import { decisionText, errorText, notify, subjectTypeText, timeText, useBaoVe } from '../../../features/bao-ve/shared';
+import { ngayDiaPhuong } from '../../../utils/ngay';
 
 export default function LichSuTab() {
   const { refreshKey, banner } = useBaoVe('lich-su');
@@ -53,7 +54,7 @@ export default function LichSuTab() {
     ]);
     const csv = [header, ...rows].map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
     try {
-      await luuFile(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }), `nhat-ky-ra-vao-${new Date().toISOString().slice(0, 10)}.csv`);
+      await luuFile(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }), `nhat-ky-ra-vao-${ngayDiaPhuong()}.csv`);
     } catch (err) { notify(err instanceof Error ? err.message : 'Không xuất được tệp.', 'error'); }
   }
 
