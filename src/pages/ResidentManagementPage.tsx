@@ -209,10 +209,13 @@ export function ResidentManagementPage() {
           <option value="ACTIVE">Đang cư trú ({residents.filter(r => r.status === 'ACTIVE').length})</option>
           <option value="MOVED_OUT">Chuyển đi ({residents.filter(r => r.status === 'MOVED_OUT').length})</option>
         </select>
-        <select className="form-input compact" aria-label="Lọc theo tòa" value={blockFilter} onChange={e => setBlockFilter(e.target.value)}>
-          <option value="">Tất cả các tòa</option>
-          {availableBlocks.map(b => <option key={b} value={b}>Tòa {b}</option>)}
-        </select>
+        {/* Chỉ một tòa thì lọc theo tòa vô nghĩa — ẩn đi. */}
+        {availableBlocks.length > 1 && (
+          <select className="form-input compact" aria-label="Lọc theo tòa" value={blockFilter} onChange={e => setBlockFilter(e.target.value)}>
+            <option value="">Tất cả các tòa</option>
+            {availableBlocks.map(b => <option key={b} value={b}>Tòa {b}</option>)}
+          </select>
+        )}
         <span className="ml-auto text-sm text-muted">{filtered.length} cư dân</span>
         <button className="btn-icon" onClick={() => void load()} disabled={loading} aria-label="Tải lại danh sách" title="Tải lại">
           <RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} />
