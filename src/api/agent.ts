@@ -10,6 +10,8 @@ export interface ChatUsage { messagesToday: number; messageLimit: number; tokens
 export interface ChatReply {
   conversationId: string; reply: string; cards: ActionCard[]; citations: Citation[]; toolsUsed: string[]; refused: boolean;
   usage?: ChatUsage | null; messageId?: string | null;
+  /** Model đã trả lời (có thể là model dự phòng khi model chính quá tải). */
+  model?: string | null;
 }
 export interface ConversationSummary {
   id: string; userId?: string; username?: string; roles?: string[];
@@ -18,7 +20,7 @@ export interface ConversationSummary {
 export interface ConversationMessage {
   id: string; conversationId?: string; at: string; role: 'USER' | 'ASSISTANT'; content: string; kind?: string | null;
   toolCalls?: unknown; cards?: ActionCard[] | null; refused?: boolean | string | null;
-  feedback?: Rating | null; feedbackComment?: string | null;
+  feedback?: Rating | null; feedbackComment?: string | null; model?: string | null;
 }
 export type Rating = 'UP' | 'DOWN';
 export interface ActionResult { ok: boolean; message: string; data?: unknown }
