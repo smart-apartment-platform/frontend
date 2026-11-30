@@ -9,6 +9,7 @@ import {
   Home, Building2, Users, Wrench, Plus, Edit, Trash2, X, Save,
   RefreshCw, BedDouble, Bath, SquareEqual, DollarSign, StickyNote, Download, Upload, Loader2,
 } from 'lucide-react';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /* ─── Status config ─── */
 // Màu trạng thái lấy theo biến giao diện để đổi theo sáng/tối; giữ đúng cặp màu cũ
@@ -288,7 +289,7 @@ export function ApartmentManagementPage() {
   const xuatExcel = async () => {
     setExporting(true);
     try {
-      await excelApi.tai('/residence/apartments/export.xlsx', `can-ho_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      await excelApi.tai('/residence/apartments/export.xlsx', `can-ho_${ngayDiaPhuong()}.xlsx`);
     } catch (err) {
       toast.error(doiLoi(err));
     } finally {

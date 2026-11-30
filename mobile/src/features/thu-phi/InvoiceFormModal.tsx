@@ -9,6 +9,7 @@ import { apartmentsApi, type Apartment } from '../../api/apartments';
 import { TEN_LOAI_PHI } from '../../api/phiCuaToi';
 import { Alert, Button, ChonMot, Field, HopThoai, colors, radius, space, text, useDeferredEffect } from '../../ui';
 import { currentMonth, doiLoi, formatPeriod, isIsoDate, isMonthInput, monthToPeriod } from './billingShared';
+import { ngayDiaPhuong } from '../../utils/ngay';
 
 /** Sáu loại phí của `billing.fee_type` (V4__fee_type.sql). Mã là thứ backend nhận. */
 const LUA_CHON_LOAI_PHI = Object.keys(TEN_LOAI_PHI).map(ma => ({ value: ma, label: TEN_LOAI_PHI[ma] }));
@@ -28,7 +29,7 @@ export function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onCl
   const [form, setForm] = useState(() => ({
     apartment: inv?.apartment ?? '',
     month: inv ? formatPeriod(inv.period) : currentMonth(),
-    dueDate: inv?.dueDate ?? new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
+    dueDate: inv?.dueDate ?? ngayDiaPhuong(new Date(Date.now() + 15 * 86400000)),
     note: inv?.note ?? '',
   }));
   /** Từng dòng khoản phí mang theo `feeTypeCode` — bắt buộc ở backend. */

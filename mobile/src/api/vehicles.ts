@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 export type VehicleType = 'CAR' | 'MOTORBIKE' | 'BICYCLE';
 export type VehicleStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -55,7 +56,7 @@ function toVehicle(value: AdminVehicleResponse): Vehicle {
     ownerName: value.ownerName,
     apartment: value.apartmentCode,
     status: value.status,
-    registerDate: value.createdAt.slice(0, 10),
+    registerDate: ngayDiaPhuong(new Date(value.createdAt)),
   };
 }
 

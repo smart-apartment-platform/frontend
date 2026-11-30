@@ -2,6 +2,7 @@ import { Ban, CheckSquare, Clock, Loader2, XSquare } from 'lucide-react';
 import type { Invoice } from '../api/invoices';
 import { ApiError } from '../api/client';
 import type { Tone } from '../components/ui';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /* Phần dùng chung giữa BillingManagementPage và các modal/khối con của nó. */
 
@@ -28,7 +29,7 @@ export type DisplayStatus = keyof typeof STATUS_CFG;
  *  cũng là tiền chưa về — đếm mỗi UNPAID là báo thiếu đúng những hóa đơn đang có vấn đề. */
 export const CON_NO: DisplayStatus[] = ['UNPAID', 'PROCESSING', 'OVERDUE'];
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => ngayDiaPhuong();
 
 /** Suy ra "Quá hạn" cho hóa đơn còn UNPAID mà đã quá hạn thanh toán — `QuaHanJob` chạy theo
  *  lịch nên có một khoảng backend chưa kịp ghi OVERDUE. Các trạng thái khác giữ nguyên. */

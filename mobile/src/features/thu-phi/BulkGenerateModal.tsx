@@ -4,6 +4,7 @@ import { invoicesApi, type GenerateResult, type Invoice } from '../../api/invoic
 import { apartmentsApi, type Apartment } from '../../api/apartments';
 import { Alert, Button, ChonMot, Field, HopThoai, colors, radius, space, text } from '../../ui';
 import { currentMonth, doiLoi, isIsoDate, isMonthInput, monthToPeriod } from './billingShared';
+import { ngayDiaPhuong } from '../../utils/ngay';
 
 /**
  * Tạo hàng loạt. Bộ lọc tòa/tầng/trạng thái áp ở ĐÂY chứ không gửi xuống backend: khung xem
@@ -20,7 +21,7 @@ export function BulkGenerateModal({ daCo, onClose, onDone }: {
   /** Hạn mặc định bám theo KỲ chứ không theo hôm nay; `hanTuSua` để lần tự chỉnh không bị ghi đè. */
   const hanTheoKy = (mmYyyy: string) => {
     const m = /^(\d{2})\/(\d{4})$/.exec(mmYyyy.trim());
-    if (!m) return new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0];
+    if (!m) return ngayDiaPhuong(new Date(Date.now() + 15 * 86400000));
     return `${m[2]}-${m[1]}-25`;
   };
   const [dueDate, setDueDate] = useState(() => hanTheoKy(currentMonth()));

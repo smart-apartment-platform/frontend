@@ -7,6 +7,7 @@ import { Alert, Field, LoadingState } from '../../components/ui';
 import { Empty, PageHeader, Panel } from './ui';
 import '../../styles/cu-dan.css';
 import { NHAN_QUAN_HE, loi } from './hoGiaDinhNhan';
+import { ngayDiaPhuong } from '../../utils/ngay';
 
 const FORM_TRONG: ThemThanhVienInput = { fullName: '', relation: 'CHILD', dob: '', gender: 'MALE', idCard: '', phone: '' };
 
@@ -37,7 +38,7 @@ export function ResidentAddMemberPage() {
         <form onSubmit={them} className="form-grid">
           <Field label="Họ tên" htmlFor="cd-m-name" required><input id="cd-m-name" className="form-input" required maxLength={100} value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} /></Field>
           <Field label="Quan hệ với chủ hộ" htmlFor="cd-m-rel"><select id="cd-m-rel" className="form-input" value={form.relation} onChange={e => setForm({ ...form, relation: e.target.value })}>{Object.entries(NHAN_QUAN_HE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
-          <Field label="Ngày sinh" htmlFor="cd-m-dob" required><input id="cd-m-dob" className="form-input" type="date" required max={new Date().toISOString().slice(0, 10)} value={form.dob} onChange={e => setForm({ ...form, dob: e.target.value })} /></Field>
+          <Field label="Ngày sinh" htmlFor="cd-m-dob" required><input id="cd-m-dob" className="form-input" type="date" required max={ngayDiaPhuong()} value={form.dob} onChange={e => setForm({ ...form, dob: e.target.value })} /></Field>
           <Field label="Giới tính" htmlFor="cd-m-gender"><select id="cd-m-gender" className="form-input" value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value as 'MALE' | 'FEMALE' })}><option value="MALE">Nam</option><option value="FEMALE">Nữ</option></select></Field>
           <Field label="CCCD (nếu có)" htmlFor="cd-m-cccd"><input id="cd-m-cccd" className="form-input" inputMode="numeric" pattern="[0-9]{9}|[0-9]{12}" value={form.idCard} onChange={e => setForm({ ...form, idCard: e.target.value })} placeholder="Trẻ em có thể bỏ trống" /></Field>
           <Field label="Số điện thoại (nếu có)" htmlFor="cd-m-phone"><input id="cd-m-phone" className="form-input" type="tel" inputMode="numeric" pattern="0[0-9]{9}" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>

@@ -405,7 +405,8 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
               <td>{visitor.createdBy === 'CU_DAN' ? 'Đăng ký trước' : 'Vãng lai'}<span className="cell-sub mono">{visitor.code}</span></td>
               <td><Badge tone={status.tone}>{status.text}</Badge>{visitor.status === 'TU_CHOI' && visitor.rejectReason && <span className="cell-sub">{visitor.rejectReason}</span>}</td>
               <td className="actions">{isManagerPending(visitor) ? <span className="row-actions">
-                <button className="btn btn-success btn-sm" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'DUYET')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button>
+                {/* Hết hạn thì không duyệt được (backend trả 409); vẫn cho từ chối để dọn hàng đợi. */}
+                {!visitor.expired && <button className="btn btn-success btn-sm" disabled={savingId === visitor.id} onClick={() => void decideVisitor(visitor, 'DUYET')}><CheckCircle2 className="w-4 h-4" /> Duyệt</button>}
                 <button className="btn btn-outline-danger btn-sm" disabled={savingId === visitor.id} onClick={() => setRejecting(visitor)}><XCircle className="w-4 h-4" /> Từ chối</button>
               </span> : <span className="text-muted">—</span>}</td>
             </tr>;

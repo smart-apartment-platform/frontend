@@ -4,6 +4,7 @@ import { invoicesApi } from './invoices';
 import { managerApi } from './manager';
 import { accessApi } from './access';
 import { alertsApi } from './alerts';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /**
  * Số liệu cho bảng điều khiển.
@@ -59,7 +60,7 @@ export interface SoLieuBangDieuKhien {
   canhBaoChuaXuLy: ChiSo | null;
 }
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => ngayDiaPhuong();
 
 /**
  * "Chưa thu" gồm cả PROCESSING và OVERDUE, và suy ra quá hạn từ `dueDate` — giống hệt

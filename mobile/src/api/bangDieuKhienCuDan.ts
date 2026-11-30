@@ -1,6 +1,7 @@
 import { ApiError } from './client';
 import { phiCuaToiApi } from './phiCuaToi';
 import { residentPortalApi, type ResidentApartmentView, type ResidentNotification, type ResidentRequest } from './residentPortal';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /**
  * Số liệu cho bảng điều khiển của CƯ DÂN.
@@ -155,7 +156,7 @@ function gomPhi(
 ): PhiCanThanhToan {
   const conNo = hoaDon.filter(h => CON_NO.has(h.status));
   const hanSapXep = conNo.map(h => h.dueDate).sort();
-  const homNay = new Date().toISOString().slice(0, 10);
+  const homNay = ngayDiaPhuong();
 
   // Ba dòng là đủ: thẻ này để LIẾC, muốn xem hết thì đã có nút sang /phi-cua-toi.
   const sapDenHan = [...conNo]

@@ -1,6 +1,7 @@
 import type { Invoice } from '../../api/invoices';
 import { ApiError } from '../../api/client';
 import type { IconName, Tone } from '../../ui';
+import { ngayDiaPhuong } from '../../utils/ngay';
 export { isIsoDate, isMonthInput, isPeriodInput } from '../../utils/validation';
 
 /* Phần dùng chung giữa màn Thu phí và các hộp thoại/khối con của nó (chép từ web billingShared.ts). */
@@ -23,7 +24,7 @@ export type DisplayStatus = keyof typeof STATUS_CFG;
 /** Hóa đơn còn nợ: PROCESSING và OVERDUE cũng là tiền chưa về. */
 export const CON_NO: DisplayStatus[] = ['UNPAID', 'PROCESSING', 'OVERDUE'];
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => ngayDiaPhuong();
 
 /** Suy ra "Quá hạn" cho hóa đơn còn UNPAID mà đã quá hạn — `QuaHanJob` chạy theo lịch nên có độ trễ. */
 export function displayStatus(inv: Invoice): DisplayStatus {

@@ -8,6 +8,7 @@ import { apartmentsApi, type Apartment } from '../api/apartments';
 import { TEN_LOAI_PHI } from '../api/phiCuaToi';
 import { Alert, Field, Modal, SearchBox } from '../components/ui';
 import { currentMonth, doiLoi, formatPeriod, monthToPeriod } from './billingShared';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /** Sáu loại phí của `billing.fee_type` (V4__fee_type.sql). Mã là thứ backend nhận. */
 const MA_LOAI_PHI = Object.keys(TEN_LOAI_PHI);
@@ -23,7 +24,7 @@ export function InvoiceFormModal({ inv, onClose, onSave }: { inv?: Invoice; onCl
   const [form, setForm] = useState({
     apartment: inv?.apartment ?? '',
     month: inv ? formatPeriod(inv.period) : currentMonth(),
-    dueDate: inv?.dueDate ?? new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
+    dueDate: inv?.dueDate ?? ngayDiaPhuong(new Date(Date.now() + 15 * 86400000)),
     note: inv?.note ?? '',
   });
   /**

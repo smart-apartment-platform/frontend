@@ -10,6 +10,7 @@ import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
 import { loiMatKhau } from '../components/passwordPolicy';
 import '../styles/quan-tri.css';
 import '../styles/ho-so.css';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /** Tạo tài khoản bằng mã mời của chủ hộ: tài khoản gắn vào hồ sơ đã có trong sổ hộ. */
 export function DangKyPage() {
@@ -58,7 +59,7 @@ export function DangKyPage() {
               <input id="inviteCode" className="form-input mono" required maxLength={12} autoCapitalize="characters" spellCheck={false} value={form.inviteCode} onChange={doi('inviteCode')} placeholder="VD: ABCD2345EF" />
             </Field>
             <Field label="Ngày sinh" htmlFor="reg-dob" required>
-              <input id="reg-dob" type="date" className="form-input" required max={new Date().toISOString().slice(0, 10)} value={form.ngaySinh} onChange={doi('ngaySinh')} />
+              <input id="reg-dob" type="date" className="form-input" required max={ngayDiaPhuong()} value={form.ngaySinh} onChange={doi('ngaySinh')} />
             </Field>
             <Field label="Họ tên" htmlFor="reg-fullName" required className="span-2">
               <input id="reg-fullName" className="form-input" required maxLength={100} autoComplete="name" value={form.fullName} onChange={doi('fullName')} />

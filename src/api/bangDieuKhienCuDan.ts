@@ -2,6 +2,7 @@ import { residentsApi } from './residents';
 import { apartmentsApi, type Apartment } from './apartments';
 import { phiCuaToiApi } from './phiCuaToi';
 import { residentPortalApi, type ResidentNotification, type ResidentRequest } from './residentPortal';
+import { ngayDiaPhuong } from '../utils/ngay';
 
 /**
  * Số liệu cho bảng điều khiển của CƯ DÂN.
@@ -76,6 +77,8 @@ export interface SoLieuCuDan {
   canHo: Khoi<CanHoCuaToi | null>;
   phi: Khoi<PhiCanThanhToan>;
   thongBao: Khoi<ThongBao[]>;
+  /** Đếm trên TOÀN BỘ thông báo, không chỉ vài dòng hiện trên thẻ — phải khớp số trên chuông. */
+  soThongBaoChuaDoc: number;
   yeuCau: Khoi<YeuCau[]>;
 }
 
@@ -100,6 +103,7 @@ export async function napSoLieuCuDan(): Promise<SoLieuCuDan> {
     canHo: { duLieu: ghepCanHo(hoSo.apartmentCode, hoSo.block, dsCanHo), that: true },
     phi: { duLieu: gomPhi(hoaDon.totalDue, hoaDon.page.items), that: true },
     thongBao: { duLieu: tb.slice(0, SO_DONG).map(doiThongBao), that: true },
+    soThongBaoChuaDoc: tb.filter(n => !n.read).length,
     yeuCau: { duLieu: gomYeuCau(yc), that: true },
   };
 }
@@ -155,7 +159,7 @@ function gomPhi(
 ): PhiCanThanhToan {
   const conNo = hoaDon.filter(h => CON_NO.has(h.status));
   const hanSapXep = conNo.map(h => h.dueDate).sort();
-  const homNay = new Date().toISOString().slice(0, 10);
+  const homNay = ngayDiaPhuong();
 
   // Ba dòng là đủ: thẻ này để LIẾC, muốn xem hết thì đã có nút sang /phi-cua-toi.
   const sapDenHan = [...conNo]

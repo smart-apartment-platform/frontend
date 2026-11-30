@@ -10,6 +10,16 @@ import { dateTimeText } from '../../features/tong-quan/dinhDang';
 import { emitNavBadgesRefresh } from '../../auth/useNavBadges';
 
 /** Thông báo của cư dân — port từ web ResidentNotificationPage. */
+// Mã loại do backend đặt (residence/billing). Không bao giờ hiện mã thô cho cư dân;
+// loại mới chưa có ở đây thì rơi về "Thông báo".
+const NHAN_LOAI_THONG_BAO: Record<string, string> = {
+  GENERAL: 'Thông báo chung', PERSONAL: 'Cá nhân', HOA_DON: 'Hóa đơn', BILLING: 'Hóa đơn',
+  SERVICE_REQUEST_STATUS: 'Yêu cầu dịch vụ', LICH_BAO_TRI: 'Lịch bảo trì',
+  VEHICLE_DECISION: 'Phương tiện', VISITOR_DECISION: 'Khách thăm', VISITOR_CONFIRMATION: 'Khách thăm',
+  BOOKING_STATUS: 'Tiện ích', PARCEL_ARRIVED: 'Đơn hàng', PARCEL_PICKED_UP: 'Đơn hàng',
+  CHANGE_REQUEST: 'Đổi thông tin', HO_GIA_DINH: 'Hộ gia đình',
+};
+
 export default function ThongBaoScreen() {
   const { profile, data, setData, loading, refreshing, error, reload, refresh } = useCongCuDan(residentPortalApi.notifications);
   const [lanTai, setLanTai] = useState(0);
@@ -51,7 +61,7 @@ function NotificationPage({ notifications, setNotifications, lanTai }: {
                 <Text style={s.xs}>{dateTimeText(n.createdAt)}</Text>
               </View>
               <Text style={[text.body, { color: colors.textSecondary }]}>{n.text}</Text>
-              <Text style={[s.xs, { color: colors.primary }]}>{n.type}{!n.read && ' · Chưa đọc'}</Text>
+              <Text style={[s.xs, { color: colors.primary }]}>{NHAN_LOAI_THONG_BAO[n.type] ?? 'Thông báo'}{!n.read && ' · Chưa đọc'}</Text>
             </View>
           </Pressable>
         )) : <EmptyState icon="notifications-outline" title="Chưa có thông báo" description="Thông báo từ ban quản lý sẽ hiện ở đây." />}
