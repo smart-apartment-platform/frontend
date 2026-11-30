@@ -9,7 +9,11 @@ import '../../styles/security.css';
  * thành nhiều lượt quét. Bỏ qua khung hình khi `paused` (đang chờ kết quả quét trước).
  * Tắt hẳn camera khi rời component (cùng cách QuetMatPage).
  */
-const MAX_WIDTH = 640;
+const MAX_WIDTH = 1280;
+
+// BarcodeDetector (Chrome/Edge/Safari mới) đọc QR nhòe/nhỏ tốt hơn hẳn jsQR; không có thì dùng jsQR.
+type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> };
+const NativeDetector = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
 
 export function QuetQrCamera({ onCode, paused, direction, resetKey }: { onCode: (code: string) => void; paused: boolean; direction: string; resetKey: number }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -27,31 +31,45 @@ export function QuetQrCamera({ onCode, paused, direction, resetKey }: { onCode: 
     let cancelled = false;
     let stream: MediaStream | null = null;
     let timer = 0;
+    let busy = false;
+    let native: Detector | null = null;
+    try { native = NativeDetector ? new NativeDetector({ formats: ['qr_code'] }) : null; } catch { native = null; }
     lastRef.current = '';
+
+    const report = (data: string) => {
+      const key = `${directionRef.current}:${data}`;
+      if (key === lastRef.current) return;
+      lastRef.current = key;
+      onCodeRef.current(data);
+    };
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('Trình duyệt không cho mở camera (cần localhost hoặc HTTPS). Hãy gõ mã.');
       return;
     }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
       .then(s => {
         if (cancelled) { s.getTracks().forEach(t => t.stop()); return; }
         stream = s;
         if (videoRef.current) { videoRef.current.srcObject = s; void videoRef.current.play(); }
         timer = window.setInterval(() => {
           const video = videoRef.current, canvas = canvasRef.current;
-          if (pausedRef.current || !video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+          if (busy || pausedRef.current || !video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+          if (native) {
+            busy = true;
+            native.detect(video)
+              .then(codes => { const data = codes.find(c => c.rawValue)?.rawValue; if (data && !cancelled && !pausedRef.current) report(data); })
+              .catch(() => { native = null; }) // lỗi detector: chuyển hẳn sang jsQR
+              .finally(() => { busy = false; });
+            return;
+          }
           const scale = Math.min(1, MAX_WIDTH / video.videoWidth);
           canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
           if (!ctx) return;
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
           const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
-          if (!found?.data) return;
-          const key = `${directionRef.current}:${found.data}`;
-          if (key === lastRef.current) return;
-          lastRef.current = key;
-          onCodeRef.current(found.data);
+          if (found?.data) report(found.data);
         }, 250);
       })
       .catch(() => { if (!cancelled) setError('Không mở được camera. Hãy cấp quyền hoặc gõ mã.'); });
