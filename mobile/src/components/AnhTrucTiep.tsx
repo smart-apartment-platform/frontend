@@ -4,13 +4,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router';
 import { colors, radius, space } from '../ui';
 import { API_URL } from '../api/client';
+import { networkRequest } from '../api/network';
 
 const CHU_KY_MS = 1000;
 
 /**
  * Mobile ưu tiên URL go2rtc riêng; nếu không đặt thì dùng proxy `/go2rtc` cùng host gateway.
  * Cách mặc định này phù hợp Expo Go trên điện thoại/BlueStacks khi `EXPO_PUBLIC_API_URL`
- * đã là IP LAN của máy chạy hệ thống.
+ * đã là tên miền HTTPS hoặc địa chỉ của gateway phát triển.
  */
 const GO2RTC_URL = process.env.EXPO_PUBLIC_GO2RTC_URL ?? `${API_URL}/go2rtc`;
 
@@ -48,10 +49,12 @@ export function AnhTrucTiep({ cameraId, height = 180 }: { cameraId: string; heig
       if (AppState.currentState !== 'active') { hen(); return; }
       ctrl = new AbortController();
       try {
-        const res = await fetch(`${GO2RTC_URL}/api/frame.jpeg?src=${encodeURIComponent(cameraId)}&t=${Date.now()}`, { signal: ctrl.signal, cache: 'no-store' });
-        // go2rtc chưa có luồng có thể trả trang HTML / lỗi — chỉ nhận ảnh thật.
-        if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) throw new Error('khong co anh');
-        const url = await docDataUrl(await res.blob());
+        const url = await networkRequest(async signal => {
+          const res = await fetch(`${GO2RTC_URL}/api/frame.jpeg?src=${encodeURIComponent(cameraId)}&t=${Date.now()}`, { signal, cache: 'no-store' });
+          // go2rtc chưa có luồng có thể trả trang HTML / lỗi — chỉ nhận ảnh thật.
+          if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) throw new Error('khong co anh');
+          return docDataUrl(await res.blob());
+        }, { signal: ctrl.signal, timeoutMs: 8_000 });
         if (huy) return;
         setAnh(url);
         setMatTinHieu(false);

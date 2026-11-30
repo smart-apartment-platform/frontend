@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, apiUploadFile, ApiError } from './client';
 import type { Rating } from './agent';
 import type { TepChon } from './files';
 
@@ -99,11 +99,14 @@ export const agentAdminApi = {
 
   knowledge: () => apiFetch<KnowledgeOverview>('/agent/admin/knowledge'),
 
-  /** Multipart, field `file`; apiFetch tự bỏ Content-Type để fetch gắn boundary. RN gửi tệp bằng `uri`. */
-  upload: (file: TepChon) => {
-    const form = new FormData();
-    form.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-    return apiFetch<KnowledgeUploadResult>('/agent/admin/knowledge', { method: 'POST', body: form });
+  /** Native multipart supports document/content URIs on Expo 58 and has a cancellable deadline. */
+  upload: async (file: TepChon): Promise<KnowledgeUploadResult> => {
+    const response = await apiUploadFile('/agent/admin/knowledge', file.uri, { fieldName: 'file', mimeType: file.type });
+    let data: Partial<KnowledgeUploadResult> & { detail?: string } = {};
+    try { data = JSON.parse(response.body); } catch { /* Reject malformed responses below. */ }
+    if (response.status < 200 || response.status >= 300) throw new ApiError(response.status, data.detail || 'Không tải được tài liệu lên máy chủ.');
+    if (!data.versionId || !data.fileName || typeof data.chunkCount !== 'number') throw new ApiError(502, 'Máy chủ trả về kết quả tải tài liệu không hợp lệ.');
+    return data as KnowledgeUploadResult;
   },
 
   search: (q: string) =>

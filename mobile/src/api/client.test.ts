@@ -8,9 +8,9 @@ vi.mock('expo-secure-store', () => ({
   deleteItemAsync: vi.fn().mockResolvedValue(undefined),
 }));
 
-const { uploadAsync } = vi.hoisted(() => ({ uploadAsync: vi.fn() }));
+const { uploadAsync, cancelAsync, createUploadTask } = vi.hoisted(() => ({ uploadAsync: vi.fn(), cancelAsync: vi.fn(), createUploadTask: vi.fn() }));
 vi.mock('expo-file-system/legacy', () => ({
-  uploadAsync,
+  createUploadTask,
   FileSystemUploadType: { MULTIPART: 'MULTIPART' },
 }));
 
@@ -25,6 +25,9 @@ describe('mobile api client session handling', () => {
     setOnSessionLost(() => {});
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    uploadAsync.mockReset();
+    cancelAsync.mockReset().mockResolvedValue(undefined);
+    createUploadTask.mockReset().mockReturnValue({ uploadAsync, cancelAsync });
   });
 
   it('preserves the session when refresh fails because the network is unavailable', async () => {
@@ -201,8 +204,39 @@ describe('mobile api client session handling', () => {
       fieldName: 'file', mimeType: 'image/jpeg',
     })).resolves.toMatchObject({ status: 201 });
     expect(uploadAsync).toHaveBeenCalledTimes(2);
-    expect(uploadAsync.mock.calls[0][2].headers.Authorization).toBe('Bearer expired-access');
-    expect(uploadAsync.mock.calls[1][2].headers.Authorization).toBe('Bearer new-access');
+    expect(createUploadTask.mock.calls[0][2].headers.Authorization).toBe('Bearer expired-access');
+    expect(createUploadTask.mock.calls[1][2].headers.Authorization).toBe('Bearer new-access');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('times out a stalled native upload, cancels it and never resubmits the write', async () => {
+    vi.useFakeTimers();
+    tokens.save('access-token', 'refresh-token');
+    uploadAsync.mockReturnValue(new Promise(() => {}));
+    try {
+      const request = apiUploadFile('/residence/files/upload', 'content://media/42', { fieldName: 'file', mimeType: 'image/jpeg' });
+      const assertion = expect(request).rejects.toMatchObject({ status: 0, detail: expect.stringContaining('có thể đã được máy chủ xử lý') });
+      await vi.advanceTimersByTimeAsync(120_000);
+      await assertion;
+      expect(cancelAsync).toHaveBeenCalledTimes(1);
+      expect(createUploadTask).toHaveBeenCalledTimes(1);
+      expect(tokens.refresh()).toBe('refresh-token');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('limits a JSON body read and preserves the session when the backend stalls', async () => {
+    vi.useFakeTimers();
+    tokens.save('access-token', 'refresh-token');
+    const stalled = new Response(new ReadableStream({ start() {} }), { status: 200 });
+    const fetchMock = vi.fn().mockResolvedValue(stalled);
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const request = apiFetch('/billing/invoices', { timeoutMs: 1000 });
+      const assertion = expect(request).rejects.toMatchObject({ status: 0 });
+      await vi.advanceTimersByTimeAsync(1000);
+      await assertion;
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(tokens.refresh()).toBe('refresh-token');
+    } finally { vi.useRealTimers(); }
   });
 });

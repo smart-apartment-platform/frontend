@@ -4,7 +4,7 @@ const path = require('node:path');
 
 /** Permit local HTTP only for the explicitly configured API host in an Android release. */
 module.exports = function withApiNetworkSecurity(config) {
-  const api = new URL(process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080');
+  const api = new URL(process.env.EXPO_PUBLIC_API_URL || 'https://srp.taildd3051.ts.net');
   const resource = '@xml/smartres_api_network_security';
   config = withAndroidManifest(config, mod => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
