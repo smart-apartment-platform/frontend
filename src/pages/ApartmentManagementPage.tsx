@@ -19,9 +19,9 @@ const STATUS_CFG: Record<Apartment['status'], { label: string; tone: Tone; color
   MAINTENANCE: { label: 'Đang bảo trì',  tone: 'warning', color: 'var(--warning-color)', icon: Wrench },
 };
 
-const BLOCKS = ['A1', 'B2', 'C3', 'D4'];
-// Màu nhận diện tòa: tông trầm cho phong cách công sở, vẫn đủ khác nhau giữa bốn tòa.
-const BLOCK_COLORS: Record<string, string> = { A1: '#2f5d9c', B2: '#7b4b94', C3: '#2f7d6d', D4: '#a3672a' };
+/** Chung cư chỉ có một tòa: căn mới luôn thuộc tòa này, không có bộ lọc theo tòa. */
+const TOA = 'A1';
+const BLOCK_COLORS: Record<string, string> = { [TOA]: '#2f5d9c' };
 /** Màu tòa là màu dữ liệu: truyền xuống CSS qua biến --block-color. */
 const blockStyle = (block: string) => ({ '--block-color': BLOCK_COLORS[block] ?? 'var(--primary-color)' } as React.CSSProperties);
 
@@ -138,7 +138,7 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
 
   const [form, setForm] = useState({
     roomCode: initialRoomCode,
-    block: apt?.block ?? 'A1',
+    block: apt?.block ?? TOA,
     floor: apt?.floor ?? 1,
     area: apt?.area ?? 65,
     bedrooms: apt?.bedrooms ?? 2,
@@ -190,10 +190,8 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
             </div>
           </Field>
 
-          <Field label="Tòa nhà" htmlFor="apt-block" required>
-            <select id="apt-block" className="form-input" value={form.block} onChange={e => set('block', e.target.value)} required disabled={isEdit}>
-              {BLOCKS.map(v => <option key={v}>{v}</option>)}
-            </select>
+          <Field label="Tòa nhà" htmlFor="apt-block">
+            <input id="apt-block" className="form-input" type="text" value={`Tòa ${form.block}`} readOnly disabled />
           </Field>
 
           {NUMBER_FIELDS.map(f => (
@@ -232,7 +230,6 @@ export function ApartmentManagementPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Apartment | null>(null);
   const [search, setSearch] = useState('');
-  const [blockFilter, setBlockFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [modal, setModal] = useState<'create' | 'edit' | 'import' | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -257,7 +254,6 @@ export function ApartmentManagementPage() {
 
   const filtered = apts.filter(a =>
     (a.number.toLowerCase().includes(search.toLowerCase()) || (a.residentName ?? '').toLowerCase().includes(search.toLowerCase())) &&
-    (blockFilter ? a.block === blockFilter : true) &&
     (statusFilter ? a.status === statusFilter : true)
   );
 
@@ -366,10 +362,6 @@ export function ApartmentManagementPage() {
       {/* Toolbar */}
       <div className="toolbar">
         <SearchBox value={search} onChange={setSearch} placeholder="Tìm căn hộ, cư dân…" />
-        <select className="form-input compact" aria-label="Lọc theo tòa" value={blockFilter} onChange={e => setBlockFilter(e.target.value)}>
-          <option value="">Tất cả tòa</option>
-          {BLOCKS.map(b => <option key={b} value={b}>Tòa {b}</option>)}
-        </select>
         <select className="form-input compact" aria-label="Lọc theo trạng thái" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">Tất cả trạng thái</option>
           <option value="OCCUPIED">Có người</option>

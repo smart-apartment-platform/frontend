@@ -202,7 +202,7 @@ export default function ResidentManagementPage() {
         { value: 'ACTIVE', label: `Đang cư trú (${residents.filter(r => r.status === 'ACTIVE').length})` },
         { value: 'MOVED_OUT', label: `Chuyển đi (${residents.filter(r => r.status === 'MOVED_OUT').length})` },
       ]} />
-      {availableBlocks.length > 0 && (
+      {availableBlocks.length > 1 && (
         <ChonMot label="Tòa" value={blockFilter} onChange={setBlockFilter}
           options={[{ value: '', label: 'Tất cả các tòa' }, ...availableBlocks.map(b => ({ value: b, label: `Tòa ${b}` }))]} />
       )}
