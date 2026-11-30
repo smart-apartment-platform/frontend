@@ -8,6 +8,8 @@ export type Msg = {
   cards?: ActionCard[];
   citations?: Citation[];
   tools?: string[];
+  /** Model đã trả lời tin này. */
+  model?: string;
   docLai?: boolean;
   /** id tin ASSISTANT đã lưu; có thì mới hiện nút đánh giá. */
   messageId?: string;

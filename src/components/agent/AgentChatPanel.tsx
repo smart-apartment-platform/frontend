@@ -54,7 +54,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
       if (tok !== token.current) return;
       setConversationId(r.conversationId);
       if (r.usage) setUsage(r.usage);
-      sua(() => ({ key: botKey, from: 'bot', text: r.reply, cards: r.cards, citations: r.citations, tools: r.toolsUsed, messageId: r.messageId ?? undefined }));
+      sua(() => ({ key: botKey, from: 'bot', text: r.reply, cards: r.cards, citations: r.citations, tools: r.toolsUsed, model: r.model ?? undefined, messageId: r.messageId ?? undefined }));
     } catch (e) {
       if (tok !== token.current) return;
       // Bỏ phần chữ dở (khớp lịch sử đã lưu), chỉ hiện bong bóng lỗi.
@@ -92,6 +92,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
         cards: m.cards ?? undefined,
         docLai: true,
         messageId: m.role === 'ASSISTANT' && !m.kind ? m.id : undefined,
+        model: m.role === 'ASSISTANT' ? m.model ?? undefined : undefined,
         feedback: m.feedback,
         feedbackComment: m.feedbackComment,
       })));
@@ -157,6 +158,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
                 <div className="ag-cites">{m.citations.map((c, i) => <span key={i} className="ag-cite">Theo: {c.headingPath}</span>)}</div>
               )}
               {!!m.tools?.length && <div className="ag-tools">Đã tra: {m.tools.join(', ')}</div>}
+              {m.model && !m.streaming && <div className="ag-tools">Model: {m.model}</div>}
               {m.messageId && !m.streaming && <FeedbackButtons messageId={m.messageId} rating={m.feedback ?? null} comment={m.feedbackComment ?? null} />}
             </div>
           ))}
