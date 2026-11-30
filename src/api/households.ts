@@ -7,7 +7,9 @@ export type HouseholdStatus = 'APPROVED' | 'PENDING' | 'MOVED_OUT';
 export interface HouseholdMember {
   id: string;
   name: string;
-  relation: string;
+  /** Chủ hộ thì relation = null (không ai có quan hệ với chính mình); người khác bắt buộc có. */
+  isHead: boolean;
+  relation: string | null;
   dob: string;
   phone: string | null;
   job: string | null;

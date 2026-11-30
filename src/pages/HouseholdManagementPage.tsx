@@ -12,14 +12,26 @@ import {
 const TODAY = new Date().toISOString().slice(0, 10);
 const STATUS_LABEL: Record<HouseholdStatus, string> = { APPROVED: 'Đã duyệt', PENDING: 'Chờ duyệt', MOVED_OUT: 'Đã chuyển đi' };
 const STATUS_TONE: Record<HouseholdStatus, Tone> = { APPROVED: 'success', PENDING: 'warning', MOVED_OUT: 'neutral' };
-const RELATIONS = ['Chủ hộ', 'Vợ/chồng', 'Con', 'Cha/mẹ', 'Người thân', 'Khác'];
+// Mã quan hệ khớp backend (cùng danh sách với app mobile và cổng cư dân).
+const RELATIONS = [
+  { value: 'SPOUSE', label: 'Vợ/chồng' },
+  { value: 'CHILD', label: 'Con' },
+  { value: 'PARENT', label: 'Cha/mẹ' },
+  { value: 'SIBLING', label: 'Anh/chị/em' },
+  { value: 'GRANDPARENT', label: 'Ông/bà' },
+  { value: 'GRANDCHILD', label: 'Cháu' },
+  { value: 'RELATIVE', label: 'Người thân' },
+  { value: 'TENANT', label: 'Người thuê' },
+  { value: 'OTHER', label: 'Khác' },
+];
+const RELATION_LABEL: Record<string, string> = Object.fromEntries(RELATIONS.map(item => [item.value, item.label]));
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.detail : 'Không kết nối được máy chủ.';
 }
 
-function newMember(relation = 'Chủ hộ'): HouseholdMemberInput {
-  return { name: '', relation, dob: TODAY, phone: '', job: '' };
+function newMember(isHead = false): HouseholdMemberInput {
+  return { name: '', isHead, relation: isHead ? null : 'RELATIVE', dob: TODAY, phone: '', job: '' };
 }
 
 function HouseholdFormModal({ household, apartments, onClose, onSaved }: { household?: Household; apartments: Apartment[]; onClose: () => void; onSaved: (value: Household) => void }) {
@@ -30,20 +42,20 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
     status: household?.status ?? 'PENDING',
     // Giữ residentId: thiếu nó thì backend coi như thành viên bị bỏ — mất liên kết hồ sơ,
     // người chưa có tài khoản còn bị chuyển đi và xóa khuôn mặt.
-    members: household?.members.map(member => ({ name: member.name, relation: member.relation, dob: member.dob, phone: member.phone ?? '', job: member.job ?? '', residentId: member.residentId ?? null })) ?? [newMember()],
+    members: household?.members.map(member => ({ name: member.name, isHead: member.isHead, relation: member.isHead ? null : member.relation, dob: member.dob, phone: member.phone ?? '', job: member.job ?? '', residentId: member.residentId ?? null })) ?? [newMember(true)],
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const updateMember = (index: number, patch: Partial<HouseholdMemberInput>) => setForm(current => ({ ...current, members: current.members.map((member, i) => i === index ? { ...member, ...patch } : member) }));
-  const addMember = () => setForm(current => ({ ...current, members: [...current.members, newMember('Người thân')] }));
+  const addMember = () => setForm(current => ({ ...current, members: [...current.members, newMember()] }));
   const removeMember = (index: number) => setForm(current => ({ ...current, members: current.members.filter((_, i) => i !== index) }));
 
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setSaving(true); setError('');
     try {
       if (!form.members.length) throw new Error('Hộ gia đình phải có ít nhất một thành viên.');
-      if (form.members.filter(member => member.relation === 'Chủ hộ').length !== 1) throw new Error('Hộ gia đình phải có đúng một Chủ hộ.');
-      if (form.members.some(member => !member.name.trim() || !member.dob)) throw new Error('Vui lòng nhập họ tên và ngày sinh cho từng thành viên.');
+      if (form.members.filter(member => member.isHead).length !== 1) throw new Error('Hộ gia đình phải có đúng một Chủ hộ.');
+      if (form.members.some(member => !member.name.trim() || !member.dob || (!member.isHead && !member.relation))) throw new Error('Vui lòng nhập họ tên, ngày sinh và quan hệ cho từng thành viên.');
       const payload: HouseholdInput = { ...form, apartment: form.apartment.trim(), members: form.members.map(member => ({ ...member, name: member.name.trim(), phone: member.phone?.trim() || '', job: member.job?.trim() || '' })) };
       const saved = isEdit ? await householdsApi.update(household.id, payload) : await householdsApi.create(payload);
       onSaved(saved); onClose();
@@ -96,7 +108,11 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
               <input id={`hh-name-${index}`} className="form-input" required value={member.name} onChange={event => updateMember(index, { name: event.target.value })} placeholder="Nguyễn Văn A" />
             </Field>
             <Field label="Quan hệ" htmlFor={`hh-relation-${index}`}>
-              <select id={`hh-relation-${index}`} className="form-input" value={member.relation} onChange={event => updateMember(index, { relation: event.target.value })}>{RELATIONS.map(relation => <option key={relation}>{relation}</option>)}</select>
+              <select id={`hh-relation-${index}`} className="form-input" value={member.isHead ? 'HEAD' : member.relation ?? ''}
+                onChange={event => updateMember(index, event.target.value === 'HEAD' ? { isHead: true, relation: null } : { isHead: false, relation: event.target.value })}>
+                <option value="HEAD">Chủ hộ</option>
+                {RELATIONS.map(relation => <option key={relation.value} value={relation.value}>{relation.label}</option>)}
+              </select>
             </Field>
             <Field label="Ngày sinh" htmlFor={`hh-dob-${index}`} required>
               <input id={`hh-dob-${index}`} className="form-input" type="date" required value={member.dob} onChange={event => updateMember(index, { dob: event.target.value })} />
@@ -120,10 +136,10 @@ function MemberList({ household }: { household: Household }) {
   return <div className="ql-member-list">
     {household.members.map((member, index) => (
       <div key={member.id || `${member.name}-${index}`} className="ql-member-item">
-        <span className="ql-avatar" aria-hidden="true">{index === 0 ? <Star className="w-4 h-4" /> : <User className="w-4 h-4" />}</span>
+        <span className="ql-avatar" aria-hidden="true">{member.isHead ? <Star className="w-4 h-4" /> : <User className="w-4 h-4" />}</span>
         <div className="flex-1">
           <div className="font-semibold text-sm truncate">{member.name}</div>
-          <div className="text-xs text-muted">{member.relation} · {member.dob}{member.phone ? ` · ${member.phone}` : ''}</div>
+          <div className="text-xs text-muted">{member.isHead ? 'Chủ hộ' : RELATION_LABEL[member.relation ?? ''] ?? member.relation ?? '—'} · {member.dob}{member.phone ? ` · ${member.phone}` : ''}</div>
         </div>
       </div>
     ))}
