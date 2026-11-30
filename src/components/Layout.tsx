@@ -65,6 +65,7 @@ const NAV: NavEntry[] = [
     { path: '/security/giao-hang', label: 'Giao hàng', icon: Package },
     { path: '/security/tra-cuu', label: 'Tra cứu & xác minh', icon: ScanSearch },
     { path: '/security/su-co', label: 'Sự cố', icon: AlertTriangle },
+    { path: '/security/yeu-cau', label: 'Yêu cầu được giao', icon: Wrench },
     { path: '/security/lich-su', label: 'Lịch sử ra/vào', icon: History },
   ] },
   { key: 'thiet-bi', label: 'Thiết bị', icon: Cpu, children: [
