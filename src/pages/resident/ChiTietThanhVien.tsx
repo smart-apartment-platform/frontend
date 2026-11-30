@@ -37,7 +37,9 @@ export function ResidentMemberDetailPage() {
 
   const coQuyen = ho.laChuHo && !!m.residentId;
   const quanLyMat = m.laToi || coQuyen;
-  const coTheMoiXoa = coQuyen && !m.isHead && !m.coTaiKhoan;
+  // Xóa không cần hồ sơ (backend cho chủ hộ xóa cả người chỉ có tên); mời thì cần, vì mã gắn vào hồ sơ.
+  const coTheXoa = ho.laChuHo && !m.isHead && !m.coTaiKhoan;
+  const coTheMoi = coQuyen && coTheXoa;
   // Chính mình → /me; người khác → API sổ hộ theo memberId.
   const matMemberId = m.laToi ? undefined : m.memberId;
 
@@ -92,9 +94,9 @@ export function ResidentMemberDetailPage() {
       <div className="stack">
         <div className="row">
           <Status tone={m.coTaiKhoan ? 'success' : 'primary'}>{m.coTaiKhoan ? 'Có tài khoản' : 'Chưa có tài khoản'}</Status>
-          <span className="text-sm text-muted flex-1">{m.coTaiKhoan ? 'Thành viên tự đăng nhập để dùng ứng dụng cư dân.' : 'Mã mời dùng ở trang Đăng ký tài khoản, kèm ngày sinh.'}</span>
+          <span className="text-sm text-muted flex-1">{m.coTaiKhoan ? 'Thành viên tự đăng nhập để dùng ứng dụng cư dân.' : m.residentId ? 'Mã mời dùng ở trang Đăng ký tài khoản, kèm ngày sinh.' : 'Chưa có hồ sơ cư dân nên chưa mời được. Liên hệ ban quản lý để bổ sung hồ sơ.'}</span>
         </div>
-        {coTheMoiXoa && <div><button type="button" className="btn btn-secondary" onClick={() => void moiTaoTaiKhoan()}><Send className="w-4 h-4" /> Mời tạo tài khoản</button></div>}
+        {coTheMoi && <div><button type="button" className="btn btn-secondary" onClick={() => void moiTaoTaiKhoan()}><Send className="w-4 h-4" /> Mời tạo tài khoản</button></div>}
         {maMoi && <div className="cd-invite">
           <div className="flex-1">
             <div className="text-sm">Mã mời</div>
@@ -106,7 +108,7 @@ export function ResidentMemberDetailPage() {
       </div>
     </Panel>
 
-    {coTheMoiXoa && <section className="panel panel-body cd-danger-zone stack-sm">
+    {coTheXoa && <section className="panel panel-body cd-danger-zone stack-sm">
       <h2 className="row gap-1 m-0 text-lg text-danger"><Trash2 className="w-4 h-4" /> Xóa thành viên</h2>
       <p className="text-sm text-muted m-0">Gỡ {m.fullName} khỏi sổ hộ. Khuôn mặt đã đăng ký cũng bị xóa; không hoàn tác được.</p>
       <div><button type="button" className="btn btn-outline-danger" disabled={dangXoa} onClick={() => void xoaThanhVien()}><Trash2 className="w-4 h-4" /> {dangXoa ? 'Đang xóa…' : 'Xóa khỏi sổ hộ'}</button></div>
