@@ -1,4 +1,5 @@
 import { apiFetch, ApiError, BASE } from './client';
+import { networkRequest } from './network';
 
 /** Khớp với `TokenResponse` của identity-service. */
 export interface TokenResponse {
@@ -52,19 +53,22 @@ export interface RegisterInput {
  * vì cần đọc các property mở rộng của ProblemDetail mà `ApiError` không giữ lại.
  */
 async function postCongKhai<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    let p: { detail?: string; message?: string; title?: string } = {};
-    try { p = await res.json(); } catch { /* thân rỗng hoặc không phải JSON */ }
-    throw new ApiError(res.status, p.detail ?? p.message ?? res.statusText, p.title);
-  }
-  if (res.status === 204 || res.status === 202) return undefined as T;
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return networkRequest(async signal => {
+    const res = await fetch(`${BASE}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!res.ok) {
+      let p: { detail?: string; message?: string; title?: string } = {};
+      try { p = await res.json(); } catch { /* thân rỗng hoặc không phải JSON */ }
+      throw new ApiError(res.status, p.detail || p.message || (res.status >= 500 ? 'Máy chủ tạm thời không phản hồi. Vui lòng thử lại sau.' : res.statusText), p.title);
+    }
+    if (res.status === 204 || res.status === 202) return undefined as T;
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  }, { timeoutMs: 20_000 });
 }
 
 export const authApi = {

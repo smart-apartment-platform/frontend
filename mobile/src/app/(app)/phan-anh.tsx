@@ -179,7 +179,7 @@ export default function PhanAnhScreen() {
       {error && <Alert tone="danger" title="Không tải được dữ liệu" action={<Button variant="secondary" icon="refresh" title="Thử lại" onPress={reload} disabled={loading} />}>{error}</Alert>}
       <FormTaoYeuCau onCreated={r => setRequests([r, ...requests])} />
       <Panel title="Theo dõi yêu cầu" icon="construct-outline">
-        {loading ? <LoadingState label="Đang tải không gian cư dân…" />
+        {loading ? <LoadingState label="Đang tải danh sách yêu cầu…" />
           : requests.length ? requests.map(r => (
             <View key={r.id} style={s.yeuCau}>
               <View style={s.hangDau}>

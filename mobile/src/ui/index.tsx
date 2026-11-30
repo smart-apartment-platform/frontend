@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, space, toneColors, type Tone } from './theme';
 
 export { colors, radius, space, toneColors, type Tone };
+export { useLoader } from './useLoader';
 export type IconName = keyof typeof Ionicons.glyphMap;
 
 /** Khung màn hình cuộn được, có kéo-để-tải-lại khi truyền `onRefresh`. */
@@ -224,29 +225,6 @@ export function confirm({ title, message, confirmText = 'Đồng ý', danger }: 
       { text: confirmText, style: danger ? 'destructive' : 'default', onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) });
   });
-}
-
-/** Nạp dữ liệu một lần + kéo để tải lại; gom state loading/lỗi lặp lại ở mọi màn. */
-export function useLoader<T>(load: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const run = async (pull: boolean) => {
-    if (pull) setRefreshing(true); else setLoading(true);
-    try {
-      setData(await load());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không tải được dữ liệu.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  return { data, setData, error, loading, refreshing, reload: () => run(false), refresh: () => run(true) };
 }
 
 export const text = StyleSheet.create({

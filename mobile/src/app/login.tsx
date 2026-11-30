@@ -16,7 +16,7 @@ function moTaLoi(err: unknown): string {
     if (err.status === 401) return SAI_DANG_NHAP;
     return err.status === 429 ? 'Bạn thử quá nhiều lần. Đợi một lát rồi đăng nhập lại.' : err.detail;
   }
-  return 'Không kết nối được máy chủ. Kiểm tra api-gateway và EXPO_PUBLIC_API_URL.';
+  return 'Không kết nối được máy chủ. Kiểm tra Internet rồi thử lại.';
 }
 
 export default function LoginScreen() {

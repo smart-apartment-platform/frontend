@@ -1,4 +1,5 @@
 import { ApiError, apiFetch, apiFetchStream } from './client';
+import { ASSISTANT_TIMEOUT_MS, networkRequest } from './network';
 
 /** Lời nhắn hiển thị khi lỗi từ trợ lý; detail rỗng (504/502 không phải problem+json) thì dùng câu mặc định. */
 export const loiAgent = (e: unknown) =>
@@ -67,27 +68,29 @@ export const agentApi = {
    * Trình duyệt không hỗ trợ ReadableStream → rơi về `chat`.
    */
   chatStream: async (conversationId: string | null, message: string, h: StreamHandlers, signal?: AbortSignal): Promise<ChatReply> => {
-    const res = streamSupported() ? await apiFetchStream('/agent/chat/stream', { conversationId, message }, signal) : null;
-    if (!res?.body) return agentApi.chat(conversationId, message);
-    let reply: ChatReply | null = null;
-    let err: ApiError | null = null;
-    await readSse(res.body, (ev, raw) => {
-      let d: any;
-      try { d = JSON.parse(raw); } catch { return; }
-      if (ev === 'start') h.onStart?.(d.conversationId);
-      else if (ev === 'tool') h.onTool?.(d.name, d.label);
-      else if (ev === 'delta') h.onDelta?.(d.text ?? '');
-      else if (ev === 'done') reply = d as ChatReply;
-      else if (ev === 'error') err = new ApiError(d.status ?? 503, d.detail ?? '');
-    });
-    if (err) throw err;
-    if (!reply) throw new ApiError(503, '');
-    return reply;
+    return networkRequest(async requestSignal => {
+      const res = streamSupported() ? await apiFetchStream('/agent/chat/stream', { conversationId, message }, requestSignal) : null;
+      if (!res?.body) return agentApi.chat(conversationId, message, requestSignal);
+      let reply: ChatReply | null = null;
+      let err: ApiError | null = null;
+      await readSse(res.body, (ev, raw) => {
+        let d: any;
+        try { d = JSON.parse(raw); } catch { return; }
+        if (ev === 'start') h.onStart?.(d.conversationId);
+        else if (ev === 'tool') h.onTool?.(d.name, d.label);
+        else if (ev === 'delta') h.onDelta?.(d.text ?? '');
+        else if (ev === 'done') reply = d as ChatReply;
+        else if (ev === 'error') err = new ApiError(d.status ?? 503, d.detail ?? '');
+      });
+      if (err) throw err;
+      if (!reply) throw new ApiError(503, '');
+      return reply;
+    }, { signal, timeoutMs: ASSISTANT_TIMEOUT_MS });
   },
   feedback: (messageId: string, rating: Rating | null, comment?: string) =>
     apiFetch<void>(`/agent/messages/${messageId}/feedback`, { method: 'POST', body: rating ? { rating, comment: comment || undefined } : { rating: null } }),
-  chat: (conversationId: string | null, message: string) =>
-    apiFetch<ChatReply>('/agent/chat', { method: 'POST', body: { conversationId, message } }),
+  chat: (conversationId: string | null, message: string, signal?: AbortSignal) =>
+    apiFetch<ChatReply>('/agent/chat', { method: 'POST', body: { conversationId, message }, signal, timeoutMs: ASSISTANT_TIMEOUT_MS }),
   confirm: (id: string) => apiFetch<ActionResult>(`/agent/actions/${id}/confirm`, { method: 'POST' }),
   cancel: (id: string) => apiFetch<void>(`/agent/actions/${id}/cancel`, { method: 'POST' }),
   conversations: () => apiFetch<ConversationSummary[]>('/agent/conversations'),

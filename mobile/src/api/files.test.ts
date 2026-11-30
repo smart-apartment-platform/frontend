@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { filesApi } from './files';
 import { tokens } from './tokens';
 
-const { uploadAsync } = vi.hoisted(() => ({ uploadAsync: vi.fn() }));
+const { uploadAsync, createUploadTask } = vi.hoisted(() => ({ uploadAsync: vi.fn(), createUploadTask: vi.fn() }));
 
 vi.mock('expo-file-system/legacy', () => ({
-  uploadAsync,
+  createUploadTask,
   FileSystemUploadType: { MULTIPART: 'MULTIPART' },
 }));
 vi.mock('expo-secure-store', () => ({
@@ -17,6 +17,7 @@ vi.mock('expo-secure-store', () => ({
 describe('filesApi mobile upload contract', () => {
   beforeEach(() => {
     uploadAsync.mockReset();
+    createUploadTask.mockReset().mockReturnValue({ uploadAsync, cancelAsync: vi.fn().mockResolvedValue(undefined) });
     tokens.clear();
   });
 
@@ -46,7 +47,7 @@ describe('filesApi mobile upload contract', () => {
       uri: 'content://media/external/images/42', name: 'qa.jpg', type: 'image/jpeg', size: 2048,
     })).resolves.toBe('/residence/files/qa.jpg');
 
-    expect(uploadAsync).toHaveBeenCalledWith(
+    expect(createUploadTask).toHaveBeenCalledWith(
       expect.stringContaining('/api/v1/residence/files/upload'),
       'content://media/external/images/42',
       expect.objectContaining({

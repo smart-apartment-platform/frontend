@@ -42,6 +42,8 @@ export const excelApi = {
         mimeType: file.type,
       });
     } catch (nativeError) {
+      // A timeout/offline write may already have committed. Do not resend it through fetch.
+      if (nativeError instanceof ApiError) throw nativeError;
       // Một số bản Expo Go không cho FileSystem đọc đường dẫn cache của
       // DocumentPicker nhưng fetch/FormData của RN vẫn đọc được URI đó.
       try {

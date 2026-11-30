@@ -22,9 +22,21 @@ vi.mock('./client', () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('public authentication API contract', () => {
+  it('stops waiting for an offline/stalled login after twenty seconds', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal('fetch', fetchMock);
+    const request = authApi.login('qa-user', 'secret');
+    const assertion = expect(request).rejects.toMatchObject({ status: 0, detail: expect.stringContaining('20 giây') });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+  });
   it('parses login tokens without sending an Authorization header', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       accessToken: 'access',
