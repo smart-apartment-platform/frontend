@@ -89,6 +89,10 @@ export const managerApi = {
   requests: () => apiFetch<ManagerRequest[]>('/residence/resident/admin/requests'),
   updateRequestStatus: (id: string, status: ManagerRequestStatus, note?: string) =>
     apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}`, { method: 'PATCH', body: { status, note: note || undefined } }),
+  /** Yêu cầu được phân công cho chính người đăng nhập (bảo vệ không cần REQUEST_MANAGE). */
+  assignedRequests: () => apiFetch<ManagerRequest[]>('/residence/resident/staff/requests'),
+  updateAssignedRequest: (id: string, status: ManagerRequestStatus, note?: string) =>
+    apiFetch<ManagerRequest>(`/residence/resident/staff/requests/${id}`, { method: 'PATCH', body: { status, note: note || undefined } }),
   assignRequest: (id: string, input: RequestAssignmentInput) =>
     apiFetch<ManagerRequest>(`/residence/resident/admin/requests/${id}/assignment`, { method: 'PATCH', body: input }),
   bookings: () => apiFetch<ManagerBooking[]>('/residence/resident/admin/bookings'),

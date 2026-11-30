@@ -6,7 +6,7 @@ import type { RequestAttachment, RequestHistoryEntry } from '../api/residentPort
 import '../styles/cu-dan.css';
 
 const TRANG_THAI: Record<string, string> = { NEW: 'Mới tạo', PROCESSING: 'Đang xử lý', DONE: 'Đã hoàn tất', CANCELLED: 'Đã hủy' };
-const VAI_TRO: Record<string, string> = { RESIDENT: 'Cư dân', MANAGER: 'Ban quản lý', ADMIN: 'Quản trị' };
+const VAI_TRO: Record<string, string> = { RESIDENT: 'Cư dân', MANAGER: 'Ban quản lý', ADMIN: 'Quản trị', SECURITY: 'Bảo vệ' };
 
 /** Danh sách ảnh/video đính kèm; video chỉ tải khi bấm để khỏi kéo tới 50 MB mỗi lần mở trang. */
 export function DinhKemPhanAnh({ items }: { items: RequestAttachment[] }) {

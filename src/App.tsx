@@ -35,6 +35,7 @@ import { ChangeRequestReviewPage } from './pages/ChangeRequestReviewPage';
 import { ManagerOperationsPage } from './pages/ManagerOperationsPage';
 import { PatrolAdminPage } from './pages/patrol/PatrolAdminPage';
 import { TuanTraTab } from './pages/security/TuanTraTab';
+import { YeuCauTab } from './pages/security/YeuCauTab';
 import { PatrolReportsPage } from './pages/patrol/PatrolReportsPage';
 import { XemAnhPage } from './pages/XemAnhPage';
 import { ParcelsPage } from './pages/ParcelsPage';
@@ -112,6 +113,7 @@ function App() {
           <Route path="lich-su" element={<LichSuTab />} />
           <Route path="cua" element={<CuaTab />} />
           <Route path="tuan-tra" element={<TuanTraTab />} />
+          <Route path="yeu-cau" element={<YeuCauTab />} />
         </Route>
         <Route path="operations" element={<RequireRole><ManagerOperationsPage section="tong-quan" /></RequireRole>} />
         <Route path="operations/yeu-cau" element={<RequireRole><ManagerOperationsPage key="yeu-cau" section="yeu-cau" /></RequireRole>} />
