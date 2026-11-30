@@ -45,7 +45,9 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
     apartment: household?.apartment ?? '',
     moveInDate: household?.moveInDate ?? TODAY,
     status: household?.status ?? 'PENDING',
-    members: household?.members.map(member => ({ isHead: member.isHead, name: member.name, relation: member.isHead ? null : member.relation, dob: member.dob, phone: member.phone ?? '', job: member.job ?? '' })) ?? [newMember(true)],
+    // Giữ residentId: thiếu nó thì backend coi như thành viên bị bỏ — mất liên kết hồ sơ,
+    // người chưa có tài khoản còn bị chuyển đi và xóa khuôn mặt.
+    members: household?.members.map(member => ({ isHead: member.isHead, name: member.name, relation: member.isHead ? null : member.relation, dob: member.dob, phone: member.phone ?? '', job: member.job ?? '', residentId: member.residentId ?? null })) ?? [newMember(true)],
   });
   // Mobile chọn tòa trước để danh sách căn hộ không quá dài (web dùng một <select> chung).
   const [block, setBlock] = useState(() => apartments.find(a => a.number === household?.apartment)?.block ?? '');

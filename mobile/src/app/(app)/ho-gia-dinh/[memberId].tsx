@@ -43,7 +43,9 @@ export default function ResidentMemberDetailPage() {
 
   const coQuyen = ho.laChuHo && !!m.residentId;
   const quanLyMat = m.laToi || coQuyen;
-  const coTheMoiXoa = coQuyen && !m.isHead && !m.coTaiKhoan;
+  // Xóa không cần hồ sơ (backend cho chủ hộ xóa cả người chỉ có tên); mời thì cần, vì mã gắn vào hồ sơ.
+  const coTheXoa = ho.laChuHo && !m.isHead && !m.coTaiKhoan;
+  const coTheMoi = coQuyen && coTheXoa;
   // Chính mình → /me; người khác → API sổ hộ theo memberId.
   const matMemberId = m.laToi ? undefined : m.memberId;
 
@@ -100,8 +102,8 @@ export default function ResidentMemberDetailPage() {
 
       <Panel title="Tài khoản" icon="key-outline">
         <Badge tone={m.coTaiKhoan ? 'success' : 'primary'}>{m.coTaiKhoan ? 'Có tài khoản' : 'Chưa có tài khoản'}</Badge>
-        <Text style={text.muted}>{m.coTaiKhoan ? 'Thành viên tự đăng nhập để dùng ứng dụng cư dân.' : 'Mã mời dùng ở trang Đăng ký tài khoản, kèm ngày sinh.'}</Text>
-        {coTheMoiXoa && <Button title="Mời tạo tài khoản" icon="send-outline" variant="secondary" onPress={() => void moiTaoTaiKhoan()} />}
+        <Text style={text.muted}>{m.coTaiKhoan ? 'Thành viên tự đăng nhập để dùng ứng dụng cư dân.' : m.residentId ? 'Mã mời dùng ở trang Đăng ký tài khoản, kèm ngày sinh.' : 'Chưa có hồ sơ cư dân nên chưa mời được. Liên hệ ban quản lý để bổ sung hồ sơ.'}</Text>
+        {coTheMoi && <Button title="Mời tạo tài khoản" icon="send-outline" variant="secondary" onPress={() => void moiTaoTaiKhoan()} />}
         {maMoi && <View style={s.invite}>
           <Text style={text.body}>Mã mời</Text>
           <Text style={s.code} selectable>{maMoi.code}</Text>
@@ -110,7 +112,7 @@ export default function ResidentMemberDetailPage() {
         </View>}
       </Panel>
 
-      {coTheMoiXoa && <Panel title={<Text style={[text.h2, { color: colors.danger }]}>Xóa thành viên</Text>} icon="trash-outline" style={{ borderColor: colors.danger }}>
+      {coTheXoa && <Panel title={<Text style={[text.h2, { color: colors.danger }]}>Xóa thành viên</Text>} icon="trash-outline" style={{ borderColor: colors.danger }}>
         <Text style={text.muted}>Gỡ {m.fullName} khỏi sổ hộ. Khuôn mặt đã đăng ký cũng bị xóa; không hoàn tác được.</Text>
         <Button title={dangXoa ? 'Đang xóa…' : 'Xóa khỏi sổ hộ'} icon="trash-outline" variant="danger" disabled={dangXoa} onPress={() => void xoaThanhVien()} />
       </Panel>}
