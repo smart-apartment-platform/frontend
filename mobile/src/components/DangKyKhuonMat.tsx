@@ -281,6 +281,12 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
             {daDangKy && trangThai.enrolledAt && (
               <InfoRow label="Đăng ký lúc" value={new Date(trangThai.enrolledAt).toLocaleString('vi-VN')} />
             )}
+            {daDangKy && (
+              <Alert tone="success" title="Đã lưu cho camera cổng">
+                Khi camera cổng nhận diện đúng khuôn mặt này, hệ thống sẽ gửi lệnh mở relay
+                ESP32. Ứng dụng không mở cổng trực tiếp từ điện thoại.
+              </Alert>
+            )}
             {/* Chủ ý KHÔNG hiện qualityAvg ở đây: backend không lưu điểm chất lượng nên
                 GET luôn trả 0.0, hiện ra người dùng sẽ tưởng ảnh của mình tệ. */}
             {!daDangKy && (

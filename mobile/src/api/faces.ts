@@ -100,6 +100,8 @@ export class FaceEnrollError extends ApiError {
  * API khuôn mặt cho chính mình (`memberId` bỏ trống → `/residents/me/faces`) hoặc cho một
  * thành viên trong sổ hộ (`/resident/household/members/{memberId}/faces` — chủ hộ hoặc
  * chính thành viên). Với thành viên, backend bắt buộc `dongY=true` khi đăng ký.
+ * Vector được lưu ở đây chính là vector mà camera RTSP tại cổng dùng để nhận diện;
+ * sau khi access-service cho phép, ESP32 chỉ nhận lệnh điều khiển relay mở cửa.
  */
 export function facesApiFor(memberId?: string) {
   const duong = memberId ? `/residence/resident/household/members/${memberId}/faces` : '/residence/residents/me/faces';
