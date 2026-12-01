@@ -183,6 +183,18 @@ export const residentsApi = {
     apiFetch<void>(`/residence/residents/${id}`, { method: 'DELETE' }),
 
   /**
+   * Ban quản lý tạo tài khoản đăng nhập cho hồ sơ chưa có tài khoản (userId null).
+   * Gọi: POST /api/v1/residence/residents/{id}/account
+   */
+  taoTaiKhoan: async (id: string, username: string, password: string): Promise<Resident> =>
+    toResident(
+      await apiFetch<ResidentResponse>(`/residence/residents/${id}/account`, {
+        method: 'POST',
+        body: { username, password },
+      })
+    ),
+
+  /**
    * Cư dân xem hồ sơ của mình.
    * Gọi: GET /api/v1/residence/residents/me
    */

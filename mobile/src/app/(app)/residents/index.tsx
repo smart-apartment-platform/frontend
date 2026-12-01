@@ -4,7 +4,7 @@ import { residentsApi, type Resident, type TemporaryResidenceReadiness } from '.
 import { managerApi } from '../../../api/manager';
 import { excelApi } from '../../../api/excel';
 import { ExcelImportModal } from '../../../components/ExcelImportModal';
-import { ResidentFormModal, TemporaryResidenceModal } from '../../../features/cu-dan-ql/ResidentManagementModals';
+import { ResidentFormModal, TemporaryResidenceModal, TaoTaiKhoanModal } from '../../../features/cu-dan-ql/ResidentManagementModals';
 import { doiLoi } from '../../../features/cu-dan-ql/residentErrors';
 import {
   Alert, AnhXacThuc, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, Screen, Segmented,
@@ -34,6 +34,7 @@ export default function ResidentManagementPage() {
   const [modal, setModal] = useState<'create' | 'edit' | 'import' | null>(null);
   const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Resident | null>(null);
+  const [taoTaiKhoanCho, setTaoTaiKhoanCho] = useState<Resident | null>(null);
   const [selectedForResidence, setSelectedForResidence] = useState<TemporaryResidenceReadiness | null>(null);
   const [registeringResidence, setRegisteringResidence] = useState(false);
   const [notifyingResidentId, setNotifyingResidentId] = useState<string | null>(null);
@@ -78,6 +79,11 @@ export default function ResidentManagementPage() {
     });
     void residentsApi.temporaryResidenceReadiness().then(setReadiness).catch(err => toast(doiLoi(err), 'Lỗi'));
     toast(modal === 'edit' ? 'Đã cập nhật hồ sơ.' : 'Đã thêm cư dân mới.');
+  };
+
+  const handleTaoTaiKhoan = (r: Resident, username: string) => {
+    setResidents(prev => prev.map(x => x.id === r.id ? r : x));
+    toast(`Đã tạo tài khoản ${username} cho ${r.name}. Gửi tên đăng nhập và mật khẩu cho cư dân để đăng nhập.`);
   };
 
   const handleDelete = async (r: Resident) => {
@@ -176,6 +182,7 @@ export default function ResidentManagementPage() {
           description="Khớp theo Số CCCD (nếu có), sau đó theo Họ tên + Mã căn hộ: đã có thì cập nhật, chưa có thì tạo mới. Ngày ghi dd/MM/yyyy."
           onClose={() => setModal(null)} onDone={() => void load()} />
       )}
+      {taoTaiKhoanCho && <TaoTaiKhoanModal resident={taoTaiKhoanCho} onClose={() => setTaoTaiKhoanCho(null)} onDone={handleTaoTaiKhoan} />}
       {selectedForResidence && (
         <TemporaryResidenceModal
           resident={selectedForResidence}
@@ -297,6 +304,7 @@ export default function ResidentManagementPage() {
                     <Text style={text.muted}>{r.gender === 'FEMALE' ? 'Nữ' : 'Nam'} · Căn {r.apartment} · Tòa {r.block}</Text>
                   </View>
                   {r.status === 'ACTIVE' ? <Badge tone="success">Đang cư trú</Badge> : <Badge tone="neutral">Chuyển đi</Badge>}
+                  {r.userId && <Badge tone="primary">Có tài khoản</Badge>}
                 </View>
                 <View style={{ gap: 2 }}>
                   <Text style={text.body}>{r.phone}{r.email ? ` · ${r.email}` : ''}</Text>
@@ -308,6 +316,10 @@ export default function ResidentManagementPage() {
                   </Text>
                   <Text style={text.muted}>Ngày vào: {r.joinDate}</Text>
                 </View>
+                {!r.userId && r.status === 'ACTIVE' && (
+                  <Button title="Tạo tài khoản" variant="secondary" icon="key-outline"
+                    onPress={() => setTaoTaiKhoanCho(r)} />
+                )}
                 <View style={s.row}>
                   <Button title="Sửa" variant="secondary" icon="create-outline" style={{ flex: 1 }}
                     onPress={() => { setSelected(r); setModal('edit'); }} />

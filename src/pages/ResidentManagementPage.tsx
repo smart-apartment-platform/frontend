@@ -3,13 +3,13 @@ import { residentsApi, type Resident, type TemporaryResidenceReadiness } from '.
 import { managerApi } from '../api/manager';
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { PageHeader, Panel, Badge, EmptyState, LoadingState, Skeleton, Alert, SearchBox, useToast, useConfirm } from '../components/ui';
-import { ResidentFormModal, TemporaryResidenceModal } from './ResidentManagementModals';
+import { ResidentFormModal, TemporaryResidenceModal, TaoTaiKhoanModal } from './ResidentManagementModals';
 import { doiLoi } from './residentErrors';
 import { ExcelImportModal } from '../components/ExcelImportModal';
 import { excelApi } from '../api/excel';
 import '../styles/quan-ly-cu-dan.css';
 import {
-  Plus, Users, Edit, Trash2, RefreshCw, CheckCircle2, ClipboardCheck, Send, Download, Upload, Loader2,
+  Plus, Users, Edit, Trash2, RefreshCw, CheckCircle2, ClipboardCheck, Send, Download, Upload, Loader2, KeyRound,
 } from 'lucide-react';
 import { ngayDiaPhuong } from '../utils/ngay';
 
@@ -35,6 +35,7 @@ export function ResidentManagementPage() {
   const [modal, setModal] = useState<'create' | 'edit' | 'import' | null>(null);
   const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Resident | null>(null);
+  const [taoTaiKhoanCho, setTaoTaiKhoanCho] = useState<Resident | null>(null);
   const [selectedForResidence, setSelectedForResidence] = useState<TemporaryResidenceReadiness | null>(null);
   const [registeringResidence, setRegisteringResidence] = useState(false);
   const [notifyingResidentId, setNotifyingResidentId] = useState<string | null>(null);
@@ -81,6 +82,11 @@ export function ResidentManagementPage() {
     });
     void residentsApi.temporaryResidenceReadiness().then(setReadiness).catch(err => toast.error(doiLoi(err)));
     toast.success(modal === 'edit' ? 'Đã cập nhật hồ sơ.' : 'Đã thêm cư dân mới.');
+  };
+
+  const handleTaoTaiKhoan = (r: Resident, username: string) => {
+    setResidents(prev => prev.map(x => x.id === r.id ? r : x));
+    toast.success(`Đã tạo tài khoản ${username} cho ${r.name}. Gửi tên đăng nhập và mật khẩu cho cư dân để đăng nhập.`);
   };
 
   const handleDelete = async (r: Resident) => {
@@ -179,6 +185,7 @@ export function ResidentManagementPage() {
           description="Khớp theo Số CCCD (nếu có), sau đó theo Họ tên + Mã căn hộ: đã có thì cập nhật, chưa có thì tạo mới. Ngày ghi dd/MM/yyyy."
           onClose={() => setModal(null)} onDone={() => void load()} />
       )}
+      {taoTaiKhoanCho && <TaoTaiKhoanModal resident={taoTaiKhoanCho} onClose={() => setTaoTaiKhoanCho(null)} onDone={handleTaoTaiKhoan} />}
       {selectedForResidence && (
         <TemporaryResidenceModal
           resident={selectedForResidence}
@@ -338,7 +345,7 @@ export function ResidentManagementPage() {
                             : <span className="ql-avatar" aria-hidden="true">{r.name.charAt(0)}</span>}
                           <div className="flex-1">
                             <div className="font-semibold truncate">{r.name}</div>
-                            <span className="cell-sub">{r.gender === 'FEMALE' ? 'Nữ' : 'Nam'}</span>
+                            <span className="cell-sub">{r.gender === 'FEMALE' ? 'Nữ' : 'Nam'}{r.userId && <> · <span className="text-success">Có tài khoản</span></>}</span>
                           </div>
                         </div>
                       </td>
@@ -353,6 +360,11 @@ export function ResidentManagementPage() {
                       <td className="tabular ql-nowrap">{r.joinDate}</td>
                       <td>{r.status === 'ACTIVE' ? <Badge tone="success" dot>Đang cư trú</Badge> : <Badge tone="neutral" dot>Chuyển đi</Badge>}</td>
                       <td className="actions">
+                        {!r.userId && r.status === 'ACTIVE' && (
+                          <button className="btn-icon" aria-label={`Tạo tài khoản cho ${r.name}`} title="Tạo tài khoản" onClick={() => setTaoTaiKhoanCho(r)}>
+                            <KeyRound className="w-4 h-4" />
+                          </button>
+                        )}
                         <button className="btn-icon" aria-label={`Sửa hồ sơ ${r.name}`} title="Sửa" onClick={() => { setSelected(r); setModal('edit'); }}>
                           <Edit className="w-4 h-4" />
                         </button>
