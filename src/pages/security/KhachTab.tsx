@@ -18,6 +18,7 @@ const LY_DO_QUET: Record<string, string> = {
   'chua toi gio hen': 'Chưa tới giờ hẹn',
   'ma da het han': 'Mã đã hết hạn',
   'ma da duoc su dung': 'Mã đã được dùng để vào',
+  'khach dang o trong toa': 'Khách đang ở trong tòa, cần ghi ra trước',
   'chua co luot vao': 'Khách chưa có lượt vào',
   'da ghi ra roi': 'Khách đã được ghi ra',
 };
@@ -68,7 +69,7 @@ export function KhachTab() {
       ]);
       if (seq !== loadSeq.current) return; // đã có lần nạp mới hơn, bỏ kết quả cũ
       setWalkIns(w); setToday(t); setInside(i);
-      // events() chỉ trả 100 sự kiện mới nhất; mã vào quá xa được bù bằng enteredThisSession khi quét báo "đã dùng".
+      // events() chỉ trả 100 sự kiện mới nhất; mã vào quá xa được bù bằng enteredThisSession khi quét báo "đang trong tòa".
       setEnteredCodes(new Set(ev
         .filter(e => e.direction === 'IN' && e.decision === 'ALLOWED' && e.accessMethod === 'GATE_SCAN')
         .map(e => e.identifier.replace(/[\s-]/g, '').toUpperCase())));
@@ -94,7 +95,7 @@ export function KhachTab() {
     try {
       const r = await accessApi.gateScan(rawCode, dir);
       setResult({ ...r, direction: dir, kind: r.allowed ? 'allowed' : 'denied', code: norm, at: new Date() });
-      if ((r.allowed && dir === 'IN') || (dir === 'IN' && r.reason === 'ma da duoc su dung')) setEnteredThisSession(s => new Set(s).add(norm));
+      if ((r.allowed && dir === 'IN') || (dir === 'IN' && r.reason === 'khach dang o trong toa')) setEnteredThisSession(s => new Set(s).add(norm));
       await load();
     } catch (err) {
       setCameraReset(n => n + 1);

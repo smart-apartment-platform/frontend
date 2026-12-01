@@ -26,7 +26,7 @@ function GuestQr({ visitor, onClose }: { visitor: Visitor; onClose: () => void }
       <View style={s.qr}><QRCode value={visitor.code} size={240} quietZone={8} /></View>
       <Text style={s.code} selectable>{visitor.code}</Text>
       <Text style={[text.muted, s.center]}>Gửi mã này cho khách. Bảo vệ quét QR hoặc gõ mã tại cổng.</Text>
-      <Text style={[text.muted, s.center]}>Hiệu lực: {timeRangeText(visitor)} · vào một lần, ra một lần</Text>
+      <Text style={[text.muted, s.center]}>Hiệu lực: {timeRangeText(visitor)} · vào/ra nhiều lần trong thời gian hiệu lực</Text>
     </View>
   </HopThoai>;
 }
