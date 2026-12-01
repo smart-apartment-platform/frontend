@@ -229,7 +229,7 @@ export default function ResidentBillingPage() {
                       <button type="button" className="btn btn-primary btn-lg" onClick={() => traTien(hd)} disabled={dangTra === hd.id}>
                         {dangTra === hd.id
                           ? <><RefreshCw className="w-4 h-4 spin" /> Đang chuyển tới MoMo…</>
-                          : <><Smartphone className="w-4 h-4" /> Thanh toán MoMo · {tien(hd.totalAmount)}</>}
+                          : <><Smartphone className="w-4 h-4" /> Thanh toán MoMo · {tien(hd.totalAmount - (hd.payments ?? []).filter(p => p.status === 'SUCCEEDED').reduce((s, p) => s + p.amount, 0))}</>}
                       </button>
                     )}
                   </div>

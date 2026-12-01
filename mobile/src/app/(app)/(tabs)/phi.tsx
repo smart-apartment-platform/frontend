@@ -357,7 +357,7 @@ export default function PhiScreen() {
                     variant="secondary"
                     icon="phone-portrait-outline"
                     loading={dangTra === hd.id}
-                    title={dangTra === hd.id ? 'Đang chuyển tới MoMo…' : `Thanh toán MoMo · ${tien(hd.totalAmount)}`}
+                    title={dangTra === hd.id ? 'Đang chuyển tới MoMo…' : `Thanh toán MoMo · ${tien(hd.totalAmount - hd.payments.filter(p => p.status === 'SUCCEEDED').reduce((sum, p) => sum + p.amount, 0))}`}
                     onPress={() => traTien(hd)}
                   />
                 )}

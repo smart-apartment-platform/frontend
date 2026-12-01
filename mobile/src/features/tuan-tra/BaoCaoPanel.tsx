@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { patrolAdminApi, patrolReportApi, taiBaoCaoExcel, type BaoCao, type BaoCaoQuery, type CaTruc, type KhuVuc } from '../../api/patrol';
 import { AnhXacThuc, Alert, Badge, Button, ChonMot, EmptyState, Field, LoadingState, Panel, colors, radius, space, text, toast, toneColors, type Tone, useDeferredEffect } from '../../ui';
 import { Hang, The, laNgay, loiCua } from './chung';
-import { congNgay, dauTuan, isoNgay } from './tuan';
+import { dauTuan, isoNgay } from './tuan';
 
 const NHAN: Record<string, { text: string; tone: Tone }> = {
   OK: { text: 'OK', tone: 'success' },
@@ -25,7 +25,8 @@ function OSo({ label, value, hint, tone = 'primary' }: { label: string; value: s
 /** Báo cáo tuần tra: lọc ngày (+ ca, khu vực nếu coLoc), tổng hợp/chi tiết, xuất Excel. */
 export function BaoCaoPanel({ coLoc, lamMoi }: { coLoc: boolean; lamMoi?: number }) {
   const homNay = new Date();
-  const [q, setQ] = useState<BaoCaoQuery>({ from: isoNgay(dauTuan(homNay)), to: isoNgay(congNgay(dauTuan(homNay), 6)) });
+  const [q, setQ] = useState<BaoCaoQuery>({ from: isoNgay(dauTuan(homNay)), to: isoNgay(homNay) });
+  // Mặc định tới HÔM NAY: các ca chưa tới không được tính là "chưa kiểm tra" (kéo % hoàn thành xuống).
   const [bc, setBc] = useState<BaoCao | null>(null);
   // Truy vấn của báo cáo đang hiển thị — Xuất Excel dùng cái này, không dùng bộ lọc đang sửa dở.
   const [daXem, setDaXem] = useState<BaoCaoQuery | null>(null);

@@ -142,7 +142,7 @@ export default function BillingManagementScreen() {
     if (!selected) return;
     setActing('manual'); setActionErr('');
     try {
-      await invoicesApi.recordManual(selected.id, selected.total);
+      await invoicesApi.recordManual(selected.id, selected.conNo);
       toast('Đã ghi nhận thanh toán.');
       await load();
     } catch (err) {
