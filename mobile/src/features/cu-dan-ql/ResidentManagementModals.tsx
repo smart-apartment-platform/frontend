@@ -8,6 +8,9 @@ import { filesApi } from '../../api/files';
 import { doiLoi } from './residentErrors';
 import { Alert, AnhXacThuc, Button, ChonMot, Field, HopThoai, InfoRow, Panel, colors, radius, space, text } from '../../ui';
 import { ngayDiaPhuong } from '../../utils/ngay';
+import { PasswordPolicyHint } from '../ca-nhan/PasswordPolicyHint';
+import { loiMatKhau } from '../ca-nhan/passwordPolicy';
+import { goiYTenDangNhap, matKhauNgauNhien } from './taiKhoanCuDan';
 
 const VERIFY_TEXT: Record<string, { label: string; color: string }> = {
   VERIFIED: { label: 'Đã xác thực', color: colors.success },
@@ -193,6 +196,50 @@ export function TemporaryResidenceModal({
           Nếu căn hộ đã có sổ đang hoạt động, hệ thống sẽ thêm cư dân vào sổ đó; nếu chưa có, hệ thống sẽ tạo sổ mới cho căn hộ.
         </Text>
       </View>
+    </HopThoai>
+  );
+}
+
+/* ─────────── Tạo tài khoản đăng nhập cho cư dân ─────────── */
+export function TaoTaiKhoanModal({ resident, onClose, onDone }: { resident: Resident; onClose: () => void; onDone: (r: Resident, username: string) => void; }) {
+  const [username, setUsername] = useState(() => goiYTenDangNhap(resident.name));
+  const [password, setPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
+
+  const handleSubmit = async () => {
+    if (!username.trim()) { setLoi('Vui lòng nhập tên đăng nhập.'); return; }
+    // Báo sớm lỗi mật khẩu; backend vẫn kiểm lại.
+    const loiMk = loiMatKhau(password, username);
+    if (loiMk) { setLoi(loiMk); return; }
+    setSaving(true);
+    setLoi('');
+    try {
+      onDone(await residentsApi.taoTaiKhoan(resident.id, username.trim(), password), username.trim());
+      onClose();
+    } catch (err) {
+      // Hồ sơ đã có tài khoản, trùng tên đăng nhập/email, cư dân đã chuyển đi… đều rơi vào đây.
+      setLoi(doiLoi(err));
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <HopThoai
+      title="Tạo tài khoản cho cư dân"
+      onClose={onClose}
+      footer={<>
+        <Button title="Hủy" variant="secondary" style={{ flex: 1 }} onPress={onClose} />
+        <Button title={saving ? 'Đang tạo...' : 'Tạo tài khoản'} icon="key-outline" style={{ flex: 1 }}
+          loading={saving} onPress={() => void handleSubmit()} />
+      </>}
+    >
+      <Text style={text.muted}>{resident.name} · Tòa {resident.block} · Căn {resident.apartment}</Text>
+      <Field label="Tên đăng nhập *" hint="Gợi ý từ họ tên, có thể sửa." autoCapitalize="none" autoCorrect={false}
+        value={username} onChangeText={setUsername} />
+      <Field label="Mật khẩu *" passwordToggle value={password} onChangeText={setPassword} />
+      <Button title="Tạo ngẫu nhiên" variant="secondary" icon="shuffle-outline" onPress={() => setPassword(matKhauNgauNhien())} />
+      <PasswordPolicyHint password={password} username={username} />
+      {loi ? <Alert tone="danger">{loi}</Alert> : null}
     </HopThoai>
   );
 }

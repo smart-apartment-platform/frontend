@@ -5,6 +5,7 @@ const NHAN_TRUONG: Record<string, string> = {
   fullName: 'Họ và tên', block: 'Tòa nhà', apartmentCode: 'Căn hộ', phone: 'Số điện thoại',
   email: 'Email', idCard: 'CCCD / CMND', gender: 'Giới tính', status: 'Trạng thái cư trú',
   joinDate: 'Ngày vào cư trú', avatarUrl: 'Ảnh đại diện',
+  username: 'Tên đăng nhập', password: 'Mật khẩu',
 };
 
 /** Lấy câu giải thích của backend (RFC 7807) thay vì "có lỗi xảy ra". */

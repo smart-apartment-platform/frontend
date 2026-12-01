@@ -5,8 +5,11 @@ import { filesApi } from '../api/files';
 import { doiLoi } from './residentErrors';
 import { AuthenticatedImage } from '../components/AuthenticatedImage';
 import { Modal, Alert, Field } from '../components/ui';
-import { RefreshCw, Save, CheckCircle2, Camera as CameraIcon, ClipboardCheck, UserCheck } from 'lucide-react';
+import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
+import { loiMatKhau } from '../components/passwordPolicy';
+import { RefreshCw, Save, CheckCircle2, Camera as CameraIcon, ClipboardCheck, UserCheck, KeyRound, Eye, EyeOff, Shuffle } from 'lucide-react';
 import { ngayDiaPhuong } from '../utils/ngay';
+import { goiYTenDangNhap, matKhauNgauNhien } from './taiKhoanCuDan';
 
 const VERIFY_TEXT: Record<string, { label: string; cls: string }> = {
   VERIFIED: { label: 'Đã xác thực', cls: 'text-success' },
@@ -236,6 +239,69 @@ export function TemporaryResidenceModal({
         <div className="ql-subtle-box text-sm text-muted">
           Nếu căn hộ đã có sổ đang hoạt động, hệ thống sẽ thêm cư dân vào sổ đó; nếu chưa có, hệ thống sẽ tạo sổ mới cho căn hộ.
         </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* ─────────── Tạo tài khoản đăng nhập cho cư dân ─────────── */
+export function TaoTaiKhoanModal({ resident, onClose, onDone }: { resident: Resident; onClose: () => void; onDone: (r: Resident, username: string) => void; }) {
+  const [username, setUsername] = useState(() => goiYTenDangNhap(resident.name));
+  const [password, setPassword] = useState('');
+  const [hienMatKhau, setHienMatKhau] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loi, setLoi] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // Báo sớm lỗi mật khẩu; backend vẫn kiểm lại.
+    const loiMk = loiMatKhau(password, username);
+    if (loiMk) { setLoi(loiMk); return; }
+    setSaving(true);
+    setLoi('');
+    try {
+      onDone(await residentsApi.taoTaiKhoan(resident.id, username.trim(), password), username.trim());
+      onClose();
+    } catch (err) {
+      // Hồ sơ đã có tài khoản, trùng tên đăng nhập/email, cư dân đã chuyển đi… đều rơi vào đây.
+      setLoi(doiLoi(err));
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <Modal
+      title="Tạo tài khoản cho cư dân"
+      onClose={onClose}
+      width={520}
+      footer={<>
+        <button type="button" className="btn btn-secondary" onClick={onClose}>Hủy</button>
+        <button type="submit" form="tao-tai-khoan-form" className="btn btn-primary" disabled={saving || !username.trim() || !password}>
+          {saving ? <><RefreshCw className="w-4 h-4 spin" /> Đang tạo...</> : <><KeyRound className="w-4 h-4" /> Tạo tài khoản</>}
+        </button>
+      </>}
+    >
+      <form id="tao-tai-khoan-form" className="stack" onSubmit={handleSubmit}>
+        <span className="text-sm text-secondary">{resident.name} · Tòa {resident.block} · Căn {resident.apartment}</span>
+        <Field label="Tên đăng nhập" htmlFor="tk-username" required hint="Gợi ý từ họ tên, có thể sửa." className="m-0">
+          <input id="tk-username" className="form-input" autoComplete="off" value={username}
+            onChange={e => setUsername(e.target.value)} required />
+        </Field>
+        <Field label="Mật khẩu" htmlFor="tk-password" required className="m-0">
+          <div className="row">
+            {/* new-password chặn Chrome điền mật khẩu đã lưu của chính ban quản lý */}
+            <input id="tk-password" className="form-input flex-1" type={hienMatKhau ? 'text' : 'password'} autoComplete="new-password"
+              value={password} onChange={e => setPassword(e.target.value)} required />
+            <button type="button" className="btn-icon" aria-label={hienMatKhau ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} title={hienMatKhau ? 'Ẩn' : 'Hiện'}
+              onClick={() => setHienMatKhau(v => !v)}>
+              {hienMatKhau ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setPassword(matKhauNgauNhien()); setHienMatKhau(true); }}>
+              <Shuffle className="w-4 h-4" /> Tạo ngẫu nhiên
+            </button>
+          </div>
+          <PasswordPolicyHint password={password} username={username} />
+        </Field>
+        {loi && <Alert tone="danger">{loi}</Alert>}
       </form>
     </Modal>
   );
