@@ -149,7 +149,7 @@ export function BillingManagementPage() {
     if (!selected) return;
     setActing('manual'); setActionErr('');
     try {
-      await invoicesApi.recordManual(selected.id, selected.total);
+      await invoicesApi.recordManual(selected.id, selected.conNo);
       toast.success('Đã ghi nhận thanh toán.');
       await load();
     } catch (err) {

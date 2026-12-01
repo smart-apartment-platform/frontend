@@ -33,6 +33,8 @@ export interface Invoice {
   items: { name: string; amount: number; feeTypeCode: string;      // nghìn đồng
            chiSoCu?: number; chiSoMoi?: number; donGia?: number }[]; // donGia: VND đầy đủ
   paidDate?: string;
+  /** VND đầy đủ: tổng payment SUCCEEDED và phần còn phải thu (hóa đơn có thể đã thu một phần). */
+  daThu: number; conNo: number;
 }
 
 /**
@@ -75,6 +77,7 @@ function toItemRequest(i: InvoiceItemInput) {
 export interface FeeType { code: string; name: string; unit: string; unitPrice: number; active?: boolean }
 
 function toInvoice(r: InvoiceResponse): Invoice {
+  const daThu = (r.payments ?? []).filter(p => p.status === 'SUCCEEDED').reduce((s, p) => s + p.amount, 0);
   const ganNhat = r.payments
     .filter((p): p is PaymentResponse & { paidAt: string } => p.status === 'SUCCEEDED' && p.paidAt !== null)
     .sort((a, b) => (a.paidAt < b.paidAt ? 1 : -1))[0];
@@ -87,6 +90,7 @@ function toInvoice(r: InvoiceResponse): Invoice {
       chiSoCu: i.chiSoCu ?? undefined, chiSoMoi: i.chiSoMoi ?? undefined, donGia: i.donGia ?? undefined,
     })),
     paidDate: ganNhat?.paidAt,
+    daThu, conNo: Math.max(0, r.totalAmount - daThu),
   };
 }
 
@@ -179,12 +183,13 @@ export const invoicesApi = {
    * (`srp.idem.<id>`) dù cùng invoiceId, để hai thao tác ghi tiền khác nhau không tranh
    * nhau một khóa.
    */
-  recordManual: async (invoiceId: string, amount: number): Promise<PaymentResponse> => {
+  /** amountVnd: VND đầy đủ — truyền `conNo`, backend từ chối thu vượt phần còn nợ. */
+  recordManual: async (invoiceId: string, amountVnd: number): Promise<PaymentResponse> => {
     const key = idemKeyGhiNhanThuTien(invoiceId);
     try {
       const res = await apiFetch<PaymentResponse>(`/billing/invoices/${invoiceId}/payments`, {
         method: 'POST',
-        body: { amount: amount * 1000 },
+        body: { amount: amountVnd },
         headers: { 'Idempotency-Key': key },
       });
       sessionStorage.removeItem(`srp.idem.manual.${invoiceId}`);

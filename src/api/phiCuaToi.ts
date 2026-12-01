@@ -33,6 +33,7 @@ export interface HoaDon {
   totalAmount: number; // VND đầy đủ — KHÔNG nhân/chia 1000 như invoices.ts của admin
   note: string | null;
   items: DongKhoanPhi[];
+  payments?: { amount: number; status: string }[];
 }
 
 // Khop MyInvoicesResponse(apartmentCode, totalDue, page) cua billing-service.

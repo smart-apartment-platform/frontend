@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Invoice } from '../../api/invoices';
 import { Alert, Button, HopThoai, InfoRow, colors, radius, space, text, toneColors } from '../../ui';
 import { STATUS_CFG, displayStatus, formatPeriod } from './billingShared';
+import { ngayGioDiaPhuong } from '../../utils/ngay';
 import { MinhChungChuyenKhoan } from '../phi/MinhChungChuyenKhoan';
 
 type Props = {
@@ -93,7 +94,10 @@ export function InvoiceDetail({
         <View style={[s.status, { backgroundColor: c.bg }]}>
           <Ionicons name={st.icon} size={20} color={c.fg} />
           <Text style={{ color: c.fg, fontWeight: '700' }}>{st.label}</Text>
-          {inv.paidDate ? <Text style={{ color: c.fg }}>({inv.paidDate})</Text> : null}
+          {inv.status === 'PAID' && inv.paidDate ? <Text style={{ color: c.fg }}>({ngayGioDiaPhuong(inv.paidDate)})</Text> : null}
+          {inv.status !== 'PAID' && inv.daThu > 0
+            ? <Text style={{ color: c.fg }}>· đã thu {(inv.daThu / 1000).toLocaleString()}k, còn nợ {(inv.conNo / 1000).toLocaleString()}k</Text>
+            : null}
         </View>
       </View>
     </HopThoai>

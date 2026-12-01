@@ -4,7 +4,7 @@ import { patrolAdminApi, patrolReportApi, taiBaoCaoExcel, type BaoCao, type BaoC
 import { ApiError } from '../../api/client';
 import { AuthenticatedImage } from '../../components/AuthenticatedImage';
 import { Alert, Badge, EmptyState, LoadingState, Panel, StatCard, useToast, type Tone } from '../../components/ui';
-import { congNgay, dauTuan, isoNgay } from './tuan';
+import { dauTuan, isoNgay } from './tuan';
 import '../../styles/tuan-tra.css';
 
 const loiCua = (e: unknown) => (e instanceof ApiError ? e.detail : 'Không gọi được máy chủ');
@@ -18,7 +18,8 @@ const NHAN: Record<string, { text: string; tone: Tone }> = {
 export function BaoCaoPanel({ coLoc, lamMoi }: { coLoc: boolean; lamMoi?: number }) {
   const toast = useToast();
   const homNay = new Date();
-  const [q, setQ] = useState<BaoCaoQuery>({ from: isoNgay(dauTuan(homNay)), to: isoNgay(congNgay(dauTuan(homNay), 6)) });
+  const [q, setQ] = useState<BaoCaoQuery>({ from: isoNgay(dauTuan(homNay)), to: isoNgay(homNay) });
+  // Mặc định tới HÔM NAY: các ca chưa tới không được tính là "chưa kiểm tra" (kéo % hoàn thành xuống).
   const [bc, setBc] = useState<BaoCao | null>(null);
   // Truy vấn của báo cáo đang hiển thị — Xuất Excel dùng cái này, không dùng bộ lọc đang sửa dở.
   const [daXem, setDaXem] = useState<BaoCaoQuery | null>(null);

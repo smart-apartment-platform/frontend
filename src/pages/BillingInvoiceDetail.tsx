@@ -3,6 +3,7 @@ import { Ban, Banknote, Edit, FileDown, Loader2, Receipt, RefreshCw, Smartphone 
 import type { Invoice } from '../api/invoices';
 import { Alert, EmptyState } from '../components/ui';
 import { STATUS_CFG, displayStatus, formatPeriod } from './billingShared';
+import { ngayGioDiaPhuong } from '../utils/ngay';
 
 type Props = {
   inv: Invoice | null;
@@ -114,7 +115,10 @@ export const BillingInvoiceDetail = forwardRef<HTMLElement, Props>(function Bill
         <div className={`receipt-status ${st.tone}`} role="status">
           <StatusIcon className="w-5 h-5" />
           <span>{st.label}</span>
-          {inv.paidDate && <span className="text-sm font-medium">({inv.paidDate})</span>}
+          {inv.status === 'PAID' && inv.paidDate && <span className="text-sm font-medium">({ngayGioDiaPhuong(inv.paidDate)})</span>}
+          {inv.status !== 'PAID' && inv.daThu > 0 && (
+            <span className="text-sm font-medium">· đã thu {(inv.daThu / 1000).toLocaleString()}k, còn nợ {(inv.conNo / 1000).toLocaleString()}k</span>
+          )}
         </div>
       </div>
     </section>
