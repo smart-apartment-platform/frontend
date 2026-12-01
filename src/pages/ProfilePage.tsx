@@ -18,7 +18,7 @@ import { ProfileChangeRequest } from './ProfileChangeRequest';
 import { ProfileEmailNotification } from './ProfileEmailNotification';
 import { PasswordPolicyHint } from '../components/PasswordPolicyHint';
 import { loiMatKhau } from '../components/passwordPolicy';
-import { chuanHoaKetQuaOcr, formatDate, mapGioiTinh } from './profileCccdHelpers';
+import { chuanHoaKetQuaOcr, formatDate } from './profileCccdHelpers';
 import '../styles/ho-so.css';
 
 /**
@@ -222,8 +222,12 @@ export function ProfilePage() {
 
   const xacNhanThongTin = async () => {
     if (!ketQuaOcr) return;
-    setDangXacNhan(true);
     setLoiXacNhan('');
+    if (ketQuaOcr.gender !== 'MALE' && ketQuaOcr.gender !== 'FEMALE') {
+      setLoiXacNhan('Chưa đọc được giới tính từ ảnh CCCD. Vui lòng chọn Nam hoặc Nữ trước khi xác nhận.');
+      return;
+    }
+    setDangXacNhan(true);
     try {
       const capNhat = await residentsApi.confirmCccd({
         citizenId: ketQuaOcr.citizenId ?? '',
@@ -526,7 +530,22 @@ export function ProfilePage() {
                             <ThongTinDong label="Số CCCD" value={ketQuaOcr.citizenId} />
                             <ThongTinDong label="Họ và tên" value={ketQuaOcr.fullName} />
                             <ThongTinDong label="Ngày sinh" value={formatDate(ketQuaOcr.dateOfBirth)} />
-                            <ThongTinDong label="Giới tính" value={mapGioiTinh(ketQuaOcr.gender)} />
+                            <label className="hs-kv-line">
+                              <span className="hs-kv-label-pad">Giới tính</span>
+                              <select
+                                className="form-input"
+                                value={ketQuaOcr.gender ?? ''}
+                                onChange={e => {
+                                  setKetQuaOcr(prev => prev ? { ...prev, gender: e.target.value || null } : prev);
+                                  setLoiXacNhan('');
+                                }}
+                                aria-label="Giới tính trên CCCD"
+                              >
+                                <option value="">Chưa nhận diện được — vui lòng chọn</option>
+                                <option value="MALE">Nam</option>
+                                <option value="FEMALE">Nữ</option>
+                              </select>
+                            </label>
                             <ThongTinDong label="Quốc tịch" value={ketQuaOcr.nationality} />
                             <TruongVanBanOcr label="Quê quán" value={ketQuaOcr.hometown} onChange={value => suaVanBanOcr('hometown', value)} />
                             <TruongVanBanOcr label="Nơi thường trú" value={ketQuaOcr.address} onChange={value => suaVanBanOcr('address', value)} />
