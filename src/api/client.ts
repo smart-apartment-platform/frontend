@@ -9,13 +9,16 @@ export class ApiError extends Error {
   readonly status: number;
   readonly detail: string;
   readonly title?: string;
+  /** Lỗi ràng buộc theo từng trường (`errors` của ProblemDetail 400), nếu backend gửi kèm. */
+  readonly errors?: Record<string, string>;
 
-  constructor(status: number, detail: string, title?: string) {
+  constructor(status: number, detail: string, title?: string, errors?: Record<string, string>) {
     super(detail);
     this.name = 'ApiError';
     this.status = status;
     this.detail = detail;
     this.title = title;
+    this.errors = errors;
   }
 }
 
@@ -25,10 +28,15 @@ export function setOnSessionLost(fn: () => void) {
   onSessionLost = fn;
 }
 
+/** `errors` của ProblemDetail chỉ nhận dạng object trường -> thông báo; dạng khác bỏ qua. */
+function loiTheoTruong(v: unknown): Record<string, string> | undefined {
+  return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, string> : undefined;
+}
+
 async function readError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json();
-    return new ApiError(res.status, body.detail ?? body.message ?? res.statusText, body.title);
+    return new ApiError(res.status, body.detail ?? body.message ?? res.statusText, body.title, loiTheoTruong(body.errors));
   } catch {
     return new ApiError(res.status, res.statusText);
   }

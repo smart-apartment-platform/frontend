@@ -20,11 +20,16 @@ export function setOnSessionLost(fn: () => void) {
   onSessionLost = fn;
 }
 
+/** `errors` của ProblemDetail chỉ nhận dạng object trường -> thông báo; dạng khác bỏ qua. */
+function loiTheoTruong(v: unknown): Record<string, string> | undefined {
+  return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, string> : undefined;
+}
+
 async function readError(res: Response): Promise<ApiError> {
   const fallback = res.status >= 500 ? 'Máy chủ tạm thời không phản hồi. Vui lòng thử lại sau.' : (res.statusText || 'Không xử lý được yêu cầu.');
   try {
     const body = await res.json();
-    return new ApiError(res.status, body.detail || body.message || fallback, body.title);
+    return new ApiError(res.status, body.detail || body.message || fallback, body.title, loiTheoTruong(body.errors));
   } catch {
     return new ApiError(res.status, fallback);
   }

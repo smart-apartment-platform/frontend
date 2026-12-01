@@ -108,6 +108,23 @@ describe('mobile api client session handling', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps per-field validation errors from a 400 ProblemDetail', async () => {
+    tokens.save('access-token', 'refresh-token');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({
+      detail: 'du lieu gui len khong hop le', errors: { email: 'email khong hop le' },
+    }, 400)));
+
+    await expect(apiFetch('/residence/residents', { method: 'POST', body: {} }))
+      .rejects.toMatchObject({ status: 400, errors: { email: 'email khong hop le' } });
+  });
+
+  it('ignores a non-object errors field', async () => {
+    tokens.save('access-token', 'refresh-token');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({ detail: 'loi', errors: ['x'] }, 400)));
+
+    await expect(apiFetch('/x', { method: 'POST', body: {} })).rejects.toMatchObject({ errors: undefined });
+  });
+
   it('does not replay a mutating request after a 429 response', async () => {
     tokens.save('access-token', 'refresh-token');
     const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ detail: 'Quá nhiều yêu cầu' }, 429));
