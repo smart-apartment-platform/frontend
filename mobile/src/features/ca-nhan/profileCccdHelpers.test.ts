@@ -48,4 +48,13 @@ describe('CCCD OCR presentation helpers', () => {
     expect(mapGioiTinh('OTHER')).toBe('OTHER');
     expect(mapGioiTinh(null)).toBeNull();
   });
+
+  it.each([
+    ['NAM', 'MALE'],
+    ['Nam', 'MALE'],
+    [' N am ', 'MALE'],
+    ['NỮ', 'FEMALE'],
+  ])('normalizes OCR gender %s to %s', (gender, expected) => {
+    expect(chuanHoaKetQuaOcr({ ...thongTin, gender }).gender).toBe(expected);
+  });
 });

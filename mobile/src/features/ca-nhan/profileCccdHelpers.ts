@@ -27,9 +27,22 @@ function chuanHoaVanBanOcr(value: string | null | undefined): string | null {
   return cleaned || null;
 }
 
+function chuanHoaGioiTinhOcr(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  const normalized = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/\s+/g, '');
+  if (['MALE', 'NAM', 'M'].includes(normalized)) return 'MALE';
+  if (['FEMALE', 'NU', 'F'].includes(normalized)) return 'FEMALE';
+  return value.trim();
+}
+
 export function chuanHoaKetQuaOcr(result: CccdOcrResult): CccdOcrResult {
   return {
     ...result,
+    gender: chuanHoaGioiTinhOcr(result.gender),
     hometown: chuanHoaVanBanOcr(result.hometown),
     address: chuanHoaVanBanOcr(result.address),
   };
