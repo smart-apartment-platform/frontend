@@ -21,9 +21,10 @@
 /* ── Hồ sơ: đầu trang ── */
 .hs-card { overflow: hidden; }
 .hs-cover { height: 112px; background: var(--sidebar-bg); border-bottom: 3px solid var(--primary-color); position: relative; }
-.hs-head { display: flex; align-items: flex-end; gap: var(--space-4); padding: 0 var(--space-6); margin-top: -44px; position: relative; flex-wrap: wrap; }
+.hs-head { display: flex; align-items: flex-start; gap: var(--space-4); padding: 0 var(--space-6); margin-top: -44px; position: relative; flex-wrap: wrap; }
 .hs-avatar { width: 96px; height: 96px; border-radius: var(--radius-lg); border: 4px solid var(--surface-solid); background: var(--primary-color); color: #fff; display: grid; place-items: center; font-size: 2.5rem; font-weight: 700; flex-shrink: 0; }
-.hs-head .hs-name { padding-bottom: .35rem; min-width: 0; }
+/* Avatar nhô lên cover 44px, còn tên phải nằm hẳn dưới mép cover để không bị nền tối che. */
+.hs-head .hs-name { padding-top: calc(44px + var(--space-3)); min-width: 0; }
 .hs-head .hs-name h2 { margin: 0 0 .35rem; font-size: 1.4rem; overflow-wrap: anywhere; }
 .hs-tabs { padding: 0 var(--space-6); margin-top: var(--space-4); }
 .hs-tabs .tabs { margin-bottom: 0; }
