@@ -429,6 +429,18 @@ export function QuetMatPage() {
           return them.length > 0 ? [...them, ...cu] : cu;
         });
       }
+
+      // Khung trước phải hỏi bảo vệ, khung này đã tự cho qua (cửa đã mở) — thẻ chờ chốt
+      // của đúng người đó không còn nghĩa. Backend cũng đã đóng lượt chờ ấy.
+      const daChoQua = new Set(
+        mats.filter(m => m.decision === 'ALLOWED' && m.residentId).map(m => m.residentId)
+      );
+      if (daChoQua.size > 0) {
+        setDangCho(cu => {
+          const con = cu.filter(p => !p.ket.residentId || !daChoQua.has(p.ket.residentId));
+          return con.length === cu.length ? cu : con;
+        });
+      }
     } catch (e) {
       setKhungKetQua(KHUNG_RONG);
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
