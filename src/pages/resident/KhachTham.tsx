@@ -24,7 +24,7 @@ function GuestQr({ visitor, onClose }: { visitor: Visitor; onClose: () => void }
       <div className="cd-qr">{src ? <img src={src} alt={`QR mã ${visitor.code}`} width={240} height={240} /> : <span>Đang tạo QR…</span>}</div>
       <div className="cd-code">{visitor.code}</div>
       <p className="text-sm text-muted m-0">Gửi mã này cho khách. Bảo vệ quét QR hoặc gõ mã tại cổng.</p>
-      <p className="text-sm text-muted m-0">Hiệu lực: {timeRangeText(visitor)} · vào một lần, ra một lần</p>
+      <p className="text-sm text-muted m-0">Hiệu lực: {timeRangeText(visitor)} · vào/ra nhiều lần trong thời gian hiệu lực</p>
     </div>
   </Modal>;
 }
