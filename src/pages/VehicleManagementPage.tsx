@@ -56,6 +56,7 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
   const [error, setError] = useState('');
   const owner = eligibleResidents.find(resident => resident.userId === form.userId);
   const plateRequired = form.vehicleType !== 'BICYCLE';
+  // So sánh thông tin để xét duyệt lại. Khi so biển số, bỏ khoảng trắng ở hai đầu và quy về chữ hoa.
   const vehicleInfoChanged = isEdit && (form.userId !== veh!.userId
     || form.vehicleType !== veh!.type
     || form.brand.trim() !== veh!.brand.trim()
@@ -64,13 +65,16 @@ function VehicleFormModal({ veh, residents, onClose, onSave }: { veh?: Vehicle; 
     || form.licensePlateColor !== veh!.licensePlateColor);
   const set = <K extends keyof VehicleInput,>(key: K, value: VehicleInput[K]) => setForm(current => ({ ...current, [key]: value }));
 
+  // [PL2 T04 - Trần Đoàn Khỏe] Kiểm tra chủ xe, biển số và trạng thái duyệt.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.userId) { setError('Vui lòng chọn cư dân sở hữu phương tiện.'); return; }
+    // Xe đạp được bỏ trống biển số. Với các loại xe còn lại, chuỗi toàn khoảng trắng cũng bị từ chối.
     if (plateRequired && !(form.licensePlate ?? '').trim()) { setError('Ô tô và xe máy phải có biển số xe.'); return; }
     setSaving(true);
     setError('');
     try {
+      // Giữ trạng thái cũ nếu sửa mà thông tin xe không đổi. Xe mới hoặc có thay đổi phải chờ duyệt.
       const payload = { ...form, status: isEdit ? (vehicleInfoChanged ? 'PENDING' : veh!.status) : 'PENDING' } satisfies VehicleInput;
       const result = isEdit ? await vehiclesApi.update(veh!.id, payload) : await vehiclesApi.create(payload);
       onSave(result);

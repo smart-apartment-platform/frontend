@@ -22,6 +22,8 @@ const nextKey = () => `m${++seq}`;
 
 export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onClose?: () => void }) {
   const { user } = useAuth();
+  // [PL2 T12 - Trần Đoàn Khỏe] Gợi ý câu hỏi theo vai trò. Máy chủ kiểm tra quyền tra cứu.
+  // Nếu tài khoản có nhiều vai trò, chọn bộ gợi ý đầu tiên theo thứ tự ADMIN, MANAGER, SECURITY, RESIDENT.
   const vaiTro = UU_TIEN.find(r => user?.roles.includes(r)) ?? 'RESIDENT';
   const { messages, setMessages, conversationId, setConversationId, sending, setSending, token, abort, usage, setUsage } = useAgentChat();
   const [input, setInput] = useState('');
@@ -36,9 +38,11 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
   const gui = async (noiDung: string) => {
     const text = noiDung.trim();
     if (!text || sending) return;
+    // Mỗi lượt gửi có một số thứ tự. Khi đổi hội thoại, token thay đổi để bỏ qua các đoạn trả lời đến muộn.
     const tok = ++token.current;
     setInput('');
     setShowList(false);
+    // Tạo sẵn một tin nhắn trống cho trợ lý. botKey giúp cập nhật đúng tin này khi từng đoạn chữ về.
     const botKey = nextKey();
     setMessages(cur => [...cur, { key: nextKey(), from: 'user', text }, { key: botKey, from: 'bot', text: '', streaming: true }]);
     setSending(true);
@@ -46,14 +50,19 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
     abort.current = ac;
     const sua = (f: (m: Msg) => Msg) => setMessages(cur => cur.map(m => (m.key === botKey ? f(m) : m)));
     try {
+      // [PL2 T12 - Trần Đoàn Khỏe] Hiển thị tiến độ tra cứu và câu trả lời theo từng phần.
       const r = await agentApi.chatStream(conversationId, text, {
+        // Ghi nhớ ID do máy chủ cấp để câu hỏi tiếp theo thuộc cùng cuộc trò chuyện.
         onStart: id => { if (tok === token.current) setConversationId(id); },
+        // Hiện tên công cụ đang tra cứu để người dùng biết trợ lý đang làm gì trước khi có câu trả lời.
         onTool: (_n, label) => { if (tok === token.current) sua(m => ({ ...m, status: label })); },
+        // Nối đoạn chữ mới vào phần đã nhận, đồng thời bỏ nhãn công cụ đang chạy.
         onDelta: t => { if (tok === token.current) sua(m => ({ ...m, text: m.text + t, status: undefined })); },
       }, ac.signal);
       if (tok !== token.current) return;
       setConversationId(r.conversationId);
       if (r.usage) setUsage(r.usage);
+      // Khi nhận đủ, thay nội dung tạm bằng câu trả lời hoàn chỉnh kèm thẻ thao tác và nguồn trích dẫn.
       sua(() => ({ key: botKey, from: 'bot', text: r.reply, cards: r.cards, citations: r.citations, tools: r.toolsUsed, model: r.model ?? undefined, messageId: r.messageId ?? undefined }));
     } catch (e) {
       if (tok !== token.current) return;
@@ -90,6 +99,7 @@ export function AgentChatPanel({ full = false, onClose }: { full?: boolean; onCl
         from: m.role === 'USER' ? 'user' : 'bot',
         text: m.content,
         cards: m.cards ?? undefined,
+        // Đánh dấu thẻ cũ để ActionCardView chỉ cho xem, tránh xác nhận lại thao tác trong lịch sử.
         docLai: true,
         messageId: m.role === 'ASSISTANT' && !m.kind ? m.id : undefined,
         model: m.role === 'ASSISTANT' ? m.model ?? undefined : undefined,

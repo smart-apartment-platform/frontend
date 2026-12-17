@@ -28,10 +28,13 @@ export default function BillingReturnPage() {
   const veTrang = (user?.roles ?? []).includes('RESIDENT') ? '/phi-cua-toi' : '/billing';
 
   useEffect(() => {
+    // Dùng orderId trên đường dẫn để tra giao dịch. Việc quay lại từ MoMo chưa đủ để kết luận đã trả tiền.
     const orderId = params.get('orderId');
     if (!orderId) { setMsg('Thiếu orderId.'); setKetQua('loi'); return; }
+    // [PL2 T11 - Trần Đoàn Khỏe] Xác nhận kết quả thanh toán với máy chủ.
     invoicesApi.confirm(orderId)
       .then(p => {
+        // Mọi trạng thái ngoài SUCCEEDED đều hiện là chưa hoàn tất, kể cả giao dịch đang xử lý.
         setMsg(p.status === 'SUCCEEDED' ? 'Thanh toán thành công.' : 'Thanh toán chưa hoàn tất.');
         setKetQua(p.status === 'SUCCEEDED' ? 'ok' : 'loi');
         // Dọn ĐÚNG khóa của hóa đơn vừa trả, không phải mọi khóa `srp.idem.*`: trong cùng
@@ -44,6 +47,7 @@ export default function BillingReturnPage() {
         if (id) xoaKhoaIdempotency(id);
         quenHoaDonDangTra();
       })
+      // Nếu không tra được kết quả, báo lỗi xác nhận vì giao diện chưa biết tiền đã được ghi nhận hay chưa.
       .catch(() => { setMsg('Không xác nhận được giao dịch.'); setKetQua('loi'); });
   }, [params]);
 

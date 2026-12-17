@@ -16,14 +16,17 @@ export default function TongQuanAnNinh() {
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  // [PL2 T14 - Trần Đoàn Khỏe] Tổng hợp tình hình tại cổng, sự cố và bưu kiện cho bảo vệ.
   const load = useCallback(async () => {
     try {
+      // Bưu kiện chỉ lấy trang đầu gồm tối đa 20 yêu cầu ở trạng thái REQUESTED để bảo vệ xem nhanh.
       const [d, i, p] = await Promise.all([accessApi.dashboard(), accessApi.incidents(), parcelsApi.list({ status: ['REQUESTED'] }, 0, 20)]);
       setDashboard(d); setIncidents(i); setRequested(p.items); setError('');
     } catch (err) { setError(errorText(err)); }
     finally { setLoaded(true); }
   }, []);
 
+  // Khi refreshKey của khu vực bảo vệ thay đổi, nạp lại cả ba nguồn dữ liệu trên màn hình này.
   useDeferredEffect(() => { void load(); }, [load, refreshKey]);
 
   async function refresh() {
@@ -35,6 +38,7 @@ export default function TongQuanAnNinh() {
   // Sự cố mới (OPEN) lên trước sự cố đang xử lý để bảo vệ thấy việc chưa ai nhận.
   const openIncidents = incidents.filter(i => i.status === 'OPEN' || i.status === 'INVESTIGATING')
     .sort((a, b) => (a.status === 'OPEN' ? 0 : 1) - (b.status === 'OPEN' ? 0 : 1));
+  // Dùng dấu gạch trong lần tải đầu để phân biệt lúc chưa có dữ liệu với số đếm bằng 0.
   const dash = (v: number) => loaded ? v : '—';
 
   return <Screen onRefresh={() => void refresh()} refreshing={refreshing}>

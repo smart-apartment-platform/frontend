@@ -39,23 +39,28 @@ export function CanhBaoTab() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp lại theo refreshKey
   useEffect(() => { void load(); }, [refreshKey]);
 
+  // [PL2 T08 - Trần Đoàn Khỏe] Theo dõi cảnh báo mới và thay đổi trạng thái theo thời gian thực.
   useRealtime(REALTIME_ALERT_NEW, (data) => {
     const a = data as SecurityAlert;
+    // Bỏ bản cùng ID trước khi đưa bản mới lên đầu để một cảnh báo nhận hai lần chỉ hiện một lần.
     setItems(cur => [a, ...cur.filter(x => x.id !== a.id)]);
     setMoiToi(cur => new Set(cur).add(a.id));
   }, () => void load());
   useRealtime(REALTIME_ALERT_UPDATE, (data) => {
     const a = data as SecurityAlert;
+    // Khi trạng thái đổi, chỉ gỡ cảnh báo khỏi danh sách cần xử lý trên màn hình.
     if (a.trangThai !== 'MOI') setItems(cur => cur.filter(x => x.id !== a.id));
   });
 
   async function chot(a: SecurityAlert, cach: 'xuLy' | 'chuyenSuCo') {
     setBusy(a.id);
     try {
+      // Tùy lựa chọn của bảo vệ, gửi ghi chú của đúng cảnh báo để đánh dấu đã xử lý hoặc chuyển thành sự cố.
       await (cach === 'xuLy' ? alertsApi.xuLy(a.id, ghiChu[a.id] ?? '') : alertsApi.chuyenSuCo(a.id, ghiChu[a.id] ?? ''));
       setItems(cur => cur.filter(x => x.id !== a.id));
       setDaXuLy(cur => [{ ...a, cach }, ...cur.filter(x => x.id !== a.id)].slice(0, GIU_DA_XU_LY));
       setSoDaChot(n => n + 1);
+      // Báo cho thanh điều hướng tải lại số cảnh báo còn chờ sau khi máy chủ ghi nhận thao tác.
       window.dispatchEvent(new Event(NAV_BADGES_REFRESH));
       notify(cach === 'xuLy' ? 'Đã đánh dấu xử lý cảnh báo.' : 'Đã chuyển cảnh báo thành sự cố.');
     } catch (err) {

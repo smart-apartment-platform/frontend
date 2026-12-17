@@ -69,12 +69,14 @@ export default function AdminDashboardScreen() {
     setLoading(true);
     setError('');
     try {
+      // [PL2 T14 - Trần Đoàn Khỏe] Tổng quan tài khoản, cư dân, căn hộ và thu phí của quản trị viên.
       const [accounts, residents, apartments, revenue] = await Promise.all([
         usersApi.list(),
         residentsApi.list(),
         apartmentsApi.list(),
         managerApi.revenue(),
       ]);
+      // Chờ đủ bốn kết quả rồi cập nhật cùng lúc để các thẻ thống kê hiển thị dữ liệu của cùng một lần tải.
       setSnapshot({ accounts, residents, apartments, revenue });
       setLoadedAt(new Date());
     } catch (err) {
@@ -95,6 +97,7 @@ export default function AdminDashboardScreen() {
   const { accounts, residents, apartments, revenue } = snapshot;
   const activeAccounts = accounts.filter(account => account.status === 'ACTIVE').length;
   const lockedAccounts = accounts.filter(account => account.status === 'LOCKED').length;
+  // Trạng thái hoạt động và xác minh hồ sơ độc lập với nhau. Một cư dân có thể được tính ở cả hai mục.
   const activeResidents = residents.filter(resident => resident.status === 'ACTIVE').length;
   const verifiedResidents = residents.filter(resident => resident.verificationStatus === 'VERIFIED').length;
   const occupiedApartments = apartments.filter(apartment => apartment.status === 'OCCUPIED').length;

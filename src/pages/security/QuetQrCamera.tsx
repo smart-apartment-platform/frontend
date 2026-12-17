@@ -36,10 +36,13 @@ export function QuetQrCamera({ onCode, paused, direction, resetKey }: { onCode: 
     try { native = NativeDetector ? new NativeDetector({ formats: ['qr_code'] }) : null; } catch { native = null; }
     lastRef.current = '';
 
+    // [PL2 T07 - Trần Đoàn Khỏe] Tránh gửi lặp mã QR khi camera vẫn nhìn thấy mã.
     const report = (data: string) => {
+      // Ví dụ IN:ABC lặp trên nhiều khung hình chỉ được báo một lần. OUT:ABC được tính là lượt khác.
       const key = `${directionRef.current}:${data}`;
       if (key === lastRef.current) return;
       lastRef.current = key;
+      // Chuyển mã đọc được cho KhachTab.scan để kiểm tra quyền qua cổng như khi bảo vệ nhập tay.
       onCodeRef.current(data);
     };
 
@@ -54,6 +57,7 @@ export function QuetQrCamera({ onCode, paused, direction, resetKey }: { onCode: 
         if (videoRef.current) { videoRef.current.srcObject = s; void videoRef.current.play(); }
         timer = window.setInterval(() => {
           const video = videoRef.current, canvas = canvasRef.current;
+          // busy tránh giải mã hai khung cùng lúc. pausedRef tạm dừng quét khi KhachTab đang kiểm tra mã.
           if (busy || pausedRef.current || !video || !canvas || video.readyState < 2 || !video.videoWidth) return;
           if (native) {
             busy = true;
@@ -63,6 +67,7 @@ export function QuetQrCamera({ onCode, paused, direction, resetKey }: { onCode: 
               .finally(() => { busy = false; });
             return;
           }
+          // Khi dùng jsQR, thu nhỏ khung quá rộng theo cùng tỉ lệ hai chiều để giảm số điểm ảnh cần đọc.
           const scale = Math.min(1, MAX_WIDTH / video.videoWidth);
           canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
           const ctx = canvas.getContext('2d', { willReadFrequently: true });

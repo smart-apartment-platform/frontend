@@ -43,8 +43,10 @@ export function BillingManagementPage() {
     setLoading(true);
     setLoiTrang('');
     try {
+      // [PL2 T10 - Trần Đoàn Khỏe] Đồng bộ danh sách hóa đơn với khung chi tiết.
       const data = await invoicesApi.list();
       setInvoices(data);
+      // Khi tải lại, tìm hóa đơn đang xem theo ID. Nếu trước đó chưa chọn hóa đơn nào thì mở dòng đầu tiên.
       setSelected(prev => (prev ? data.find(x => x.id === prev.id) ?? null : data[0] ?? null));
     } catch (err) {
       setLoiTrang(doiLoi(err));
@@ -57,6 +59,7 @@ export function BillingManagementPage() {
 
   const handleRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
+  // Tìm theo mã căn hoặc mã hóa đơn rồi so trạng thái với nhãn mà người dùng thấy trên giao diện.
   const filtered = invoices.filter(i =>
     (i.apartment.toLowerCase().includes(search.toLowerCase()) || i.code.toLowerCase().includes(search.toLowerCase())) &&
     (statusFilter ? displayStatus(i) === statusFilter : true)
@@ -145,12 +148,15 @@ export function BillingManagementPage() {
     }
   };
 
+  // [PL2 T11 - Trần Đoàn Khỏe] Ghi nhận thanh toán thủ công theo số tiền còn nợ.
   const recordManual = async () => {
     if (!selected) return;
     setActing('manual'); setActionErr('');
     try {
+      // Ví dụ hóa đơn 500.000 đồng đã thu 200.000 đồng thì conNo chỉ còn 300.000 đồng để ghi nhận.
       await invoicesApi.recordManual(selected.id, selected.conNo);
       toast.success('Đã ghi nhận thanh toán.');
+      // Đọc lại số dư và trạng thái do máy chủ tính sau khi thu, đồng thời cập nhật khung chi tiết.
       await load();
     } catch (err) {
       setActionErr(doiLoi(err));

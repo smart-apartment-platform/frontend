@@ -188,6 +188,7 @@ export function ProfilePage() {
     if (fileMatSauRef.current) fileMatSauRef.current.value = '';
   };
 
+  // [PL2 T06 - Trần Đoàn Khỏe] Đọc hai mặt CCCD bằng OCR để cư dân đối chiếu.
   const guiOcrCccd = async () => {
     if (!fileMatTruoc || !fileMatSau) {
       setLoiOcr('Vui lòng chọn đủ ảnh mặt trước và mặt sau CCCD.');
@@ -195,6 +196,7 @@ export function ProfilePage() {
     }
     setDangOcr(true);
     setLoiOcr('');
+    // Xóa kết quả lần đọc trước để tránh xác nhận nhầm thông tin cũ khi gửi lại hai ảnh.
     setKetQuaOcr(null);
     try {
       const result = await residentsApi.verifyCccd(fileMatTruoc, fileMatSau);
@@ -223,12 +225,14 @@ export function ProfilePage() {
   const xacNhanThongTin = async () => {
     if (!ketQuaOcr) return;
     setLoiXacNhan('');
+    // Nếu OCR chưa đọc được giới tính, dừng ở bước đối chiếu để cư dân tự chọn.
     if (ketQuaOcr.gender !== 'MALE' && ketQuaOcr.gender !== 'FEMALE') {
       setLoiXacNhan('Chưa đọc được giới tính từ ảnh CCCD. Vui lòng chọn Nam hoặc Nữ trước khi xác nhận.');
       return;
     }
     setDangXacNhan(true);
     try {
+      // Gửi các trường cư dân đã kiểm tra trên biểu mẫu, kể cả những giá trị vừa sửa sau khi đọc ảnh.
       const capNhat = await residentsApi.confirmCccd({
         citizenId: ketQuaOcr.citizenId ?? '',
         fullName: ketQuaOcr.fullName ?? '',
@@ -240,6 +244,7 @@ export function ProfilePage() {
         issueDate: ketQuaOcr.issueDate ?? null,
         expiryDate: ketQuaOcr.expiryDate ?? null,
       });
+      // Lấy hồ sơ đã lưu từ máy chủ để cập nhật cả thông tin cá nhân và trạng thái xác minh trên trang.
       setHoSoCuDan(capNhat);
       setKetQuaOcr(null);
       lamLaiCccd();

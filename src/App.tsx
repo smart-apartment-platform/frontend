@@ -63,6 +63,7 @@ function HomeRedirect() {
   return <Navigate to={landingPath(user?.roles ?? [])} replace />;
 }
 
+// [PL2 T02 - Trần Đoàn Khỏe] Phân chia trang công khai và trang cần đăng nhập.
 function App() {
   return (
     <Routes>
@@ -71,7 +72,9 @@ function App() {
       <Route path="/dat-lai-mat-khau" element={<DatLaiMatKhauPage />} />
       <Route path="/dang-ky" element={<DangKyPage />} />
 
+      {/* RequireAuth kiểm tra phiên trước khi mở Layout dùng chung cho tất cả các trang con. */}
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
+        {/* Khi người dùng vào đường dẫn gốc, HomeRedirect chọn trang đầu tiên theo vai trò. */}
         <Route index element={<HomeRedirect />} />
 
         {/* Mọi vai trò đã đăng nhập */}

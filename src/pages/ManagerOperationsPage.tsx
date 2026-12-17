@@ -180,11 +180,14 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
     setLoading(true);
     setLoadError('');
     try {
+      // [PL2 T13 - Trần Đoàn Khỏe] Nạp dữ liệu theo mục vận hành của Ban quản lý.
       const tongQuan = section === 'tong-quan';
+      // Mỗi điều kiện đứng trước lời gọi API. Ví dụ vào mục khách thì chỉ gọi listAll để nạp lượt thăm.
       await Promise.all([
         tongQuan && managerApi.overview().then(setOverview),
         tongQuan && managerApi.revenue().then(setRevenue),
         (tongQuan || section === 'khach') && visitorsApi.listAll({}).then(setVisitors),
+        // Trên trang tổng quan, chỉ tải thêm các yêu cầu khi tài khoản có quyền xem mục này.
         ((tongQuan && coYeuCau) || section === 'yeu-cau') && managerApi.requests().then(setRequests),
         (tongQuan || section === 'dat-cho') && managerApi.bookings().then(setBookings),
       ]);
@@ -199,9 +202,12 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
   const heading = SECTION_TITLE[section];
   const hasData = section !== 'lich-bao-tri' && section !== 'thong-bao';
 
+  // [PL2 T05 - Trần Đoàn Khỏe] Ban quản lý tra cứu khách trên danh sách đã tải.
   const visibleVisitors = useMemo(() => {
     const query = visitorQuery.trim().toLowerCase();
+    // Mục chờ duyệt chỉ tính lượt do cư dân tạo, còn hạn và đang ở trạng thái CHO_DUYET.
     return visitors.filter(visitor => (visitorFilter === 'ALL' || (visitorFilter === 'PENDING' ? isManagerPending(visitor) : visitor.status === visitorFilter))
+      // Sau khi lọc trạng thái, chỉ cần một trường chứa từ khóa. Bỏ trống từ khóa sẽ giữ mọi lượt đã lọc.
       && (!query || [visitor.fullName, visitor.phone ?? '', visitor.apartmentCode, visitor.plateNumber ?? '', visitor.code].some(value => value.toLowerCase().includes(query))));
   }, [visitorFilter, visitorQuery, visitors]);
 
@@ -221,9 +227,12 @@ export function ManagerOperationsPage({ section }: { section: OperationsSection 
   /** Từ chối cần lý do — nhập ở RejectReasonModal rồi mới gọi hàm này. */
   async function decideVisitor(visitor: Visitor, decision: 'DUYET' | 'TU_CHOI', reason?: string) {
     if (decision === 'TU_CHOI' && !reason) return;
+    // Đánh dấu đúng dòng đang gửi yêu cầu để giao diện biết lượt khách nào đang được xử lý.
     setSavingId(visitor.id);
     try {
+      // [PL2 T05 - Trần Đoàn Khỏe] Duyệt hoặc từ chối một lượt khách.
       const updated = await visitorsApi.decide(visitor.id, { decision, reason });
+      // Dùng bản ghi máy chủ trả về để cập nhật trạng thái và giữ nguyên các dòng khách khác.
       setVisitors(current => current.map(item => item.id === updated.id ? updated : item));
       toast.success(`Đã ${decision === 'DUYET' ? 'duyệt' : 'từ chối'} khách ${visitor.fullName}.`);
     } catch (err) {

@@ -41,9 +41,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let huy = false;
+    // [PL2 T11 - Trần Đoàn Khỏe] Nạp dữ liệu cho bảng điều khiển của Ban quản lý.
     napSoLieu()
       .then(r => { if (!huy) setD(r); })
       .catch((e: unknown) => { if (!huy) setLoi(e instanceof ApiError ? e.detail : 'Không tải được số liệu'); });
+    // Khi rời trang hoặc tải lại, đánh dấu lần gọi cũ để phản hồi đến muộn không ghi đè số liệu mới.
     return () => { huy = true; };
   }, [lan]);
 
@@ -55,6 +57,7 @@ export default function DashboardPage() {
       icon={<LayoutDashboard className="w-5 h-5" />} actions={extra} />
   );
 
+  // Nút Thử lại tăng lan để chạy lại hàm tải dữ liệu ở trên mà không cần tải lại cả trang.
   if (loi) {
     return (
       <div className="stack-lg">
@@ -100,6 +103,7 @@ export default function DashboardPage() {
       <div className="chart-grid">
         <BieuDoLapDay lapDay={d.lapDay} theoToa={d.theoToa} />
         <BieuDoNo ds={d.topNo} />
+        {/* Hai giá trị này đã được cộng theo trạng thái hóa đơn trong napSoLieu. */}
         <BieuDoThuPhi daThu={d.daThu.giaTri} chuaThu={d.chuaThu.giaTri} />
       </div>
 

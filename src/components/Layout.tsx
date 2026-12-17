@@ -105,6 +105,7 @@ function visibleNav(roles: string[]): NavEntry[] {
   return NAV.flatMap((e): NavEntry[] => {
     const thay = (c: NavLeaf) => canSee(c.path, roles);
     if (!isGroup(e)) return thay(e) ? [e] : [];
+    // Lọc từng mục con vì cùng một nhóm có thể chứa cả trang được xem và trang bị giới hạn.
     const children = e.children.filter(thay);
     if (children.length === 0) return [];
     if (children.length === 1) return [children[0]];
@@ -197,7 +198,9 @@ export function Layout() {
   const roles = user?.roles ?? [];
   // Vai trò + quyền bổ sung (PERM_*) cho mọi quyết định hiện/ẩn; nhãn vai trò vẫn đọc `roles`.
   const quyen = quyenCua(user);
+  // [PL2 T13 - Trần Đoàn Khỏe] Tạo menu theo quyền. RequireRole kiểm tra khi mở trực tiếp.
   const nav = visibleNav(quyen);
+  // Gộp các đường dẫn đơn và đường dẫn trong nhóm để tìm mục cần tô sáng theo địa chỉ hiện tại.
   const leafPaths = nav.flatMap(e => isGroup(e) ? e.children.map(c => c.path) : [e.path]);
   // Mục active = đường dẫn menu dài nhất là tiền tố đoạn của URL: /security/khach chọn "Khách thăm"
   // chứ không chọn "Tổng quan" (/security); /resident/ho-gia-dinh/123 chọn "Thành viên hộ".

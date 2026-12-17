@@ -152,13 +152,17 @@ function ApartmentFormModal({ apt, onClose, onSave }: { apt?: Apartment; onClose
   const [loi, setLoi] = useState('');
   const set = (k: string, v: string | number) => setForm(f => ({ ...f, [k]: v }));
 
+  // [PL2 T04 - Trần Đoàn Khỏe] Chuẩn bị thông tin căn hộ để tạo mới hoặc cập nhật.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setLoi('');
     try {
+      // Phòng 101 ở hai tòa khác nhau sẽ có hai mã riêng, ví dụ A-101 và B-101.
       const number = `${form.block}-${form.roomCode}`;
+      // Giá trị đọc từ ô nhập có thể là chuỗi. Chuyển sang số để API nhận đúng kiểu dữ liệu.
       const data = { ...form, number, floor: Number(form.floor), area: Number(form.area), bedrooms: Number(form.bedrooms), bathrooms: Number(form.bathrooms), monthlyFee: Number(form.monthlyFee) };
+      // Khi sửa, API xác định căn bằng ID đã lưu. Khi tạo mới, máy chủ cấp ID cho căn.
       onSave(isEdit ? await apartmentsApi.update(apt!.id, data) : await apartmentsApi.create(data));
       onClose();
     } catch (err) {
@@ -253,16 +257,20 @@ export function ApartmentManagementPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // [PL2 T03 - Trần Đoàn Khỏe] Tra cứu căn hộ theo mã, tên cư dân và trạng thái.
   const filtered = apts.filter(a =>
+    // Căn chưa có người ở có thể thiếu residentName. Dùng chuỗi rỗng để vẫn tra được theo mã căn.
     (a.number.toLowerCase().includes(search.toLowerCase()) || (a.residentName ?? '').toLowerCase().includes(search.toLowerCase())) &&
     (statusFilter ? a.status === statusFilter : true)
   );
 
   const handleSave = (a: Apartment) => {
     setApts(prev => {
+      // Nếu ID đã có trong bảng thì thay dữ liệu dòng đó, nếu chưa có thì thêm căn mới ở đầu bảng.
       const idx = prev.findIndex(x => x.id === a.id);
       return idx >= 0 ? prev.map(x => x.id === a.id ? a : x) : [a, ...prev];
     });
+    // Nếu đang mở chi tiết căn vừa sửa, cập nhật cả khung chi tiết để khớp với bảng.
     if (selected?.id === a.id) setSelected(a);
     toast.success(modal === 'edit' ? 'Đã cập nhật căn hộ thành công.' : 'Đã thêm căn hộ mới.');
   };

@@ -29,13 +29,16 @@ export function SecurityLayout() {
   // Tab Giao hàng/Khách poll 5 giây: mất mạng thì cùng một lỗi lặp lại — lỗi trùng chỉ hiện lại sau 10 giây.
   const lastRef = useRef({ text: '', at: 0 });
 
+  // [PL2 T13 - Trần Đoàn Khỏe] Chia sẻ thông tin ca trực và chế độ chỉ xem giữa các tab.
   const { chiXem, banQuanLy, ngoaiCa } = useTrongCa();
   const { co } = useQuyen();
   const tab = useLocation().pathname.split('/')[2] ?? '';
+  // Kiểm tra quyền theo tab đang mở để quyết định có hiện thông báo chỉ xem cho Ban quản lý hay không.
   const quanLyChiXem = banQuanLy && !(QUYEN_TAB[tab] ?? []).some(co);
 
   useEffect(() => {
     if (!autoRefresh) return;
+    // Khi bật tự làm mới, tăng refreshKey mỗi 30 giây để tab đang mở tải lại dữ liệu.
     const timer = window.setInterval(() => setRefreshKey(k => k + 1), 30_000);
     return () => window.clearInterval(timer);
   }, [autoRefresh]);
@@ -44,10 +47,12 @@ export function SecurityLayout() {
     if (!text) return;
     if (kind !== 'error') { toast.success(text); return; }
     const now = Date.now();
+    // Gộp các lỗi giống nhau trong 10 giây để tránh hiện liên tục khi nhiều yêu cầu cùng thất bại.
     if (lastRef.current.text === text && now - lastRef.current.at < 10_000) return;
     lastRef.current = { text, at: now };
     toast.error(text);
   }, [toast]);
+  // Các tab con đọc thông tin ca trực và hàm thông báo qua Outlet để dùng chung trong khu vực bảo vệ.
   const context = useMemo<SecurityOutlet>(() => ({ refreshKey, notify, chiXem, ngoaiCa }), [refreshKey, notify, chiXem, ngoaiCa]);
 
   return <div className="fade-in stack-lg">

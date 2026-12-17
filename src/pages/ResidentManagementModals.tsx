@@ -47,6 +47,7 @@ export function ResidentFormModal({ resident, onClose, onSave }: { resident?: Re
     ...apartments.map(apartment => apartment.block),
     ...(form.block ? [form.block] : []),
   ])).filter(Boolean).sort();
+  // Ví dụ khi chọn tòa A, danh sách căn chỉ còn những căn thuộc tòa A.
   const apartmentOptions = apartments.filter(apartment => apartment.block === form.block);
   const currentApartmentIsMissing = !!form.apartment && !apartmentOptions.some(apartment => apartment.number === form.apartment);
 
@@ -54,11 +55,13 @@ export function ResidentFormModal({ resident, onClose, onSave }: { resident?: Re
     return status === 'OCCUPIED' ? 'Đang có người' : status === 'MAINTENANCE' ? 'Bảo trì' : 'Còn trống';
   }
 
+  // [PL2 T04 - Trần Đoàn Khỏe] Lưu hồ sơ cư dân từ biểu mẫu.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setLoi('');
     try {
+      // Chờ API trả về hồ sơ có ID rồi chuyển cho handleSave ở trang danh sách qua hàm onSave.
       onSave(isEdit
         ? await residentsApi.update(resident!.id, form)
         : await residentsApi.create(form));
@@ -74,6 +77,7 @@ export function ResidentFormModal({ resident, onClose, onSave }: { resident?: Re
     setUploading(true);
     setLoi('');
     try {
+      // Tải ảnh riêng trước. Trường avatar trong hồ sơ chỉ lưu đường dẫn do dịch vụ tệp trả về.
       const url = await filesApi.upload(file);
       set('avatar', url);
     } catch (err) {

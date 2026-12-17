@@ -15,7 +15,9 @@ export function LichSuTab() {
   const [loading, setLoading] = useState(true);
   const [loi, setLoi] = useState('');
 
+  // [PL2 T07 - Trần Đoàn Khỏe] Lọc và xuất nhật ký ra vào.
   const filteredEvents = events.filter(event =>
+    // Bỏ qua tiêu chí đang để trống. Ví dụ chọn IN và ALLOWED thì chỉ giữ lượt vào được cho phép.
     (!eventTypeFilter || event.subjectType === eventTypeFilter)
     && (!eventDirectionFilter || event.direction === eventDirectionFilter)
     && (!eventDecisionFilter || event.decision === eventDecisionFilter)
@@ -23,6 +25,7 @@ export function LichSuTab() {
 
   const load = useCallback(async (search = '') => {
     setLoading(true);
+    // Máy chủ tìm theo từ khóa trước. Ba bộ lọc phía trên chạy trên kết quả đó ngay tại trình duyệt.
     try { setEvents(await accessApi.events(search)); setLoi(''); }
     catch (err) { setLoi(errorText(err)); }
     finally { setLoading(false); }
@@ -34,6 +37,7 @@ export function LichSuTab() {
   function exportEvents() {
     if (!filteredEvents.length) return;
     const header = ['Đối tượng', 'Loại', 'Mã định danh', 'Căn hộ', 'Chiều', 'Kết quả', 'Thời gian', 'Ghi chú'];
+    // Xuất từ filteredEvents để các dòng trong tệp CSV khớp với những lượt đang xem sau khi lọc.
     const rows = filteredEvents.map(event => [
       event.subjectName,
       subjectTypeText(event.subjectType),

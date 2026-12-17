@@ -25,15 +25,18 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // [PL2 T14 - Trần Đoàn Khỏe] Đăng nhập trên Expo thông qua AuthProvider.
   const submit = async () => {
     setError('');
     setSubmitting(true);
     try {
       // Guard ở _layout tự chuyển vào (app) khi user có giá trị.
+      // Bỏ khoảng trắng ở hai đầu tên đăng nhập. Giữ nguyên mật khẩu vì khoảng trắng có thể thuộc mật khẩu.
       await login(form.username.trim(), form.password);
     } catch (err) {
       setError(moTaLoi(err));
     } finally {
+      // Cho phép gửi lại biểu mẫu sau khi xử lý xong, kể cả khi nhập sai mật khẩu.
       setSubmitting(false);
     }
   };

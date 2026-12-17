@@ -212,6 +212,7 @@ const choTai = (title: string, icon: IconName): ReactNode => <Panel title={title
 
 export default function TongQuanScreen() {
   const { user } = useAuth();
+  // [PL2 T14 - Trần Đoàn Khỏe] Nạp dữ liệu của cư dân khi mở màn hình tổng quan.
   const { data: d, error: loi, loading, refreshing, reload, refresh } = useLoader(napSoLieuCuDan);
   // Kéo để tải lại cũng làm mới hai thẻ tự tải riêng (khách hôm nay, lịch).
   const [lanTai, setLanTai] = useState(0);
@@ -220,6 +221,7 @@ export default function TongQuanScreen() {
 
   const ten = user?.fullName || user?.username || 'Cư dân';
   const maCan = d?.canHo.duLieu?.maCanHo;
+  // Chỉ hiện khung chờ khi chưa có dữ liệu và chưa có lỗi. Trong lúc làm mới vẫn có thể xem dữ liệu cũ.
   const choSoLieu = !d && !loi;
 
   return (
@@ -242,6 +244,7 @@ export default function TongQuanScreen() {
       {/* Web chia hai cột; mobile xếp một cột theo đúng thứ tự cột chính rồi cột phụ. */}
       {d ? <ThePhi p={d.phi.duLieu} /> : choSoLieu && choTai('Phí cần thanh toán', 'wallet-outline')}
       {d ? <TheThongBao ds={d.thongBao.duLieu} /> : choSoLieu && choTai('Thông báo mới', 'notifications-outline')}
+      {/* Mỗi lần kéo xuống, lanTai tăng để hai thẻ này tự tải lại cùng với phần tổng quan. */}
       <LichSapToi lanTaiNgoai={lanTai} />
       <KhachHomNay lanTaiNgoai={lanTai} />
       {d ? <TheYeuCau ds={d.yeuCau.duLieu} /> : choSoLieu && choTai('Yêu cầu đang xử lý', 'clipboard-outline')}

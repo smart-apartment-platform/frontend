@@ -195,8 +195,10 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
   const quaToi = doSang !== null && doSang < NGUONG_DO_SANG;
 
   /** Soi thử tấm vừa chụp; chỉ nhận khi ảnh dùng được VÀ đúng góc bước đang hướng dẫn. */
+  // [PL2 T06 - Trần Đoàn Khỏe] Kiểm tra từng góc mặt trước khi đăng ký.
   const kiemTraRoiNhan = async (blob: Blob, goc: GocCanChup) => {
     try {
+      // Kiểm tra từng ảnh ngay khi chụp để người dùng biết góc nào cần chụp lại trước khi đăng ký.
       const kq = await api.check(blob);
       const so = { yaw: kq.yaw, angle: kq.angle, brightness: kq.brightness, quality: kq.quality };
 
@@ -205,6 +207,7 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
         setPhanHoi({ goc, dat: false, thongBao: kq.reason ?? 'Ảnh không dùng được. Hãy chụp lại.', ...so });
         return;
       }
+      // Ví dụ ảnh chính diện vẫn có thể đạt chất lượng nhưng bị loại nếu bước này yêu cầu quay trái.
       if (kq.angle !== goc) {
         setPhanHoi({ goc, dat: false, thongBao: goiYGoc(goc, kq.angle), ...so });
         return;
@@ -213,6 +216,7 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
       // Nhận: thay luôn tấm cũ của đúng góc này (trường hợp chụp lại một bước đã xong).
       const url = URL.createObjectURL(blob);
       const cu = anhRef.current.find(a => a.goc === goc);
+      // Khi chụp lại, giải phóng đường dẫn xem trước của ảnh cũ để trình duyệt thu hồi bộ nhớ.
       if (cu) URL.revokeObjectURL(cu.url);
       const id = demId.current++;
       setAnhDaChup(ds => [...ds.filter(a => a.goc !== goc), { id, goc, blob, url, yaw: kq.yaw }]);
@@ -284,6 +288,7 @@ export function DangKyKhuonMat({ memberId }: { memberId?: string } = {}) {
     setAnhBiLoai([]);
     setThongBaoXoa('');
     try {
+      // Gửi dữ liệu ảnh gốc (Blob) theo thứ tự các góc. Đường dẫn xem trước chỉ dùng được trên máy đang chụp.
       const kq = await api.enroll(anhTheoThuTu.map(a => a.blob));
       setKetQuaGui(kq);
       setTrangThai(kq);

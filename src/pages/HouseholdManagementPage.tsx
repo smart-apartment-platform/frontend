@@ -51,12 +51,16 @@ function HouseholdFormModal({ household, apartments, onClose, onSaved }: { house
   const addMember = () => setForm(current => ({ ...current, members: [...current.members, newMember()] }));
   const removeMember = (index: number) => setForm(current => ({ ...current, members: current.members.filter((_, i) => i !== index) }));
 
+  // [PL2 T04 - Trần Đoàn Khỏe] Kiểm tra thành viên trước khi lưu hộ gia đình.
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setSaving(true); setError('');
     try {
       if (!form.members.length) throw new Error('Hộ gia đình phải có ít nhất một thành viên.');
+      // Đếm số người được đánh dấu isHead để phát hiện cả trường hợp thiếu chủ hộ lẫn có nhiều chủ hộ.
       if (form.members.filter(member => member.isHead).length !== 1) throw new Error('Hộ gia đình phải có đúng một Chủ hộ.');
+      // Mọi thành viên đều cần họ tên và ngày sinh. Riêng chủ hộ được bỏ trống quan hệ với chủ hộ.
       if (form.members.some(member => !member.name.trim() || !member.dob || (!member.isHead && !member.relation))) throw new Error('Vui lòng nhập họ tên, ngày sinh và quan hệ cho từng thành viên.');
+      // Chuẩn hóa dữ liệu từng thành viên trước khi gửi chung với thông tin căn hộ trong một yêu cầu.
       const payload: HouseholdInput = { ...form, apartment: form.apartment.trim(), members: form.members.map(member => ({ ...member, name: member.name.trim(), phone: member.phone?.trim() || '', job: member.job?.trim() || '' })) };
       const saved = isEdit ? await householdsApi.update(household.id, payload) : await householdsApi.create(payload);
       onSaved(saved); onClose();

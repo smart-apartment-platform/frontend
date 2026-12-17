@@ -16,6 +16,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Khôi phục phiên sau khi F5: có token đã lưu thì hỏi lại backend xem còn hiệu lực không.
   useEffect(() => {
+    // Khi mở lại trang, React cần nạp lại hồ sơ. Nếu còn access token thì gọi /me để khôi phục phiên.
     if (!tokens.access()) {
       setLoading(false);
       return;
@@ -29,12 +30,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { huy = true; };
   }, []);
 
+  // [PL2 T02 - Trần Đoàn Khỏe] Khởi tạo phiên web qua dịch vụ Identity.
   const login = useCallback(async (username: string, password: string) => {
     const res = await authApi.login(username, password);
+    // Lưu token trước để lớp gọi HTTP có thể đính kèm access token vào yêu cầu /me tiếp theo.
     tokens.save(res.accessToken, res.refreshToken);
     // Lấy vai trò từ /auth/me chứ không tự giải mã JWT ở client: backend là nguồn
     // chân lý, và client không nên tin nội dung token mà chính nó không verify.
     const me = await authApi.me();
+    // setUser chia sẻ hồ sơ cho các màn hình. Giá trị trả về giúp LoginPage chuyển trang ngay.
     setUser(me);
     return me;
   }, []);

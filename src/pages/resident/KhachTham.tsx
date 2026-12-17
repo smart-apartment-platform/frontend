@@ -55,18 +55,23 @@ export function VisitorPage({ guests, setGuests }: { guests: Visitor[]; setGuest
     return () => { stop(); document.removeEventListener('visibilitychange', onVisible); };
   }, [setGuests]);
 
+  // [PL2 T05 - Trần Đoàn Khỏe] Cư dân đăng ký lượt thăm trong ngày hoặc qua đêm.
   async function submit(e: FormEvent) {
     e.preventDefault(); setSaving(true); setFormError('');
     try {
       await visitorsApi.create({
         fullName: form.fullName.trim(),
+        // Nếu cư dân bỏ trống số điện thoại hoặc biển số, gửi null để thể hiện chưa cung cấp thông tin.
         phone: form.phone.trim() || null,
         plateNumber: form.plateNumber.trim() || null,
         apartmentCode: null, // backend lấy căn từ hồ sơ cư dân, không tin thân request
+        // Chuyển giờ địa phương sang chuỗi ISO theo UTC để máy chủ nhận đúng thời điểm bắt đầu.
         validFrom: new Date(form.fromLocal).toISOString(),
+        // Khách qua đêm có giờ kết thúc tính theo số đêm. Khách trong ngày dùng giờ kết thúc đã chọn.
         validTo: (form.quaDem ? overnightEnd(form.fromLocal, form.soDem) : new Date(form.toLocal)).toISOString(),
         note: null,
         quaDem: form.quaDem,
+        // Chỉ gửi CCCD khi đăng ký qua đêm, kể cả khi ô này còn giá trị từ lần nhập trước.
         cccdKhach: form.quaDem ? form.cccd.trim() : null,
       });
       setForm(emptyGuestForm());

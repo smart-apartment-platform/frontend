@@ -92,6 +92,7 @@ function TheCanHo({ c }: { c: CanHoCuaToi | null }) {
 }
 
 function ThePhi({ p }: { p: PhiCanThanhToan }) {
+  // Thẻ phí căn cứ vào tổng còn nợ. Khi số dư về 0, thay số hóa đơn bằng lời báo đã thanh toán hết.
   const sach = p.tongConNo <= 0;
 
   return (
@@ -224,14 +225,17 @@ export default function ResidentDashboardPage() {
 
   useEffect(() => {
     let huy = false;
+    // [PL2 T13 - Trần Đoàn Khỏe] Tổng hợp căn hộ, phí, thông báo và yêu cầu của cư dân.
     napSoLieuCuDan()
       .then(r => { if (!huy) setD(r); })
       .catch((e: unknown) => {
         if (!huy) setLoi(e instanceof ApiError ? e.detail : 'Không tải được số liệu');
       });
+    // Nếu rời màn hình hoặc bấm tải lại, bỏ qua cả dữ liệu và lỗi trả về từ lần gọi cũ.
     return () => { huy = true; };
   }, [lanTai]);
 
+  // Ưu tiên chào bằng họ tên. Nếu hồ sơ thiếu họ tên, dùng tên đăng nhập rồi mới dùng nhãn chung.
   const ten = user?.fullName || user?.username || 'Cư dân';
   const maCan = d?.canHo.duLieu?.maCanHo;
 

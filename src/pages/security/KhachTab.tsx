@@ -57,10 +57,12 @@ export function KhachTab() {
   const [hoi, setHoi] = useState<{ kind: 'xacNhan' | 'tuChoi'; v: Visitor; note: string; reason: string } | null>(null);
 
   const loadSeq = useRef(0);
+  // [PL2 T05 - Trần Đoàn Khỏe] Bảo vệ đối chiếu khách đăng ký tại chốt với lịch sử vào.
   const load = useCallback(async (quiet = false) => {
     const seq = ++loadSeq.current;
     try {
       const { from, to } = dayRange();
+      // Lấy hai danh sách đăng ký trong ngày, khách đang trong tòa và lịch sử quét để đối chiếu mã.
       const [w, t, i, ev] = await Promise.all([
         visitorsApi.listAll({ createdBy: 'BAO_VE', from, to }),
         visitorsApi.listAll({ createdBy: 'CU_DAN', status: 'HIEU_LUC', from, to }),
@@ -71,6 +73,7 @@ export function KhachTab() {
       setWalkIns(w); setToday(t); setInside(i);
       // events() chỉ trả 100 sự kiện mới nhất; mã vào quá xa được bù bằng enteredThisSession khi quét báo "đang trong tòa".
       setEnteredCodes(new Set(ev
+        // Chỉ ghi nhớ mã của lượt quét vào được chấp nhận. Bỏ qua lượt ra và lượt bị từ chối.
         .filter(e => e.direction === 'IN' && e.decision === 'ALLOWED' && e.accessMethod === 'GATE_SCAN')
         .map(e => e.identifier.replace(/[\s-]/g, '').toUpperCase())));
       setLoi(''); setLoaded(true);
@@ -86,18 +89,25 @@ export function KhachTab() {
   const insideCodes = useMemo(() => new Set(inside.map(v => v.code)), [inside]);
   const pending = walkIns.filter(v => !hidden.has(v.id) && (
     v.status === 'CHO_DUYET'
+    // Mã còn hạn chỉ được giữ nếu cả ba nguồn đều chưa ghi nhận khách đã vào.
     || (v.status === 'HIEU_LUC' && !v.expired && !insideCodes.has(v.code) && !enteredCodes.has(v.code) && !enteredThisSession.has(v.code))
     || v.status === 'TU_CHOI'));
 
+  // [PL2 T07 - Trần Đoàn Khỏe] Kiểm tra mã nhập tay và mã QR theo cùng một quy trình.
   async function scan(rawCode: string, dir: 'IN' | 'OUT') {
     setScanning(true); setResult(null);
+    // Chuẩn hóa để so sánh mã. Ví dụ ab-12 và AB 12 đều được lưu trong phiên dưới dạng AB12.
     const norm = rawCode.replace(/[\s-]/g, '').toUpperCase();
     try {
+      // Gửi mã gốc kèm chiều IN hoặc OUT để máy chủ quyết định có cho qua ở chiều đó hay không.
       const r = await accessApi.gateScan(rawCode, dir);
+      // API có thể trả HTTP 200 nhưng vẫn từ chối lượt quét. Dùng r.allowed để chọn kết quả hiển thị.
       setResult({ ...r, direction: dir, kind: r.allowed ? 'allowed' : 'denied', code: norm, at: new Date() });
+      // Nếu máy chủ báo khách đã ở trong tòa, bỏ lượt này khỏi hàng chờ dù lần quét vào vừa bị từ chối.
       if ((r.allowed && dir === 'IN') || (dir === 'IN' && r.reason === 'khach dang o trong toa')) setEnteredThisSession(s => new Set(s).add(norm));
       await load();
     } catch (err) {
+      // Khi gọi API gặp lỗi, cho phép camera đọc lại mã để bảo vệ có thể thử lại.
       setCameraReset(n => n + 1);
       setResult({ allowed: false, reason: errorText(err), fullName: null, apartmentCode: null, direction: dir, kind: 'error', code: norm, at: new Date() }); }
     finally { setScanning(false); }
@@ -112,6 +122,7 @@ export function KhachTab() {
         fullName: walkIn.fullName.trim(),
         phone: walkIn.phone.trim() || null,
         plateNumber: walkIn.plateNumber.trim() || null,
+        // Với khách đến trực tiếp, bảo vệ phải nhập mã căn cần liên hệ để gửi yêu cầu cho đúng cư dân.
         apartmentCode: walkIn.apartmentCode.trim(),
         validFrom: new Date().toISOString(),
         validTo: new Date(walkIn.validToLocal).toISOString(),
@@ -140,6 +151,7 @@ export function KhachTab() {
     e.preventDefault();
     if (!hoi) return;
     const note = hoi.note.trim(), reason = hoi.reason.trim();
+    // Luôn ghi lại đã liên hệ với ai. Nếu cư dân từ chối, bảo vệ phải ghi thêm lý do.
     if (!note || (hoi.kind === 'tuChoi' && !reason)) return;
     const v = hoi.v;
     setHoi(null);
@@ -147,6 +159,7 @@ export function KhachTab() {
     else void act(v, () => visitorsApi.decide(v.id, { decision: 'TU_CHOI', reason, note }), 'Đã ghi nhận cư dân từ chối.');
   }
 
+  // Tách lỗi kết nối cần thử lại khỏi trường hợp máy chủ đã kiểm tra mã và từ chối cho qua.
   const verdictTone = result?.kind === 'allowed' ? 'allow' : result?.kind === 'error' ? 'pending' : 'deny';
   const resultText = result && (result.kind === 'allowed'
     ? (result.direction === 'IN' ? 'CHO VÀO' : 'ĐÃ GHI RA')

@@ -403,8 +403,11 @@ export function QuetMatPage() {
       const khung = await chupKhung();
       if (!khung) return;
 
+      // [PL2 T06 - Trần Đoàn Khỏe] Nhận diện khuôn mặt tại cổng và hiển thị kết quả.
+      // Gửi ảnh kèm chiều vào hoặc ra. Nếu bỏ trống cổng, hệ thống dùng mã CONG_CHINH.
       const mats = await quetMatApi.identify(khung.blob, gate.trim() || 'CONG_CHINH', direction);
       setCanhBao(null);
+      // Lưu kích thước ảnh đã gửi để quy đổi tọa độ khung mặt khi video hiển thị ở kích thước khác.
       setKhungKetQua({ anhW: khung.w, anhH: khung.h, mats });
       themNhatKy(mats);
       ghiNhoTen(mats);
@@ -416,6 +419,7 @@ export function QuetMatPage() {
       const nguon = canvasChupRef.current;
       const moi: MucChoChot[] = [];
       for (const m of mats) {
+        // Chỉ tạo thẻ khi máy chủ yêu cầu xác nhận và cấp pendingId để bảo vệ trả lời đúng lượt.
         if (m.decision !== 'PENDING' || !m.pendingId) continue;
         moi.push({ pendingId: m.pendingId, ket: m, anhMat: nguon ? catMat(nguon, m.bbox) : null });
       }
@@ -430,8 +434,8 @@ export function QuetMatPage() {
         });
       }
 
-      // Khung trước phải hỏi bảo vệ, khung này đã tự cho qua (cửa đã mở) — thẻ chờ chốt
-      // của đúng người đó không còn nghĩa. Backend cũng đã đóng lượt chờ ấy.
+      // ALLOWED cho biết lượt này đã được cấp quyền, nên có thể gỡ thẻ chờ của cùng cư dân.
+      // Muốn biết thiết bị đã nhả khóa hay chưa, xem phản hồi door.state trong CuaTab.
       const daChoQua = new Set(
         mats.filter(m => m.decision === 'ALLOWED' && m.residentId).map(m => m.residentId)
       );
@@ -515,12 +519,15 @@ export function QuetMatPage() {
   };
 
   /* ── Bảo vệ chốt một lượt chờ ── */
+  // [PL2 T07 - Trần Đoàn Khỏe] Bảo vệ quyết định ngay tại màn hình quét mặt.
   const chot = async (pendingId: string, allow: boolean) => {
     setDangChot(pendingId);
     setLoiChot(null);
     try {
+      // Gửi mã lượt chờ cùng lựa chọn cho qua hoặc từ chối. Máy chủ đã có kết quả nhận diện của lượt này.
       const kq = await quetMatApi.confirm(pendingId, allow);
       setDangCho(cu => cu.filter(p => p.pendingId !== pendingId));
+      // Ghi kết quả máy chủ vừa trả về để nhật ký phản ánh quyết định cuối cùng của lượt chờ.
       themNhatKy([kq]);
       ghiNhoTen([kq]);
       toast.success(allow ? 'Đã cho vào và ghi nhật ký.' : 'Đã từ chối và ghi nhật ký.');

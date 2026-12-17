@@ -45,10 +45,12 @@ export function ResidentManagementPage() {
 
   const [loiTrang, setLoiTrang] = useState('');
 
+  // [PL2 T03 - Trần Đoàn Khỏe] Tải hồ sơ cư dân và điều kiện đăng ký tạm trú.
   const load = useCallback(async () => {
     setLoading(true);
     setLoiTrang('');
     try {
+      // Hai API độc lập nên có thể gọi song song. Chỉ cập nhật hai danh sách khi cả hai đã trả về.
       const [residentData, readinessData] = await Promise.all([
         residentsApi.list(),
         residentsApi.temporaryResidenceReadiness(),
@@ -77,9 +79,11 @@ export function ResidentManagementPage() {
 
   const handleSave = (r: Resident) => {
     setResidents(prev => {
+      // Tìm theo ID để sửa đúng hồ sơ kể cả khi hai cư dân trùng tên. Hồ sơ mới được đưa lên đầu.
       const idx = prev.findIndex(x => x.id === r.id);
       return idx >= 0 ? prev.map(x => x.id === r.id ? r : x) : [r, ...prev];
     });
+    // Việc đổi thông tin cư dân có thể làm thay đổi điều kiện tạm trú, nên cần kiểm tra lại sau khi lưu.
     void residentsApi.temporaryResidenceReadiness().then(setReadiness).catch(err => toast.error(doiLoi(err)));
     toast.success(modal === 'edit' ? 'Đã cập nhật hồ sơ.' : 'Đã thêm cư dân mới.');
   };

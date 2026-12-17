@@ -59,6 +59,8 @@ export default function ResidentBillingPage() {
   const [lanTai, setLanTai] = useState(0);
 
   useEffect(() => {
+    // [PL2 T10 - Trần Đoàn Khỏe] Tải hóa đơn và công nợ của cư dân đang đăng nhập.
+    // API xác định cư dân theo phiên đăng nhập nên màn hình không cần gửi mã căn hộ.
     phiCuaToiApi.danhSach()
       .then(setDuLieu)
       .catch((e: unknown) => {
@@ -71,6 +73,7 @@ export default function ResidentBillingPage() {
   }, [lanTai]);
 
   useEffect(() => {
+    // Chỉ gọi API lịch sử khi người dùng mở tab giao dịch và tài khoản không bị báo thiếu hồ sơ.
     if (tab !== 'giaoDich' || chuaCoHoSo) return;
     setDangTaiGiaoDich(true);
     phiCuaToiApi.lichSu()
@@ -90,8 +93,11 @@ export default function ResidentBillingPage() {
    */
   async function traTien(hd: HoaDon) {
     setLoi(null);
+    // Ghi nhớ ID để hiển thị trạng thái đang thanh toán trên đúng hóa đơn người dùng vừa chọn.
     setDangTra(hd.id);
     try {
+      // [PL2 T11 - Trần Đoàn Khỏe] Chuyển sang MoMo rồi trở về BillingReturnPage.
+      // payUrl dẫn tới trang trả tiền. Khi cư dân quay lại, ứng dụng còn phải tra cứu kết quả giao dịch.
       const { payUrl } = await phiCuaToiApi.traMoMo(hd.id);
       window.location.href = payUrl;
     } catch (e: unknown) {
@@ -156,6 +162,7 @@ export default function ResidentBillingPage() {
   }
   if (!duLieu) return <div className="fade-in stack-lg">{header}<LoadingState label="Đang tải khoản phí…" /></div>;
 
+  // Dựa vào số tiền còn phải trả để hiện cảnh báo nợ, vì danh sách có cả hóa đơn đã thanh toán.
   const conNo = duLieu.totalDue > 0;
 
   return (

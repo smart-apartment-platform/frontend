@@ -81,11 +81,14 @@ export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
     invoicesApi.list(),
     managerApi.overview(),
     accessApi.today(),
+    // Nếu một trong hai API này lỗi, hoacNull trả về null để các chỉ số khác vẫn hiển thị được.
     hoacNull(accessApi.incidents()),
     hoacNull(alertsApi.demMoi()),
   ]);
 
+  // [PL2 T11 - Trần Đoàn Khỏe] Tổng hợp giá trị hóa đơn theo trạng thái để vẽ biểu đồ.
   const daThu = hoaDon.filter(i => i.status === 'PAID').reduce((s, i) => s + i.total, 0);
+  // Cả hai phép cộng đều dùng total. Muốn biết thực thu khi có khoản trả một phần, cần đối chiếu giao dịch.
   const chuaThu = hoaDon.filter(i => conNo(i.status, i.dueDate)).reduce((s, i) => s + i.total, 0);
 
   const dem = (ds: { status: string }[]): PhanBo => ({
@@ -94,6 +97,7 @@ export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
     MAINTENANCE: ds.filter(a => a.status === 'MAINTENANCE').length,
   });
 
+  // Lấy mỗi mã tòa một lần rồi đếm số căn có người ở, còn trống và bảo trì trong từng tòa.
   const theoToa = [...new Set(canHo.map(a => a.block))].sort().map(toa => {
     const ds = canHo.filter(a => a.block === toa);
     return { toa, tong: ds.length, ...dem(ds) };
@@ -101,9 +105,11 @@ export async function napSoLieu(): Promise<SoLieuBangDieuKhien> {
 
   const goNo = new Map<string, CanNo>();
   for (const i of hoaDon.filter(x => conNo(x.status, x.dueDate))) {
+    // Dùng mã căn làm khóa để nhiều hóa đơn cùng căn được cộng vào một dòng, kèm số hóa đơn.
     const cu = goNo.get(i.apartment) ?? { canHo: i.apartment, soTien: 0, soHoaDon: 0 };
     goNo.set(i.apartment, { ...cu, soTien: cu.soTien + i.total, soHoaDon: cu.soHoaDon + 1 });
   }
+  // Xếp căn có tổng giá trị hóa đơn còn nợ cao nhất lên đầu để hiển thị trên biểu đồ.
   const topNo = [...goNo.values()].sort((a, b) => b.soTien - a.soTien);
 
   return {

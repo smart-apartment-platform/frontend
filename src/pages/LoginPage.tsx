@@ -35,16 +35,21 @@ export function LoginPage() {
   // Đã đăng nhập rồi mà vào /login thì đưa thẳng vào trong.
   if (!loading && user) return <Navigate to={landingPath(user.roles)} replace />;
 
+  // [PL2 T02 - Trần Đoàn Khỏe] Đăng nhập và chọn trang đích theo quyền.
   const handleSubmit = async (e: React.FormEvent) => {
+    // Giữ nguyên trang để React xử lý kết quả đăng nhập và hiển thị lỗi ngay dưới biểu mẫu.
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
+      // login trả về hồ sơ vừa tải. Dùng ngay me để xét quyền, vì giao diện có thể chưa cập nhật user.
       const me = await login(form.username, form.password);
       // Quay lại trang định vào trước khi bị chặn — nhưng chỉ khi vai trò được phép,
       // nếu không thì về trang đầu tiên vai trò đó vào được.
       const from = (location.state as { from?: string } | null)?.from;
+      // Bỏ phần sau dấu ? hoặc # khi kiểm tra quyền, nhưng giữ nguyên địa chỉ lúc chuyển trang.
       const dich = from && canSee(from.split(/[?#]/)[0], quyenCua(me)) ? from : landingPath(quyenCua(me));
+      // Thay trang đăng nhập trong lịch sử để nút Quay lại không mở lại biểu mẫu vừa gửi.
       navigate(dich, { replace: true });
     } catch (err) {
       setError(moTaLoi(err));

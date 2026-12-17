@@ -19,6 +19,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let huy = false;
     (async () => {
       await tokens.load();
+      // Nếu thiết bị chưa lưu access token thì bỏ qua /me và kết thúc bước kiểm tra phiên.
       if (!tokens.access()) return;
       try {
         const me = await authApi.me();
@@ -30,10 +31,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { huy = true; };
   }, []);
 
+  // [PL2 T14 - Trần Đoàn Khỏe] Khởi tạo phiên và lấy quyền cho ứng dụng di động.
   const login = useCallback(async (username: string, password: string) => {
     const res = await authApi.login(username, password);
+    // Lưu token trước để yêu cầu lấy hồ sơ ngay sau đó dùng được phiên vừa đăng nhập.
     tokens.save(res.accessToken, res.refreshToken);
     const me = await authApi.me();
+    // Khi user có giá trị, bộ điều hướng mở các màn hình đã đăng nhập và dùng quyền từ hồ sơ để tạo menu.
     setUser(me);
     return me;
   }, []);

@@ -32,13 +32,16 @@ export default function DashboardPage() {
   const [loi, setLoi] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  // [PL2 T14 - Trần Đoàn Khỏe] Tải chỉ số vận hành cho Ban quản lý trên điện thoại.
   const tai = useCallback(async () => {
+    // Chỉ xóa thông báo lỗi cũ khi lần tải mới đã lấy được số liệu từ máy chủ.
     try { setD(await napSoLieu()); setLoi(''); }
     catch (e: unknown) { setLoi(e instanceof ApiError ? e.detail : 'Không tải được số liệu'); }
   }, []);
 
   useDeferredEffect(() => { void tai(); }, [tai]);
 
+  // Kéo xuống dùng lại hàm tải ban đầu. finally tắt chỉ báo làm mới dù yêu cầu thành công hay gặp lỗi.
   const keoTaiLai = async () => { setRefreshing(true); try { await tai(); } finally { setRefreshing(false); } };
 
   // Chỉ gắn link khi vai trò hiện tại vào được trang đích (ví dụ /operations chỉ cho MANAGER).

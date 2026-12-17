@@ -135,29 +135,37 @@ export function CuaTab() {
     return () => { huy = true; window.clearInterval(t); };
   }, []);
 
+  // [PL2 T08 - Trần Đoàn Khỏe] Theo dõi phản hồi của cửa ESP32 qua door.state.
   useRealtime(REALTIME_DOOR_STATE, (data) => {
     const d = data as Door;
+    // Cùng một cửa xuất hiện ở danh sách thiết bị và trong thông tin cổng. Cập nhật cả hai theo ID cửa.
     setDoors(cur => cur.some(x => x.id === d.id) ? cur.map(x => x.id === d.id ? d : x) : [...cur, d]);
     setGates(cur => cur.map(g => g.door?.id === d.id ? { ...g, door: d } : g));
+    // Chỉ khi thiết bị báo dangKhoa bằng false mới bỏ trạng thái chờ ở đây. Nếu thiếu dữ liệu thì vẫn chờ.
     if (d.dangKhoa === false) setChoMo(cur => { if (!cur.has(d.id)) return cur; const n = new Set(cur); n.delete(d.id); return n; });
   }, () => void load());
   useRealtime(REALTIME_FACE_PENDING, (data) => {
     const p = data as FacePending;
+    // Chỉ đưa lượt còn hạn vào hàng chờ của bảo vệ. Nhiều sự kiện cùng pendingId chỉ tạo một thẻ.
     if (!baoVe || !conHan(p)) return;
     setPending(cur => cur.some(x => x.pendingId === p.pendingId) ? cur : [p, ...cur]);
   });
   useRealtime(REALTIME_FACE_DECIDED, (data) => {
     const { pendingId } = data as FaceDecided;
+    // Gỡ thẻ cả khi một bảo vệ khác đã xử lý lượt này trên màn hình của họ.
     setPending(cur => cur.filter(x => x.pendingId !== pendingId));
   });
 
+  // [PL2 T07 - Trần Đoàn Khỏe] Bảo vệ xác nhận lượt chờ nhận qua WebSocket.
   async function chot(p: FacePending, allow: boolean) {
+    // Gắn trạng thái đang xử lý với pendingId để phân biệt thẻ vừa chọn với các thẻ khác.
     setBusy(p.pendingId);
     try {
       await quetMatApi.confirm(p.pendingId, allow);
       setPending(cur => cur.filter(x => x.pendingId !== p.pendingId));
       notify(allow ? 'Đã cho vào và ghi nhật ký.' : 'Đã chặn và ghi nhật ký.');
     } catch (err) {
+      // Nếu lượt đã hết hạn hoặc đã có người xử lý, gỡ thẻ để tránh gửi lại quyết định cho lượt cũ.
       if (err instanceof ApiError && err.status === 404) {
         setPending(cur => cur.filter(x => x.pendingId !== p.pendingId));
         notify('Lượt này đã được chốt hoặc đã hết hạn.', 'error');
@@ -167,6 +175,7 @@ export function CuaTab() {
 
   function guiLenhMo(id: string) {
     setChoMo(cur => new Set(cur).add(id));
+    // Hết thời gian chờ thì bỏ chỉ báo trên giao diện. Việc hết giờ không xác nhận khóa đã mở.
     window.setTimeout(() => setChoMo(cur => { if (!cur.has(id)) return cur; const n = new Set(cur); n.delete(id); return n; }), CHO_LENH_MS);
   }
 
@@ -175,6 +184,7 @@ export function CuaTab() {
     setBusy(d.id);
     try {
       await doorsApi.open(d.id, lyDo);
+      // API đã nhận lệnh mở. Giao diện tiếp tục chờ thiết bị báo trạng thái qua door.state.
       guiLenhMo(d.id);
       notify(thongBao);
     } catch (err) { notify(errorText(err), 'error'); }
